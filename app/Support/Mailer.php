@@ -34,7 +34,7 @@ final class Mailer
         $username   = (string) getenv('MAIL_USERNAME');
         $password   = (string) getenv('MAIL_PASSWORD');
         $fromEmail  = (string) (getenv('MAIL_FROM_ADDRESS') ?: $username);
-        $fromName   = (string) (getenv('MAIL_FROM_NAME') ?: "Zion's Delight");
+        $fromName   = (string) (getenv('MAIL_FROM_NAME') ?: "Business Growers");
 
         $transport = $encryption === 'ssl' ? 'ssl://' . $host : $host;
         // Every queued email is still sent inline, so a mail host that does not answer

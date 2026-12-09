@@ -1,4 +1,4 @@
-# Zion's Delight — notes for Claude Code
+# Business Growers — notes for Claude Code
 
 A savings and credit co-operative platform for Lagos market savers, built around eight products (individual savings, group savings, business goal, fixed savings, target savings, fixed deposit, micro credit, food baskets) — **not** an ajo/esusu daily-contribution scheme, no 30-day cycle, no agreed daily amount. A public site, an admin console and a collector app. PHP 8.3 + MySQL 8.4 in Docker. The UI is `views/*.html` design components rendered by `public/assets/js/dc-lite.js`, styled entirely from `public/assets/css/` — no inline CSS.
 

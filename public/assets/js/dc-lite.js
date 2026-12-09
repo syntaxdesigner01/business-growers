@@ -1,5 +1,5 @@
 /*!
- * dc-lite.js — a small runtime for the Zion's Delight screen templates.
+ * dc-lite.js — a small runtime for the Business Growers screen templates.
  *
  * Each screen in /views is one "Design Component" file:
  *   - markup inside <x-dc> with {{holes}}, <sc-if value="{{flag}}"> and <sc-for list="{{items}}" as="item">

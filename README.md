@@ -1,4 +1,4 @@
-# Zion's Delight — Thrift & Credit Co-op
+# Business Growers — Thrift & Credit Co-op
 
 *Small small, e go gather.* A daily contribution platform for Lagos market savers: public website, admin & super-admin console, and the collector app. Every page is one responsive view — the same URL on a phone and on a desktop.
 
@@ -33,8 +33,8 @@ The seed data creates these accounts. **Change them before anything goes live.**
 
 | Who | Sign in at | Credentials |
 |---|---|---|
-| Super admin | `/staff/login` | `superadmin@ziondelight.local` / `super12345` |
-| Admin | `/staff/login` | `admin@ziondelight.local` / `admin12345` |
-| Collector | `/collector/login` | `ifunanya@ziondelight.local` / PIN `1234` |
+| Super admin | `/staff/login` | `superadmin@businessgrowers.local` / `super12345` |
+| Admin | `/staff/login` | `admin@businessgrowers.local` / `admin12345` |
+| Collector | `/collector/login` | `ifunanya@businessgrowers.local` / PIN `1234` |
 
 Savers never sign in. The public site exists to win them over; the office reaches them by SMS.

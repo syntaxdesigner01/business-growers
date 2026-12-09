@@ -17,7 +17,7 @@ final class EmailTemplate
     public static function staffWelcomeCollector(string $name, string $email, string $pin): array
     {
         $loginUrl = self::url('/collector/login');
-        $text = "Welcome to Zion's Delight, {$name}.\n\n"
+        $text = "Welcome to Business Growers, {$name}.\n\n"
             . "Your collector account is ready. Sign in at {$loginUrl} with:\n"
             . "Email: {$email}\nPIN: {$pin}\n\n"
             . "Keep this PIN private — if you ever forget it, ask the office to reset it. Nobody else can set it for you.\n\n"
@@ -33,14 +33,14 @@ final class EmailTemplate
             $loginUrl,
             'Open the collector app'
         );
-        return ['subject' => "Welcome to Zion's Delight", 'text' => $text, 'html' => $html];
+        return ['subject' => "Welcome to Business Growers", 'text' => $text, 'html' => $html];
     }
 
     /** An admin's welcome email — their account is live, password already set at onboarding. */
     public static function staffWelcomeAdmin(string $name, string $email): array
     {
         $loginUrl = self::url('/staff/login');
-        $text = "Welcome to Zion's Delight, {$name}.\n\n"
+        $text = "Welcome to Business Growers, {$name}.\n\n"
             . "Your admin account is ready. Sign in at {$loginUrl} with your email ({$email}) and the password set for you.\n\n"
             . "Small small, e go gather.";
         $html = self::shell(
@@ -53,7 +53,7 @@ final class EmailTemplate
             $loginUrl,
             'Open the admin console'
         );
-        return ['subject' => "Welcome to Zion's Delight", 'text' => $text, 'html' => $html];
+        return ['subject' => "Welcome to Business Growers", 'text' => $text, 'html' => $html];
     }
 
     /** A collector's PIN was reset — system-generated, nobody types it in by hand. */
@@ -69,7 +69,7 @@ final class EmailTemplate
             $loginUrl,
             'Open the collector app'
         );
-        return ['subject' => "Your Zion's Delight PIN was reset", 'text' => $text, 'html' => $html];
+        return ['subject' => "Your Business Growers PIN was reset", 'text' => $text, 'html' => $html];
     }
 
     /**
@@ -91,14 +91,14 @@ final class EmailTemplate
             $confirmUrl,
             'Confirm and activate'
         );
-        return ['subject' => "Confirm your Zion's Delight PIN reset", 'text' => $text, 'html' => $html];
+        return ['subject' => "Confirm your Business Growers PIN reset", 'text' => $text, 'html' => $html];
     }
 
     /** The two-factor confirm just succeeded — the PIN is live. Final record of what it is. */
     public static function pinConfirmed(string $name, string $pin): array
     {
         $loginUrl = self::url('/collector/login');
-        $text = "Your Zion's Delight PIN has been successfully set, {$name}.\n\n"
+        $text = "Your Business Growers PIN has been successfully set, {$name}.\n\n"
             . "Your PIN is: {$pin}\n\n"
             . "Check it against the PIN you entered just now — that's the one you should always sign in with. "
             . "Keep it somewhere confidential and never share it with anyone, including office staff.\n\n"
@@ -112,13 +112,13 @@ final class EmailTemplate
             $loginUrl,
             'Open the collector app'
         );
-        return ['subject' => "Your Zion's Delight PIN has been set", 'text' => $text, 'html' => $html];
+        return ['subject' => "Your Business Growers PIN has been set", 'text' => $text, 'html' => $html];
     }
 
     /** An admin asked to reset their password. */
     public static function adminResetLink(string $name, string $resetUrl): array
     {
-        $text = "We got a request to reset your Zion's Delight password, {$name}.\n\n"
+        $text = "We got a request to reset your Business Growers password, {$name}.\n\n"
             . "Set a new one here: {$resetUrl}\n\nThis link expires in 10 minutes. If you didn't ask for this, you can ignore it.\n\nSmall small, e go gather.";
         $html = self::shell(
             'Reset your password',
@@ -128,7 +128,7 @@ final class EmailTemplate
             $resetUrl,
             'Reset your password'
         );
-        return ['subject' => "Reset your Zion's Delight password", 'text' => $text, 'html' => $html];
+        return ['subject' => "Reset your Business Growers password", 'text' => $text, 'html' => $html];
     }
 
     /** A saver's request was approved — only sent if the office has an email on file for them. */
@@ -144,7 +144,7 @@ final class EmailTemplate
             ? "Your collector can start recording your savings straight away."
             : "You have opened: " . implode(', ', $accounts) . ".";
 
-        $text = "Good news, {$name}! You are now signed up with Zion's Delight.\n\n"
+        $text = "Good news, {$name}! You are now signed up with Business Growers.\n\n"
             . "{$line}\n\n"
             . "Save what you like, when you like. No fees — we only charge for the SMS alert.\n\n"
             . "Small small, e go gather.";
@@ -163,7 +163,7 @@ final class EmailTemplate
             self::url('/'),
             'Visit our website'
         );
-        return ['subject' => "You're signed up — Zion's Delight", 'text' => $text, 'html' => $html];
+        return ['subject' => "You're signed up — Business Growers", 'text' => $text, 'html' => $html];
     }
 
     /**
@@ -192,7 +192,7 @@ final class EmailTemplate
             self::url('/'),
             'Visit our website'
         );
-        return ['subject' => "{$amountN} received — Zion's Delight", 'text' => $text, 'html' => $html];
+        return ['subject' => "{$amountN} received — Business Growers", 'text' => $text, 'html' => $html];
     }
 
     public static function url(string $path): string
@@ -244,7 +244,7 @@ final class EmailTemplate
 <tr><td align="center">
 <table role="presentation" width="100%" style="max-width:480px;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E5E9EF;">
 <tr><td style="background:#0E5E3F;padding:24px 28px;">
-<div style="color:#FFFFFF;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;">Zion's Delight</div>
+<div style="color:#FFFFFF;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;">Business Growers</div>
 <div style="color:#FFFFFF;font-size:19px;font-weight:700;margin-top:4px;">Thrift &amp; Credit Co-op</div>
 </td></tr>
 <tr><td style="padding:28px;">

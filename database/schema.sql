@@ -1,4 +1,4 @@
--- Zion's Delight Thrift & Credit Co-op — database schema (MySQL 8.4)
+-- Business Growers Thrift & Credit Co-op — database schema (MySQL 8.4)
 -- Loaded automatically by docker compose on the first start (empty db volume).
 -- Money is stored in whole naira as BIGINT (no kobo is used in the product).
 --

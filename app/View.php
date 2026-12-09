@@ -75,7 +75,7 @@ final class View
 </head>
 <body data-login="{$login}">
 <div id="app"></div>
-<noscript><p style="padding:24px;font-family:sans-serif">Please turn on JavaScript to use Zion's Delight.</p></noscript>
+<noscript><p style="padding:24px;font-family:sans-serif">Please turn on JavaScript to use Business Growers.</p></noscript>
 <script type="text/x-dc-template" id="dc-template">{$template}</script>
 <script type="text/x-dc-logic" id="dc-logic" data-props="{$props}">{$logic}</script>
 <script src="/assets/js/zd-api.js?v={$v}"></script>
@@ -90,7 +90,7 @@ HTML;
     private function split(string $src): array
     {
         preg_match('~<title>(.*?)</title>~s', $src, $m);
-        $title = html_entity_decode($m[1] ?? "Zion's Delight", ENT_QUOTES);
+        $title = html_entity_decode($m[1] ?? "Business Growers", ENT_QUOTES);
 
         preg_match('~<x-dc>(.*)</x-dc>~s', $src, $m);
         $body = $m[1] ?? '';

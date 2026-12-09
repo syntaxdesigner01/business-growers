@@ -12,7 +12,7 @@ How to run, change and grow this project. Read `context.md` for the business and
 ## Folder layout
 
 ```
-zion-delight/
+business-growers/
 ├── app/
 │   ├── bootstrap.php     PSR-4 autoloader for App\, .env loading, error handling, Lagos time
 │   ├── routes.php        URL → view map, with the sign-in guards

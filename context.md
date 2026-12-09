@@ -1,10 +1,10 @@
-# Context — Zion's Delight Thrift & Credit Co-op
+# Context — Business Growers Thrift & Credit Co-op
 
 Read this first. It explains **what the product is, who uses it and the business rules**. The rules here win over anything you infer from the sample data in the screens.
 
 ## The business
 
-Zion's Delight is a thrift and credit co-operative for Lagos market people: traders, food sellers, truck pushers, tailors, artisans. **It is not an ajo/esusu daily-contribution scheme** — the client was explicit about this. It offers eight products: individual savings, group savings, business goal (asset purchase), fixed savings, target savings, fixed deposit, micro credit, and food baskets. A saver puts money in when they like, in whatever amount they like — there is no agreed daily sum and no 30-day cycle. Tagline: **"Small small, e go gather."**
+Business Growers is a thrift and credit co-operative for Lagos market people: traders, food sellers, truck pushers, tailors, artisans. **It is not an ajo/esusu daily-contribution scheme** — the client was explicit about this. It offers eight products: individual savings, group savings, business goal (asset purchase), fixed savings, target savings, fixed deposit, micro credit, and food baskets. A saver puts money in when they like, in whatever amount they like — there is no agreed daily sum and no 30-day cycle. Tagline: **"Small small, e go gather."**
 
 - A **collector** (field agent) walks one market each day, collects cash or transfer from each **saver**, and records it in the collector app.
 - At the end of the round the collector **hands the cash in** to the office. This is called a *remittance*.

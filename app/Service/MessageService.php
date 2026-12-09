@@ -24,7 +24,7 @@ final class MessageService
     /**
      * @param string $audience 'customer:142', 'market:3', 'all_savers' or 'staff:7'
      */
-    public function queue(string $channel, string $audience, string $body, int $actorId, string $subject = "Zion's Delight", ?string $html = null): array
+    public function queue(string $channel, string $audience, string $body, int $actorId, string $subject = "Business Growers", ?string $html = null): array
     {
         if (!in_array($channel, ['sms', 'whatsapp', 'in_app'], true)) {
             throw HttpException::badRequest('Unknown channel.');

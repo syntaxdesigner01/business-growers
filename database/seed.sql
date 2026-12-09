@@ -2,8 +2,8 @@
 -- charts and tables to have something real to draw.
 --
 -- Demo sign-ins (change these before anything goes live):
---   super admin  superadmin@ziondelight.local / super12345
---   admin        admin@ziondelight.local      / admin12345
+--   super admin  superadmin@businessgrowers.local / super12345
+--   admin        admin@businessgrowers.local      / admin12345
 --   collectors   their phone number           / PIN 1234
 
 SET NAMES utf8mb4;
@@ -20,21 +20,21 @@ INSERT INTO markets (name, lga) VALUES
   ('Idumota Market',  'Lagos Island');
 
 INSERT INTO staff (staff_code, full_name, phone, email, role, market_id, daily_target, status, password_hash, pin_hash) VALUES
-  ('ZD-S-0001', 'Admin Super',        '08030000001', 'superadmin@ziondelight.local', 'super_admin', NULL, 0,      'active',
+  ('ZD-S-0001', 'Admin Super',        '08030000001', 'superadmin@businessgrowers.local', 'super_admin', NULL, 0,      'active',
      '$2y$12$eNf4LTGqR86CwrlP9V0YAOKEsWPJ/UoNLElNnTCRW1x/5v7KRCKv6', NULL),
-  ('ZD-S-0002', 'Oluwaseun Adeyemi',  '08030000002', 'admin@ziondelight.local',      'admin',       NULL, 0,      'active',
+  ('ZD-S-0002', 'Oluwaseun Adeyemi',  '08030000002', 'admin@businessgrowers.local',      'admin',       NULL, 0,      'active',
      '$2y$12$Oe/6lza7D3RiY1FWGD5NsutbUYWbLt2tEh/cKpo9zxbUKbr3cXW2O', NULL),
-  ('ZD-S-0003', 'Ifunanya Q. Ezieke', '08030000003', 'ifunanya@ziondelight.local', 'collector', 1, 110000, 'active',
+  ('ZD-S-0003', 'Ifunanya Q. Ezieke', '08030000003', 'ifunanya@businessgrowers.local', 'collector', 1, 110000, 'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0004', 'NiceZ Brad',         '08030000004', 'nicez@ziondelight.local', 'collector', 2, 80000,  'active',
+  ('ZD-S-0004', 'NiceZ Brad',         '08030000004', 'nicez@businessgrowers.local', 'collector', 2, 80000,  'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0005', 'Tunde Adewale',      '08030000005', 'tunde@ziondelight.local', 'collector', 3, 90000,  'active',
+  ('ZD-S-0005', 'Tunde Adewale',      '08030000005', 'tunde@businessgrowers.local', 'collector', 3, 90000,  'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0006', 'Chioma Okafor',      '08030000006', 'chioma@ziondelight.local', 'collector', 4, 60000,  'active',
+  ('ZD-S-0006', 'Chioma Okafor',      '08030000006', 'chioma@businessgrowers.local', 'collector', 4, 60000,  'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0007', 'Musa Bello',         '08030000007', 'musa@ziondelight.local', 'collector', 5, 75000,  'on_leave',
+  ('ZD-S-0007', 'Musa Bello',         '08030000007', 'musa@businessgrowers.local', 'collector', 5, 75000,  'on_leave',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0008', 'Kemi Nnamdi',        '08030000008', 'kemi@ziondelight.local',       'admin',       NULL, 0,      'on_leave',
+  ('ZD-S-0008', 'Kemi Nnamdi',        '08030000008', 'kemi@businessgrowers.local',       'admin',       NULL, 0,      'on_leave',
      '$2y$12$Oe/6lza7D3RiY1FWGD5NsutbUYWbLt2tEh/cKpo9zxbUKbr3cXW2O', NULL);
 
 -- Savers. The last two came in from collectors and still need verifying.
@@ -363,7 +363,7 @@ WHERE l.status = 'active';
 -- ---------- communication ----------
 
 INSERT INTO messages (channel, audience, body, sent_by, status, units, created_at) VALUES
-  ('sms', 'all_savers',   'Zion''s Delight: thank you for saving with us this month. Small small, e go gather!', 2, 'delivered', 412, NOW() - INTERVAL 5 DAY),
+  ('sms', 'all_savers',   'Business Growers: thank you for saving with us this month. Small small, e go gather!', 2, 'delivered', 412, NOW() - INTERVAL 5 DAY),
   ('sms', 'market:1',     'Balogun traders: our agent will come earlier tomorrow, 7am. No wahala.',               2, 'delivered', 94,  NOW() - INTERVAL 3 DAY),
   ('sms', 'customer:3',   'Grace, your fixed deposit matures this month. Come to the office when you ready.',     2, 'sent',      1,   NOW() - INTERVAL 1 DAY),
   ('sms', 'all_savers',   'Reminder: the office closes 4pm on Saturdays.',                                        2, 'queued',    412, NOW());
@@ -383,7 +383,7 @@ INSERT INTO role_permissions (role, permission, allowed) VALUES
   ('collector','manage_products',0), ('collector','manage_groups',0), ('collector','open_accounts',0);
 
 INSERT INTO settings (`key`, `value`) VALUES
-  ('company_name',        'Zion''s Delight Thrift & Credit Co-op'),
+  ('company_name',        'Business Growers Thrift & Credit Co-op'),
   -- 48 hours between asking for your money and collecting it.
   ('withdrawal_notice_hours', '48'),
   -- The SMS alert credit is the only thing the co-op charges for. There is no joining
