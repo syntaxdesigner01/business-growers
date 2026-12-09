@@ -9,6 +9,7 @@ until the conversion is finished.
 npm install
 cp .env.example .env.local     # then set SESSION_SECRET
 npm run emulator               # Firestore in Docker (Docker Desktop must be running)
+npm run seed                   # demo staff (sign-ins are in ../README.md)
 npm run dev                    # http://localhost:3000, health at /health
 ```
 
