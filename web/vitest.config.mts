@@ -15,7 +15,8 @@ export default defineConfig({
     environment: "node",
     env: {
       SESSION_SECRET: "test-secret-that-is-at-least-32-characters",
-      FIREBASE_PROJECT_ID: "demo-business-growers",
+      // Not the dev project: tests wipe their data and must not touch yours.
+      FIREBASE_PROJECT_ID: "demo-business-growers-test",
       FIRESTORE_EMULATOR_HOST: "127.0.0.1:8085",
     },
   },
