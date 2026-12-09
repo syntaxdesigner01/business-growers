@@ -16,7 +16,7 @@ export function db(): Firestore {
               projectId: config.FIREBASE_PROJECT_ID,
               clientEmail: config.FIREBASE_CLIENT_EMAIL,
               // Hosting dashboards store the key on one line with literal \n.
-              privateKey: config.FIREBASE_PRIVATE_KEY?.replace(/\n/g, "\n"),
+              privateKey: config.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
             }),
           },
     );

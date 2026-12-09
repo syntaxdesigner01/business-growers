@@ -41,7 +41,7 @@ function connect(keyPath) {
     `FIREBASE_PROJECT_ID=${key.project_id}`,
     `FIREBASE_CLIENT_EMAIL=${key.client_email}`,
     // One line with literal \n, the same form Vercel's settings page takes.
-    `FIREBASE_PRIVATE_KEY='${key.private_key.replace(/\r?\n/g, "\n")}'`,
+    `FIREBASE_PRIVATE_KEY='${key.private_key.replace(/\r?\n/g, "\\n")}'`,
   ];
   writeFileSync(ENV_FILE, lines.join("\n") + "\n", { mode: 0o600 });
   console.log(`Saved to web/.env.firebase.local for project ${PROJECT}.`);
@@ -62,7 +62,7 @@ function app() {
     credential: cert({
       projectId: env.FIREBASE_PROJECT_ID,
       clientEmail: env.FIREBASE_CLIENT_EMAIL,
-      privateKey: env.FIREBASE_PRIVATE_KEY.replace(/\n/g, "\n"),
+      privateKey: env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n"),
     }),
   });
 }
