@@ -78,6 +78,9 @@ export async function badges(store: Store) {
   };
 }
 
+// Any admin can read these bodies. That is safe only because queueEmail() (mail/queue.ts) stores
+// every PIN and reset link as "[hidden]". Never write a message with a raw secret in its body;
+// tests/messages.emulator.test.ts fails if one gets through.
 export async function listMessages(store: Store, channel: string | null, limit: number) {
   const base = refs.messages();
   const found = await (channel === null ? base : base.where("channel", "==", channel))
