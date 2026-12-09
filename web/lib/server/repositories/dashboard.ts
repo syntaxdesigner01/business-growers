@@ -1,0 +1,132 @@
+import "server-only";
+import { AggregateField } from "firebase-admin/firestore";
+import * as refs from "../data/refs";
+import type { Store } from "../data/store";
+import { addDays, dayLabel, monthLabel, shiftMonth, today, weekday } from "../time";
+import { heldTotal } from "./accounts";
+import { heldForPackages, readyCount } from "./catalogue";
+import { customerCounts } from "./customers";
+import { loanCounts, loansOutstanding, paidThisMonth, pendingRemittances, withdrawalCounts } from "./money";
+import { listPostings, pendingCount, totalBetween, totalFor } from "./postings";
+import { collectorPerformance } from "./staff";
+
+// The numbers and series behind the dashboard and each section's Overview cards.
+
+export type Range = "days" | "month" | "year";
+
+/** The last 13 days, the current month by day, or the last 12 months. */
+async function series(range: Range) {
+  const now = today();
+  if (range === "year") {
+    const months = Array.from({ length: 12 }, (_, i) => shiftMonth(now, i - 11));
+    const points = await Promise.all(
+      months.map(async (month) => ({
+        label: monthLabel(month),
+        amount: await totalBetween(`${month}-01`, `${month}-31`),
+        key: month,
+      })),
+    );
+    return { unit: "month", points };
+  }
+  const from = range === "days" ? addDays(now, -12) : `${now.slice(0, 7)}-01`;
+  const days: string[] = [];
+  for (let day = from; day <= now; day = addDays(day, 1)) {
+    if (weekday(day) !== 0) days.push(day); // Sunday is not a contribution day in the markets
+  }
+  const points = await Promise.all(
+    days.map(async (day) => ({ label: dayLabel(day), amount: await totalFor(day), key: day })),
+  );
+  return { unit: "day", points };
+}
+
+export async function summary(store: Store, range: Range) {
+  const date = today();
+  const chart = await series(range);
+  return {
+    range,
+    series: chart,
+    totals: {
+      collected: chart.points.reduce((total, point) => total + point.amount, 0),
+      collected_today: await totalFor(date),
+      paid_out: await paidThisMonth(store),
+      held: await heldTotal(store),
+      package_held: await heldForPackages(store),
+      loans_out: await loansOutstanding(store),
+    },
+    counts: {
+      customers: await customerCounts(store),
+      pending_postings: await pendingCount(),
+      pending_withdrawals: (await withdrawalCounts(store)).pending,
+      pending_remittances: await pendingRemittances(store),
+      packages_ready: await readyCount(store),
+      loans: await loanCounts(store),
+    },
+    collectors: await collectorPerformance(store, date),
+    recent: await listPostings(store, { limit: 8 }),
+  };
+}
+
+/** Sidebar badges: what is waiting for someone. */
+export async function badges(store: Store) {
+  return {
+    onboarding: (await store.customers()).filter((c) => c.status === "pending").length,
+    ledger: await pendingCount(),
+    withdrawals: (await withdrawalCounts(store)).pending,
+    remittance: await pendingRemittances(store),
+    loans: (await loanCounts(store)).pending ?? 0,
+    packages: await readyCount(store),
+  };
+}
+
+export async function listMessages(store: Store, channel: string | null, limit: number) {
+  const base = refs.messages();
+  const found = await (channel === null ? base : base.where("channel", "==", channel))
+    .orderBy("createdAt", "desc")
+    .limit(Math.max(1, Math.min(limit, 500)))
+    .get();
+  const staff = await store.staffById();
+  return found.docs.map((doc) => {
+    const m = doc.data();
+    return {
+      id: m.id,
+      channel: m.channel,
+      audience: m.audience,
+      body: m.body,
+      status: m.status,
+      units: m.units,
+      sent_by: m.sentBy === null ? null : (staff.get(m.sentBy)?.fullName ?? null),
+      created_at: m.createdAt,
+    };
+  });
+}
+
+export async function messageStats() {
+  const statuses = ["queued", "sent", "delivered", "failed"];
+  const counts = await Promise.all(
+    statuses.map(async (status) => (await refs.messages().where("status", "==", status).count().get()).data().count),
+  );
+  const month = await refs.messages()
+    .where("createdAt", ">=", `${today().slice(0, 7)}-01`)
+    .aggregate({ units: AggregateField.sum("units") })
+    .get();
+  return {
+    counts: Object.fromEntries(statuses.map((status, i) => [status, counts[i]])),
+    units_this_month: month.data().units,
+  };
+}
+
+export async function listAudit(store: Store, limit: number) {
+  const found = await refs.auditLog().orderBy("id", "desc").limit(Math.max(1, Math.min(limit, 500))).get();
+  const staff = await store.staffById();
+  return found.docs.map((doc) => {
+    const entry = doc.data();
+    return {
+      id: entry.id,
+      staff: entry.staffId === null ? null : (staff.get(entry.staffId)?.fullName ?? null),
+      action: entry.action,
+      subject: entry.subject,
+      details: entry.details,
+      created_at: entry.createdAt,
+    };
+  });
+}
