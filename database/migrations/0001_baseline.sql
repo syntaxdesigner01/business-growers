@@ -16,7 +16,7 @@ CREATE TABLE markets (
 
 CREATE TABLE staff (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  staff_code    VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. ZD-S-0007
+  staff_code    VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. BG-S-0007
   full_name     VARCHAR(120) NOT NULL,
   phone         VARCHAR(20)  NOT NULL UNIQUE,
   email         VARCHAR(160) NOT NULL UNIQUE,          -- also the collector sign-in key
@@ -65,7 +65,7 @@ CREATE TABLE staff_resets (
 
 CREATE TABLE customers (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  customer_code VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. ZD-C-0142
+  customer_code VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. BG-C-0142
   full_name     VARCHAR(120) NOT NULL,
   phone         VARCHAR(20)  NOT NULL,
   email         VARCHAR(160) NULL,                     -- optional — savers don't sign in, this is just for notices

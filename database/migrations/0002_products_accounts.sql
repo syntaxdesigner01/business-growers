@@ -179,7 +179,7 @@ INSERT INTO accounts
   (id, account_no, product_id, customer_id, term_months, rate_pct, balance,
    opened_on, matures_on, status, collector_id, note, created_at)
 SELECT cy.id,
-       CONCAT('ZD-A-', LPAD(cy.id, 4, '0')),
+       CONCAT('BG-A-', LPAD(cy.id, 4, '0')),
        (SELECT id FROM products WHERE code = 'individual_savings'),
        cy.customer_id, 0, 0, cy.balance, cy.started_on, NULL,
        CASE cy.status WHEN 'open' THEN 'active' WHEN 'closed' THEN 'closed' ELSE 'rolled_over' END,
@@ -197,7 +197,7 @@ INSERT INTO accounts
   (id, account_no, product_id, customer_id, package_id, term_months, rate_pct,
    target_amount, balance, opened_on, matures_on, status, created_at)
 SELECT ps.id + @sub_offset,
-       CONCAT('ZD-A-', LPAD(ps.id + @sub_offset, 4, '0')),
+       CONCAT('BG-A-', LPAD(ps.id + @sub_offset, 4, '0')),
        (SELECT id FROM products WHERE code = 'food_basket'),
        ps.customer_id, ps.package_id, 0, 0,
        p.daily_amount * p.days_total, ps.balance, ps.started_on, NULL,
@@ -231,7 +231,7 @@ UPDATE loans
 INSERT INTO accounts
   (account_no, product_id, customer_id, term_months, rate_pct, balance,
    opened_on, status, collector_id, note)
-SELECT CONCAT('ZD-A-R', LPAD(c.id, 4, '0')),
+SELECT CONCAT('BG-A-R', LPAD(c.id, 4, '0')),
        (SELECT id FROM products WHERE code = 'individual_savings'),
        c.id, 0, 0, 0, CURDATE(), 'active', c.collector_id,
        'Opened by migration 0002 for postings that had no cycle'

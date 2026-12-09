@@ -9,28 +9,28 @@ namespace App\Support;
  */
 final class Ids
 {
-    /** ZD-C-0142 — next free number, not a count, so deleted rows never cause a clash. */
+    /** BG-C-0142 — next free number, not a count, so deleted rows never cause a clash. */
     public static function customerCode(): string
     {
-        return self::sequence('customers', 'customer_code', 'ZD-C-');
+        return self::sequence('customers', 'customer_code', 'BG-C-');
     }
 
-    /** ZD-S-0007 */
+    /** BG-S-0007 */
     public static function staffCode(): string
     {
-        return self::sequence('staff', 'staff_code', 'ZD-S-');
+        return self::sequence('staff', 'staff_code', 'BG-S-');
     }
 
-    /** ZD-A-0142 — one per account, and a saver may hold several. */
+    /** BG-A-0142 — one per account, and a saver may hold several. */
     public static function accountNo(): string
     {
-        return self::sequence('accounts', 'account_no', 'ZD-A-');
+        return self::sequence('accounts', 'account_no', 'BG-A-');
     }
 
-    /** ZD-G-0007 — a group that saves as one corporate account. */
+    /** BG-G-0007 — a group that saves as one corporate account. */
     public static function groupCode(): string
     {
-        return self::sequence('saving_groups', 'group_code', 'ZD-G-');
+        return self::sequence('saving_groups', 'group_code', 'BG-G-');
     }
 
     /** SAV-261026-YQEVV2SB — prefix, the posting date, then 8 random uppercase alphanumerics. */

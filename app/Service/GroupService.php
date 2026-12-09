@@ -11,7 +11,7 @@ use App\Support\Ids;
 /**
  * Groups: a set of people who save together as one corporate account.
  *
- * The group is the holder — it gets its own code (ZD-G-0007) and holds accounts exactly
+ * The group is the holder — it gets its own code (BG-G-0007) and holds accounts exactly
  * as a saver does. The member list is a roster for the record, not a ledger: when a
  * group account matures the co-op raises one payout to the group, and the group settles
  * among itself.

@@ -3740,7 +3740,7 @@ class Component extends DCLogic {
       saveTabs: [['all', 'All'], ['approved', 'Approved'], ['pending', 'Pending']].map(([k, label]) => ({ label, on: s.saveTab === k, off: s.saveTab !== k, pick: () => this.setState({ saveTab: k }) })),
       collectors, recent,
       remits: (s.api.remittances || []).slice(0, 4).map((r) => ({ name: r.collector, date: ZD.date(r.round_date), amt: ng(r.handed_in) })),
-      alerts: [['New device sign-in', 'Collector NiceZ Brad · 2h ago'], ['New device sign-in', 'Admin account · yesterday'], ['3 failed PIN attempts', 'Agent ZD-COL-0107 · yesterday']].map(([title, sub]) => ({ title, sub })),
+      alerts: [['New device sign-in', 'Collector NiceZ Brad · 2h ago'], ['New device sign-in', 'Admin account · yesterday'], ['3 failed PIN attempts', 'Agent BG-COL-0107 · yesterday']].map(([title, sub]) => ({ title, sub })),
       custTabs: ctabs.map(([k, label]) => ({ label, count: String(k === 'all' ? custs.length : custs.filter((c) => c.key === k).length), on: s.custTab === k, off: s.custTab !== k, pick: () => this.setState({ custTab: k, sel: null }) })),
       customers: shownC.map((c) => ({ ...c, rowBg: s.sel === c.i ? '#F4FBF5' : 'transparent', open: () => this.setState({ sel: c.i }),
         ...rowMenu('cust' + c.id, c.name, [

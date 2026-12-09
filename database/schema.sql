@@ -25,7 +25,7 @@ CREATE TABLE markets (
 
 CREATE TABLE staff (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  staff_code    VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. ZD-S-0007
+  staff_code    VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. BG-S-0007
   full_name     VARCHAR(120) NOT NULL,
   phone         VARCHAR(20)  NOT NULL UNIQUE,
   email         VARCHAR(160) NOT NULL UNIQUE,          -- also the collector sign-in key
@@ -74,7 +74,7 @@ CREATE TABLE staff_resets (
 
 CREATE TABLE customers (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  customer_code VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. ZD-C-0142
+  customer_code VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. BG-C-0142
   full_name     VARCHAR(120) NOT NULL,
   phone         VARCHAR(20)  NOT NULL,
   email         VARCHAR(160) NULL,                     -- optional — savers don't sign in, this is just for notices
@@ -113,7 +113,7 @@ CREATE TABLE customer_kyc (
 -- A group saves together as one corporate account. `groups` is reserved in MySQL 8.
 CREATE TABLE saving_groups (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  group_code    VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. ZD-G-0007
+  group_code    VARCHAR(20)  NOT NULL UNIQUE,          -- auto-generated, e.g. BG-G-0007
   name          VARCHAR(120) NOT NULL,
   kind          ENUM('corporate','association') NOT NULL DEFAULT 'corporate',
   market_id     INT UNSIGNED NULL,
@@ -193,7 +193,7 @@ CREATE TABLE package_items (
 -- re-prices a live agreement.
 CREATE TABLE accounts (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  account_no    VARCHAR(24) NOT NULL UNIQUE,           -- auto-generated, e.g. ZD-A-0142
+  account_no    VARCHAR(24) NOT NULL UNIQUE,           -- auto-generated, e.g. BG-A-0142
   product_id    TINYINT UNSIGNED NOT NULL,
   customer_id   INT UNSIGNED NULL,                     -- individual holder …
   group_id      INT UNSIGNED NULL,                     -- … or a group, never both

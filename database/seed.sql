@@ -20,56 +20,56 @@ INSERT INTO markets (name, lga) VALUES
   ('Idumota Market',  'Lagos Island');
 
 INSERT INTO staff (staff_code, full_name, phone, email, role, market_id, daily_target, status, password_hash, pin_hash) VALUES
-  ('ZD-S-0001', 'Admin Super',        '08030000001', 'superadmin@businessgrowers.local', 'super_admin', NULL, 0,      'active',
+  ('BG-S-0001', 'Admin Super',        '08030000001', 'superadmin@businessgrowers.local', 'super_admin', NULL, 0,      'active',
      '$2y$12$eNf4LTGqR86CwrlP9V0YAOKEsWPJ/UoNLElNnTCRW1x/5v7KRCKv6', NULL),
-  ('ZD-S-0002', 'Oluwaseun Adeyemi',  '08030000002', 'admin@businessgrowers.local',      'admin',       NULL, 0,      'active',
+  ('BG-S-0002', 'Oluwaseun Adeyemi',  '08030000002', 'admin@businessgrowers.local',      'admin',       NULL, 0,      'active',
      '$2y$12$Oe/6lza7D3RiY1FWGD5NsutbUYWbLt2tEh/cKpo9zxbUKbr3cXW2O', NULL),
-  ('ZD-S-0003', 'Ifunanya Q. Ezieke', '08030000003', 'ifunanya@businessgrowers.local', 'collector', 1, 110000, 'active',
+  ('BG-S-0003', 'Ifunanya Q. Ezieke', '08030000003', 'ifunanya@businessgrowers.local', 'collector', 1, 110000, 'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0004', 'NiceZ Brad',         '08030000004', 'nicez@businessgrowers.local', 'collector', 2, 80000,  'active',
+  ('BG-S-0004', 'NiceZ Brad',         '08030000004', 'nicez@businessgrowers.local', 'collector', 2, 80000,  'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0005', 'Tunde Adewale',      '08030000005', 'tunde@businessgrowers.local', 'collector', 3, 90000,  'active',
+  ('BG-S-0005', 'Tunde Adewale',      '08030000005', 'tunde@businessgrowers.local', 'collector', 3, 90000,  'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0006', 'Chioma Okafor',      '08030000006', 'chioma@businessgrowers.local', 'collector', 4, 60000,  'active',
+  ('BG-S-0006', 'Chioma Okafor',      '08030000006', 'chioma@businessgrowers.local', 'collector', 4, 60000,  'active',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0007', 'Musa Bello',         '08030000007', 'musa@businessgrowers.local', 'collector', 5, 75000,  'on_leave',
+  ('BG-S-0007', 'Musa Bello',         '08030000007', 'musa@businessgrowers.local', 'collector', 5, 75000,  'on_leave',
      NULL, '$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u'),
-  ('ZD-S-0008', 'Kemi Nnamdi',        '08030000008', 'kemi@businessgrowers.local',       'admin',       NULL, 0,      'on_leave',
+  ('BG-S-0008', 'Kemi Nnamdi',        '08030000008', 'kemi@businessgrowers.local',       'admin',       NULL, 0,      'on_leave',
      '$2y$12$Oe/6lza7D3RiY1FWGD5NsutbUYWbLt2tEh/cKpo9zxbUKbr3cXW2O', NULL);
 
 -- Savers. The last two came in from collectors and still need verifying.
 -- There is no agreed daily amount any more: what a saver holds is an account, below.
 INSERT INTO customers (customer_code, full_name, phone, market_id, stall, trade, collector_id, status, requested_by, approved_by, approved_at, created_at) VALUES
-  ('ZD-C-0124', 'Hauwa Yusuf',     '08026660124', 4, 'Stall D02', 'Grains',     6, 'paused', NULL, 1, NOW() - INTERVAL 11 MONTH, NOW() - INTERVAL 11 MONTH),
-  ('ZD-C-0139', 'Sade Olatunji',   '08035550139', 3, 'Stall A19', 'Foodstuff',  5, 'active', NULL, 1, NOW() - INTERVAL 9 MONTH,  NOW() - INTERVAL 9 MONTH),
-  ('ZD-C-0142', 'Grace Nwankwo',   '08061110142', 1, 'Stall C14', 'Provisions', 3, 'active', NULL, 1, NOW() - INTERVAL 8 MONTH,  NOW() - INTERVAL 8 MONTH),
-  ('ZD-C-0143', 'Funmi Olaniyan',  '08061110143', 1, 'Stall C03', 'Pepper',     3, 'active', NULL, 1, NOW() - INTERVAL 6 MONTH,  NOW() - INTERVAL 6 MONTH),
-  ('ZD-C-0144', 'Ngozi Okafor',    '08061110144', 1, 'Stall B12', 'Fabrics',    3, 'active', NULL, 1, NOW() - INTERVAL 5 MONTH,  NOW() - INTERVAL 5 MONTH),
-  ('ZD-C-0145', 'Rukayat Lawal',   '08061110145', 1, 'Stall C21', 'Foodstuff',  3, 'active', NULL, 1, NOW() - INTERVAL 5 MONTH,  NOW() - INTERVAL 5 MONTH),
-  ('ZD-C-0146', 'Adaeze Okonkwo',  '08061110146', 2, 'Stall A07', 'Tomatoes',   4, 'active', NULL, 1, NOW() - INTERVAL 4 MONTH,  NOW() - INTERVAL 4 MONTH),
-  ('ZD-C-0151', 'Bisi Adeyemi',    '07062220151', 3, 'Stall B04', 'Yam',        5, 'active', NULL, 1, NOW() - INTERVAL 4 MONTH,  NOW() - INTERVAL 4 MONTH),
-  ('ZD-C-0158', 'Tolu Fashola',    '08141110158', 1, 'Stall A31', 'Beans',      3, 'active', NULL, 1, NOW() - INTERVAL 3 MONTH,  NOW() - INTERVAL 3 MONTH),
-  ('ZD-C-0163', 'Chika Obi',       '09057770163', 5, 'Stall C09', 'Spare parts',7, 'active', NULL, 1, NOW() - INTERVAL 3 MONTH,  NOW() - INTERVAL 3 MONTH),
-  ('ZD-C-0171', 'Folake Ogunleye', '08143330171', 1, 'Stall B22', 'Vegetables', 3, 'active', NULL, 1, NOW() - INTERVAL 2 MONTH,  NOW() - INTERVAL 2 MONTH),
-  ('ZD-C-0172', 'Kelechi Eze',     '08161110172', 2, 'Stall A02', 'Fish',       4, 'pending', 4, NULL, NULL, NOW() - INTERVAL 2 DAY),
-  ('ZD-C-0173', 'Emeka Ibe',       '09051110173', 5, 'Stall D11', 'Tyres',      7, 'pending', 7, NULL, NULL, NOW() - INTERVAL 1 DAY);
+  ('BG-C-0124', 'Hauwa Yusuf',     '08026660124', 4, 'Stall D02', 'Grains',     6, 'paused', NULL, 1, NOW() - INTERVAL 11 MONTH, NOW() - INTERVAL 11 MONTH),
+  ('BG-C-0139', 'Sade Olatunji',   '08035550139', 3, 'Stall A19', 'Foodstuff',  5, 'active', NULL, 1, NOW() - INTERVAL 9 MONTH,  NOW() - INTERVAL 9 MONTH),
+  ('BG-C-0142', 'Grace Nwankwo',   '08061110142', 1, 'Stall C14', 'Provisions', 3, 'active', NULL, 1, NOW() - INTERVAL 8 MONTH,  NOW() - INTERVAL 8 MONTH),
+  ('BG-C-0143', 'Funmi Olaniyan',  '08061110143', 1, 'Stall C03', 'Pepper',     3, 'active', NULL, 1, NOW() - INTERVAL 6 MONTH,  NOW() - INTERVAL 6 MONTH),
+  ('BG-C-0144', 'Ngozi Okafor',    '08061110144', 1, 'Stall B12', 'Fabrics',    3, 'active', NULL, 1, NOW() - INTERVAL 5 MONTH,  NOW() - INTERVAL 5 MONTH),
+  ('BG-C-0145', 'Rukayat Lawal',   '08061110145', 1, 'Stall C21', 'Foodstuff',  3, 'active', NULL, 1, NOW() - INTERVAL 5 MONTH,  NOW() - INTERVAL 5 MONTH),
+  ('BG-C-0146', 'Adaeze Okonkwo',  '08061110146', 2, 'Stall A07', 'Tomatoes',   4, 'active', NULL, 1, NOW() - INTERVAL 4 MONTH,  NOW() - INTERVAL 4 MONTH),
+  ('BG-C-0151', 'Bisi Adeyemi',    '07062220151', 3, 'Stall B04', 'Yam',        5, 'active', NULL, 1, NOW() - INTERVAL 4 MONTH,  NOW() - INTERVAL 4 MONTH),
+  ('BG-C-0158', 'Tolu Fashola',    '08141110158', 1, 'Stall A31', 'Beans',      3, 'active', NULL, 1, NOW() - INTERVAL 3 MONTH,  NOW() - INTERVAL 3 MONTH),
+  ('BG-C-0163', 'Chika Obi',       '09057770163', 5, 'Stall C09', 'Spare parts',7, 'active', NULL, 1, NOW() - INTERVAL 3 MONTH,  NOW() - INTERVAL 3 MONTH),
+  ('BG-C-0171', 'Folake Ogunleye', '08143330171', 1, 'Stall B22', 'Vegetables', 3, 'active', NULL, 1, NOW() - INTERVAL 2 MONTH,  NOW() - INTERVAL 2 MONTH),
+  ('BG-C-0172', 'Kelechi Eze',     '08161110172', 2, 'Stall A02', 'Fish',       4, 'pending', 4, NULL, NULL, NOW() - INTERVAL 2 DAY),
+  ('BG-C-0173', 'Emeka Ibe',       '09051110173', 5, 'Stall D11', 'Tyres',      7, 'pending', 7, NULL, NULL, NOW() - INTERVAL 1 DAY);
 
 -- ---------- a group that saves together ----------
 -- Product 2 is held by the group, not by any one member. The roster is for the record:
 -- when the account matures the co-op pays the group once.
 
 INSERT INTO saving_groups (group_code, name, kind, market_id, contact_name, contact_phone, collector_id, status, approved_by, approved_at, created_at) VALUES
-  ('ZD-G-0001', 'Balogun Fabric Sellers', 'corporate', 1, 'Ngozi Okafor', '08061110144', 3, 'active', 1, NOW() - INTERVAL 7 MONTH, NOW() - INTERVAL 7 MONTH),
-  ('ZD-G-0002', 'Mile 12 Yam Union',      'corporate', 3, 'Bisi Adeyemi', '07062220151', 5, 'pending', NULL, NULL, NOW() - INTERVAL 4 DAY);
+  ('BG-G-0001', 'Balogun Fabric Sellers', 'corporate', 1, 'Ngozi Okafor', '08061110144', 3, 'active', 1, NOW() - INTERVAL 7 MONTH, NOW() - INTERVAL 7 MONTH),
+  ('BG-G-0002', 'Mile 12 Yam Union',      'corporate', 3, 'Bisi Adeyemi', '07062220151', 5, 'pending', NULL, NULL, NOW() - INTERVAL 4 DAY);
 
 INSERT INTO group_members (group_id, customer_id, role, joined_on, added_by)
 SELECT 1, c.id, m.role, CURDATE() - INTERVAL 7 MONTH, 1
 FROM (
-  SELECT 'ZD-C-0144' AS code, 'chair'     AS role UNION ALL
-  SELECT 'ZD-C-0142',          'secretary'          UNION ALL
-  SELECT 'ZD-C-0145',          'treasurer'          UNION ALL
-  SELECT 'ZD-C-0143',          'member'             UNION ALL
-  SELECT 'ZD-C-0158',          'member'
+  SELECT 'BG-C-0144' AS code, 'chair'     AS role UNION ALL
+  SELECT 'BG-C-0142',          'secretary'          UNION ALL
+  SELECT 'BG-C-0145',          'treasurer'          UNION ALL
+  SELECT 'BG-C-0143',          'member'             UNION ALL
+  SELECT 'BG-C-0158',          'member'
 ) m JOIN customers c ON c.customer_code = m.code;
 
 -- ---------- what people hold ----------
@@ -78,26 +78,26 @@ FROM (
 
 -- 1. Individual savings — everyone who is active or paused. No term, no interest.
 INSERT INTO accounts (account_no, product_id, customer_id, term_months, rate_pct, balance, opened_on, matures_on, status, collector_id)
-SELECT CONCAT('ZD-A-', LPAD(ROW_NUMBER() OVER (ORDER BY c.id), 4, '0')),
+SELECT CONCAT('BG-A-', LPAD(ROW_NUMBER() OVER (ORDER BY c.id), 4, '0')),
        (SELECT id FROM products WHERE code = 'individual_savings'),
        c.id, 0, 0, 0, DATE(c.created_at), NULL, 'active', c.collector_id
 FROM customers c WHERE c.status IN ('active', 'paused');
 
 -- 2. The rest of the products, so every screen has something to show.
 INSERT INTO accounts (account_no, product_id, customer_id, term_months, rate_pct, target_amount, principal, balance, opened_on, matures_on, status, collector_id)
-SELECT CONCAT('ZD-A-', LPAD(100 + ROW_NUMBER() OVER (ORDER BY a.code), 4, '0')),
+SELECT CONCAT('BG-A-', LPAD(100 + ROW_NUMBER() OVER (ORDER BY a.code), 4, '0')),
        p.id, c.id, a.term, pt.rate_pct, a.target, a.principal, 0,
        CURDATE() - INTERVAL a.opened_days DAY,
        IF(a.term = 0, NULL, CURDATE() - INTERVAL a.opened_days DAY + INTERVAL a.term MONTH),
        'active', c.collector_id
 FROM (
   -- code,        product,          term, opened_days, target,  principal
-  SELECT 'ZD-C-0142' AS code, 'fixed_deposit'  AS product, 12 AS term, 340 AS opened_days, NULL AS target, 1200000 AS principal UNION ALL
-  SELECT 'ZD-C-0146',          'fixed_savings',            6,          155,                NULL,           0                   UNION ALL
-  SELECT 'ZD-C-0151',          'fixed_savings',            12,         200,                NULL,           0                   UNION ALL
-  SELECT 'ZD-C-0139',          'target_savings',           0,          120,                300000,         0                   UNION ALL
-  SELECT 'ZD-C-0145',          'target_savings',           0,          60,                 250000,         0                   UNION ALL
-  SELECT 'ZD-C-0158',          'fixed_deposit',            6,          160,                NULL,           500000
+  SELECT 'BG-C-0142' AS code, 'fixed_deposit'  AS product, 12 AS term, 340 AS opened_days, NULL AS target, 1200000 AS principal UNION ALL
+  SELECT 'BG-C-0146',          'fixed_savings',            6,          155,                NULL,           0                   UNION ALL
+  SELECT 'BG-C-0151',          'fixed_savings',            12,         200,                NULL,           0                   UNION ALL
+  SELECT 'BG-C-0139',          'target_savings',           0,          120,                300000,         0                   UNION ALL
+  SELECT 'BG-C-0145',          'target_savings',           0,          60,                 250000,         0                   UNION ALL
+  SELECT 'BG-C-0158',          'fixed_deposit',            6,          160,                NULL,           500000
 ) a
 JOIN customers c ON c.customer_code = a.code
 JOIN products p ON p.code = a.product
@@ -105,7 +105,7 @@ JOIN product_terms pt ON pt.product_id = p.id AND pt.term_months = a.term;
 
 -- 3. The group's own account — one year at 4%, maturing shortly.
 INSERT INTO accounts (account_no, product_id, group_id, term_months, rate_pct, balance, opened_on, matures_on, status, collector_id)
-SELECT 'ZD-A-0200', p.id, 1, 12, pt.rate_pct, 0,
+SELECT 'BG-A-0200', p.id, 1, 12, pt.rate_pct, 0,
        CURDATE() - INTERVAL 350 DAY, CURDATE() - INTERVAL 350 DAY + INTERVAL 12 MONTH, 'active', 3
 FROM products p JOIN product_terms pt ON pt.product_id = p.id AND pt.term_months = 12
 WHERE p.code = 'group_savings';
@@ -137,7 +137,7 @@ INSERT INTO package_items (package_id, item, quantity, sort_order) VALUES
 -- 4. Savers saving towards a basket. The basket's price is the target; there is no
 -- finish date, because missing a day is not being late.
 INSERT INTO accounts (account_no, product_id, customer_id, package_id, term_months, rate_pct, target_amount, balance, opened_on, status, collector_id)
-SELECT CONCAT('ZD-A-', LPAD(300 + ROW_NUMBER() OVER (ORDER BY s.code), 4, '0')),
+SELECT CONCAT('BG-A-', LPAD(300 + ROW_NUMBER() OVER (ORDER BY s.code), 4, '0')),
        (SELECT id FROM products WHERE code = 'food_basket'),
        c.id, p.id, 0, 0,
        p.daily_amount * p.days_total,
@@ -145,12 +145,12 @@ SELECT CONCAT('ZD-A-', LPAD(300 + ROW_NUMBER() OVER (ORDER BY s.code), 4, '0')),
        CURDATE() - INTERVAL s.started DAY,
        'active', c.collector_id
 FROM (
-  SELECT 'ZD-C-0142' AS code, 2 AS package_id, 120 AS started, 94  AS days_paid UNION ALL
-  SELECT 'ZD-C-0146',          1,              200,            180            UNION ALL
-  SELECT 'ZD-C-0151',          3,              140,            121            UNION ALL
-  SELECT 'ZD-C-0139',          1,              30,             26             UNION ALL
-  SELECT 'ZD-C-0171',          3,              50,             42             UNION ALL
-  SELECT 'ZD-C-0163',          3,              190,            180
+  SELECT 'BG-C-0142' AS code, 2 AS package_id, 120 AS started, 94  AS days_paid UNION ALL
+  SELECT 'BG-C-0146',          1,              200,            180            UNION ALL
+  SELECT 'BG-C-0151',          3,              140,            121            UNION ALL
+  SELECT 'BG-C-0139',          1,              30,             26             UNION ALL
+  SELECT 'BG-C-0171',          3,              50,             42             UNION ALL
+  SELECT 'BG-C-0163',          3,              190,            180
 ) s
 JOIN customers c ON c.customer_code = s.code
 JOIN packages p ON p.id = s.package_id;
@@ -277,12 +277,12 @@ SELECT
   NOW() - INTERVAL w.ago DAY
 FROM (
   -- code,        amount, interest, kind,       method,     status,     days ago
-  SELECT 'ZD-C-0139' AS code, 40000 AS amount, 0 AS interest, 'at_will' AS kind, 'cash'     AS method, 'pending'  AS status, 1 AS ago UNION ALL
-  SELECT 'ZD-C-0142',          20000,          0,             'at_will',         'transfer',           'pending',           2       UNION ALL
-  SELECT 'ZD-C-0151',          15000,          0,             'at_will',         'cash',               'pending',           3       UNION ALL
-  SELECT 'ZD-C-0158',          8000,           0,             'at_will',         'cash',               'approved',          4       UNION ALL
-  SELECT 'ZD-C-0171',          5000,           0,             'at_will',         'cash',               'paid',              9       UNION ALL
-  SELECT 'ZD-C-0124',          2500,           0,             'at_will',         'transfer',           'declined',          12
+  SELECT 'BG-C-0139' AS code, 40000 AS amount, 0 AS interest, 'at_will' AS kind, 'cash'     AS method, 'pending'  AS status, 1 AS ago UNION ALL
+  SELECT 'BG-C-0142',          20000,          0,             'at_will',         'transfer',           'pending',           2       UNION ALL
+  SELECT 'BG-C-0151',          15000,          0,             'at_will',         'cash',               'pending',           3       UNION ALL
+  SELECT 'BG-C-0158',          8000,           0,             'at_will',         'cash',               'approved',          4       UNION ALL
+  SELECT 'BG-C-0171',          5000,           0,             'at_will',         'cash',               'paid',              9       UNION ALL
+  SELECT 'BG-C-0124',          2500,           0,             'at_will',         'transfer',           'declined',          12
 ) w
 JOIN customers c ON c.customer_code = w.code
 JOIN accounts a ON a.customer_id = c.id
@@ -335,11 +335,11 @@ SELECT
   IF(l.status IN ('active', 'repaid'), NOW() - INTERVAL l.ago DAY, NULL),
   NOW() - INTERVAL l.ago DAY
 FROM (
-  SELECT 'ZD-C-0146' AS code, NULL AS gcode, 'micro_credit' AS product, 250000 AS amount, 6 AS term, 'Buy tomatoes in bulk' AS purpose, NULL AS item, NULL AS item_cost, 'pending' AS status, 0 AS balance, 3 AS ago UNION ALL
-  SELECT 'ZD-C-0142',          NULL,          'micro_credit',            120000,          4,         'Restock provisions',             NULL,        NULL,             'active',            124800,       45      UNION ALL
-  SELECT 'ZD-C-0139',          NULL,          'micro_credit',            80000,           3,         'New freezer',                    NULL,        NULL,             'repaid',            0,            150     UNION ALL
-  SELECT 'ZD-C-0151',          NULL,          'business_goal',           450000,          12,        'Grinding machine',               'Industrial grinding machine', 450000, 'active',     675000,       60      UNION ALL
-  SELECT NULL,                 'ZD-G-0001',   'micro_credit',            600000,          9,         'Bulk fabric purchase',           NULL,        NULL,             'pending',           0,            2
+  SELECT 'BG-C-0146' AS code, NULL AS gcode, 'micro_credit' AS product, 250000 AS amount, 6 AS term, 'Buy tomatoes in bulk' AS purpose, NULL AS item, NULL AS item_cost, 'pending' AS status, 0 AS balance, 3 AS ago UNION ALL
+  SELECT 'BG-C-0142',          NULL,          'micro_credit',            120000,          4,         'Restock provisions',             NULL,        NULL,             'active',            124800,       45      UNION ALL
+  SELECT 'BG-C-0139',          NULL,          'micro_credit',            80000,           3,         'New freezer',                    NULL,        NULL,             'repaid',            0,            150     UNION ALL
+  SELECT 'BG-C-0151',          NULL,          'business_goal',           450000,          12,        'Grinding machine',               'Industrial grinding machine', 450000, 'active',     675000,       60      UNION ALL
+  SELECT NULL,                 'BG-G-0001',   'micro_credit',            600000,          9,         'Bulk fabric purchase',           NULL,        NULL,             'pending',           0,            2
 ) l
 JOIN products p ON p.code = l.product
 JOIN product_terms pt ON pt.product_id = p.id AND pt.term_months = 0
