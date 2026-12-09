@@ -1,5 +1,4 @@
 import "server-only";
-import { FieldValue } from "firebase-admin/firestore";
 import { HttpError } from "../api/errors";
 import { audit } from "../audit";
 import { verifySecret } from "../auth/password";
@@ -7,6 +6,7 @@ import { createSession, endSession } from "../auth/session";
 import { clearAttempts, takeAttempt } from "../auth/throttle";
 import { db } from "../db";
 import { findStaffByEmail, staffRef, type Staff } from "../staff/staff";
+import { now } from "../time";
 
 /** Admins and super admins use email + password; collectors use email + PIN. Savers never sign in. */
 export type SignInKind = "admin" | "collector";
@@ -38,7 +38,7 @@ export async function signIn(kind: SignInKind, email: string, secret: string): P
 
   const token = await createSession(staff.id);
   await db().runTransaction(async (transaction) => {
-    transaction.update(staffRef(staff.id), { lastLoginAt: FieldValue.serverTimestamp() });
+    transaction.update(staffRef(staff.id), { lastLoginAt: now() });
     audit(transaction, staff.id, "auth.login", `staff:${staff.id}`, { role: staff.role });
   });
   const fresh = await findStaffByEmail(email);

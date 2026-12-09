@@ -9,7 +9,7 @@ export const GET = publicRoute(async ({ request }) => {
   const actor = await getActor(request);
   const staff = actor ? await findStaff(actor.id) : null;
   const csrf = currentToken(request);
-  const response = ok({ signed_in: staff !== null, csrf, staff: staff ? publicStaff(staff) : null });
+  const response = ok({ signed_in: staff !== null, csrf, staff: staff ? await publicStaff(staff) : null });
   setTokenCookie(response, csrf);
   return response;
 });

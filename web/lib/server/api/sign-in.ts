@@ -17,7 +17,7 @@ export function signInRoute(kind: SignInKind) {
     if (previous) await endSession(previous);
 
     const csrf = createToken(token);
-    const response = ok({ staff: publicStaff(staff), csrf, redirect: kind === "collector" ? "/collector" : "/admin" });
+    const response = ok({ staff: await publicStaff(staff), csrf, redirect: kind === "collector" ? "/collector" : "/admin" });
     setSessionCookie(response, token);
     setTokenCookie(response, csrf);
     return response;

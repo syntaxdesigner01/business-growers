@@ -24,6 +24,22 @@ const pinBlock = (label: string, code: string) =>
   `<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;margin-bottom:8px;">${esc(label)}</div>` +
   `<div style="font-size:30px;font-weight:700;letter-spacing:.3em;color:#0E5E3F;font-family:'Courier New',Courier,monospace;">${esc(code)}</div></div>`;
 
+/** A small label and value strip under the introduction. */
+function factsTable(facts: [string, string][]): string {
+  if (facts.length === 0) return "";
+  const rows = facts
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:4px 0;font-size:13px;color:#64748B;">${esc(label)}</td>` +
+        `<td style="padding:4px 0;font-size:13px;color:#0B1F3A;font-weight:600;text-align:right;">${esc(value)}</td></tr>`,
+    )
+    .join("");
+  return (
+    `<table role="presentation" width="100%" style="margin:0 0 16px;border-top:1px solid #EEF1F4;border-bottom:1px solid #EEF1F4;padding:8px 0;">` +
+    `<tr><td colspan="2" style="padding:8px 0 0;"></td></tr>${rows}<tr><td colspan="2" style="padding:0 0 8px;"></td></tr></table>`
+  );
+}
+
 function shell(heading: string, intro: string, body: string, url: string, label: string): string {
   return `<!doctype html>
 <html>
@@ -105,6 +121,101 @@ export function pinConfirmed(name: string, pin: string): Mail {
         paragraph("Check this against the PIN you just entered to confirm it’s right, then use that one every time you sign in. Keep it somewhere confidential — never share it with anyone, including office staff. If you didn’t make this change, contact the office immediately."),
       loginUrl,
       "Open the collector app",
+    ),
+  };
+}
+
+const naira = (amount: number) => `₦${amount.toLocaleString("en-US")}`;
+
+/** A collector's account is live, with the PIN they sign in with. */
+export function staffWelcomeCollector(name: string, email: string, pin: string): Mail {
+  const loginUrl = appUrl("/collector/login");
+  return {
+    subject: "Welcome to Business Growers",
+    text:
+      `Welcome to Business Growers, ${name}.\n\nYour collector account is ready. Sign in at ${loginUrl} with:\n` +
+      `Email: ${email}\nPIN: ${pin}\n\n` +
+      `Keep this PIN private — if you ever forget it, ask the office to reset it. Nobody else can set it for you.\n\n` +
+      `Small small, e go gather.`,
+    html: shell(
+      "Welcome to the team",
+      `Hi ${name}, your collector account is ready. Sign in on your phone or the collector desk with the details below.`,
+      factsTable([["Email", email]]) +
+        pinBlock("Your sign-in PIN", pin) +
+        paragraph("Keep this PIN private. If you ever forget it, ask the office to reset it — nobody else can set a new one for you."),
+      loginUrl,
+      "Open the collector app",
+    ),
+  };
+}
+
+/** An admin's account is live. The password was set at onboarding and is not repeated. */
+export function staffWelcomeAdmin(name: string, email: string): Mail {
+  const loginUrl = appUrl("/staff/login");
+  return {
+    subject: "Welcome to Business Growers",
+    text:
+      `Welcome to Business Growers, ${name}.\n\nYour admin account is ready. Sign in at ${loginUrl} with your email (${email}) and the password set for you.\n\n` +
+      `Small small, e go gather.`,
+    html: shell(
+      "Welcome to the team",
+      `Hi ${name}, your admin account is ready. Sign in with the email and password set for you at onboarding.`,
+      factsTable([["Email", email]]),
+      loginUrl,
+      "Open the admin console",
+    ),
+  };
+}
+
+/** The office reset a collector's PIN. */
+export function pinReset(name: string, pin: string): Mail {
+  const loginUrl = appUrl("/collector/login");
+  return {
+    subject: "Your Business Growers PIN was reset",
+    text: `Your sign-in PIN was reset, ${name}.\n\nYour new PIN is: ${pin}\n\nSign in at ${loginUrl}.\n\nSmall small, e go gather.`,
+    html: shell(
+      "Your PIN was reset",
+      `Hi ${name}, your sign-in PIN was just reset by the office.`,
+      pinBlock("Your new PIN", pin),
+      loginUrl,
+      "Open the collector app",
+    ),
+  };
+}
+
+/** The welcome note for a saver. It lists what they have opened — there is no daily amount to quote. */
+export function customerApproved(name: string, accounts: string[]): Mail {
+  const line = accounts.length === 0
+    ? "Your collector can start recording your savings straight away."
+    : `You have opened: ${accounts.join(", ")}.`;
+  return {
+    subject: "You're signed up — Business Growers",
+    text:
+      `Good news, ${name}! You are now signed up with Business Growers.\n\n${line}\n\n` +
+      `Save what you like, when you like. No fees — we only charge for the SMS alert.\n\nSmall small, e go gather.`,
+    html: shell(
+      "You’re all set",
+      `Good news, ${name}! You are signed up, and your collector can start recording your savings.`,
+      factsTable([...accounts.map((account): [string, string] => ["Account", account]), ["Charges", "None, apart from the SMS alert"]]),
+      appUrl("/"),
+      "Visit our website",
+    ),
+  };
+}
+
+/** Money was approved into a saver's account. Nothing is ever deducted. */
+export function savingPosted(name: string, amount: number, product: string, balance: number): Mail {
+  return {
+    subject: `${naira(amount)} received — Business Growers`,
+    text:
+      `Hi ${name}, we received ${naira(amount)} into your ${product}.\n\nYour balance is now ${naira(balance)}.\n\n` +
+      `No fees — we only charge for the SMS alert.\n\nSmall small, e go gather.`,
+    html: shell(
+      "Savings received",
+      `Hi ${name}, we received your savings — nothing deducted, as always.`,
+      factsTable([["Account", product], ["Amount received", naira(amount)], ["Balance now", naira(balance)]]),
+      appUrl("/"),
+      "Visit our website",
     ),
   };
 }
