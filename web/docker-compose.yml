@@ -1,0 +1,21 @@
+name: business-growers-next
+
+services:
+  firestore:
+    build: ./emulator
+    # A "demo-" project id can never reach a real Firebase project.
+    command: firebase emulators:start --only firestore --project demo-business-growers
+    ports:
+      # Not 8080: the PHP app uses that, and the two run side by side.
+      - "127.0.0.1:8085:8085"
+      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:9150:9150"
+    volumes:
+      - ./firebase.json:/srv/firebase.json:ro
+      - ./firestore.rules:/srv/firestore.rules:ro
+      - ./firestore.indexes.json:/srv/firestore.indexes.json:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8085/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
