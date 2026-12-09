@@ -1,0 +1,23 @@
+.env
+storage/cache/*
+!storage/cache/.gitkeep
+*.zip
+.DS_Store
+
+# Uploaded staff and saver photos are identity data, never committed
+public/assets/img/staff/
+public/assets/img/customers/
+
+# Next.js app
+web/node_modules/
+web/.next/
+web/out/
+web/.vercel/
+web/.env
+web/.env*.local
+web/*.tsbuildinfo
+web/*-debug.log
+
+# Keys
+*service-account*.json
+*firebase-adminsdk*.json

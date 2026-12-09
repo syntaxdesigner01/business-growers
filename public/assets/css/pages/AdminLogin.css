@@ -1,0 +1,32 @@
+/* AdminLogin-only styles: the page's own <style> block, plus classes used nowhere else. */
+
+input:focus,select:focus{outline:2px solid #3DB54A;outline-offset:1px} a{color:#0E5E3F}a:hover{color:#0B1F3A} /* ---- responsive vocabulary ----------------------------------------------- The phone layout is the base: inline styles are the phone truth. The @media (min-width:900px) layer is the desktop diff. Only show/hide needs !important, because each element keeps its own inline display above it. */ @media (max-width: 899px){ .zd-only-wide{display:none !important} } @media (min-width: 900px){ .zd-only-narrow{display:none !important} } .zd-rail{width:100%} .zd-login{display:flex;flex-direction:column} .zd-login-card{min-width:0} @media (min-width: 900px){ .zd-rail{max-width:1280px;margin-left:auto;margin-right:auto} .zd-login{flex-direction:row;flex-wrap:wrap;gap:64px;align-items:center;padding:24px 24px 56px} .zd-login-art{flex:1 1 520px;min-width:0} .zd-login-card{flex:1 1 420px;max-width:560px} }
+
+.zd-h2e6dcda {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h9204f8a {
+  font: inherit;
+  font-size: 16px;
+  padding: 15px 18px 15px 48px;
+  border-radius: 999px;
+  border: 1px solid #DDE3EA;
+  background: #F4F7F5;
+  color: #0B1F3A;
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 54px;
+}

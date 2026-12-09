@@ -1,0 +1,8 @@
+/* Shell styles shared by every page. Page-specific styles live in each view's <helmet>,
+   including the responsive layer: every page is one fluid design with a single
+   breakpoint at 900px, so nothing here needs to know about phones or desktops. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: #FFFFFF; -webkit-font-smoothing: antialiased; }
+#app { min-height: 100dvh; }
+img { max-width: 100%; }

@@ -1,0 +1,66 @@
+name: Deploy to cPanel
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - name: Lint PHP
+        run: |
+          find app public -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      # public/'s own contents become the web root itself (index.php must sit
+      # directly inside public_html, not inside public_html/public).
+      - name: Deploy public/ contents to the web root
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          password: ${{ secrets.DEPLOY_PASSWORD }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          protocol: ftps
+          local-dir: ./public/
+          server-dir: ${{ secrets.DEPLOY_PATH }}/
+          state-name: .ftp-deploy-sync-state-public.json
+
+      # app/ and views/ must sit next to public_html (index.php does
+      # require dirname(__DIR__) . '/app/bootstrap.php'), so this deploys
+      # everything else to the account root, one level above public_html.
+      - name: Deploy app/, views/ and friends above the web root
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          password: ${{ secrets.DEPLOY_PASSWORD }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          protocol: ftps
+          local-dir: ./
+          server-dir: ./
+          state-name: .ftp-deploy-sync-state-app.json
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .env
+            public/**
+            storage/cache/**
+            docker/**
+            docker-compose.yml
+            Dockerfile
+            database/**
+            .github/**

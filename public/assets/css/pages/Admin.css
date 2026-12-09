@@ -1,0 +1,5877 @@
+/* Admin-only styles: the page's own <style> block, plus classes used nowhere else. */
+
+body{margin:0;background:#EEF2EF}
+*{font-family:Outfit,-apple-system,Arial,sans-serif}a{color:#0E5E3F}a:hover{color:#0B1F3A}
+input:focus,select:focus{outline:2px solid #3DB54A;outline-offset:1px}
+main h1,header h1{font-family:Fraunces,Georgia,serif !important;font-weight:600 !important;letter-spacing:-0.4px !important}
+/* .zd-nowrap now lives in the min-width:900px block at the end of this file —
+   on a phone the tables are stacked cards and rows must wrap. */
+main td span[style*="border-radius: 999px"]{white-space:nowrap}
+.zd-serif{font-family:Fraunces,Georgia,serif !important}.zd-hand{font-family:Caveat,cursive !important}
+
+.zd-h01100c0 {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #3DB54A;
+  color: #0B1F3A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h0119e1b {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+}
+
+.zd-h0183573 {
+  padding: 6px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  flex: 1;
+}
+
+.zd-h02562a7 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.zd-h025ae58 {
+  font-weight: 600;
+  color: #0E5E3F;
+  text-decoration: underline;
+  text-decoration-color: #CFE8D6;
+  text-underline-offset: 3px;
+}
+
+.zd-h02a553c {
+  width: 100%;
+  height: 160px;
+  display: block;
+}
+
+.zd-h04426a5 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.zd-h04e78db {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0B1F3A;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px;
+  min-height: 32px;
+}
+
+.zd-h051f95e {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.zd-h062abd0 {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #E3F4E6;
+  color: #0E5E3F;
+}
+
+.zd-h064139a {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  min-height: 46px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.zd-h067640d {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #DDE3EA;
+  background: #F4F7F5;
+  color: #0B1F3A;
+}
+
+.zd-h068a1d7 {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #3DB54A;
+  color: #0B1F3A;
+  font-size: 20px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h0712d93 {
+  align-self: flex-start;
+  max-width: 88%;
+  background: #FFFFFF;
+  border-radius: 18px 18px 18px 6px;
+  padding: 10px 13px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+  box-shadow: 0 1px 2px rgba(7,23,49,0.08);
+}
+
+.zd-h075ab16 {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0E5E3F;
+  min-height: 220px;
+  display: flex;
+}
+
+.zd-h0763b62 {
+  height: 118px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.zd-h0793010 {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #0B1F3A;
+  color: #3DB54A;
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.zd-h0847e88 {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0E5E3F;
+  padding: 4px 0;
+  min-height: 28px;
+}
+
+.zd-h0885c8e {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-sizing: border-box;
+  background: #FFF4E5;
+  border: 1.5px solid #F2B233;
+}
+
+.zd-h08a3314 {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 16px 10px 38px;
+  min-height: 42px;
+  border-radius: 999px;
+  border: 1.5px solid #CFE8D6;
+  background: #F4FBF5;
+  color: #0E5E3F;
+  min-width: 230px;
+}
+
+.zd-h08d7e56 {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.zd-h099008e {
+  border: 1px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  min-height: 36px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  white-space: nowrap;
+}
+
+.zd-h0b149d0 {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.zd-h0b49f46 {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #E2533B;
+}
+
+.zd-h0c1bd22 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #475569;
+}
+
+.zd-h0d847e1 {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0B1F3A;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 0;
+  min-height: 30px;
+}
+
+.zd-h0e42062 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 8px 18px;
+  min-height: 40px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-h0e8144e {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #E3F4E6;
+  color: #0E5E3F;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h0eb8bd0 {
+  background: #F4F7F5;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.zd-h0ecc296 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.zd-h0f30af8 {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #3DB54A;
+}
+
+.zd-h0f811f8 {
+  background: linear-gradient(180deg, #F7FAF8, #F1F6F2);
+  border-radius: 18px;
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zd-h0fefeef {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0B1F3A;
+}
+
+.zd-h10f0292 {
+  height: 1px;
+  background: #EEF1F4;
+  margin: 4px 6px;
+}
+
+.zd-h11d8e4b {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 18px;
+  min-height: 38px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-h13599eb {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+}
+
+.zd-h1387074 {
+  font-family: Caveat, cursive;
+  font-size: 21px;
+  color: #8FE39A;
+  line-height: 1;
+}
+
+.zd-h14060a0 {
+  padding: 12px 18px;
+  background: #F4F7F5;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.zd-h1464bec {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.zd-h159f3ed {
+  opacity: 0.75;
+}
+
+.zd-h15b51cb {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 20px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h1645841 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.zd-h16c23cd {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0E5E3F;
+}
+
+.zd-h17deab1 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 8px;
+  font-size: 14px;
+}
+
+.zd-h17ff4aa {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 2px 4px rgba(14,94,63,0.05), 0 18px 36px -14px rgba(14,94,63,0.28);
+}
+
+.zd-h182247d {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zd-h1864cb9 {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #E3F4E6;
+  color: #0E5E3F;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.zd-h194ba20 {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #E5E9EF;
+  background: #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h195ef1b {
+  font-size: 14px;
+  font-weight: 600;
+  color: #7A1A12;
+}
+
+.zd-h19ddd54 {
+  font-size: 13px;
+  color: #64748B;
+  padding: 8px 0;
+  border-top: 1px solid #F1F4F7;
+}
+
+.zd-h19eaa29 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.zd-h1b49fda {
+  font: inherit;
+  font-size: 14.5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  min-height: 44px;
+  box-sizing: border-box;
+  width: 100%;
+  font-weight: 700;
+}
+
+.zd-h1b6a92a {
+  position: relative;
+  display: block;
+  width: 260px;
+}
+
+.zd-h1bcb1d2 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.zd-h1cb0073 {
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 8px 20px 12px;
+  border: 1px solid #EEF1F4;
+}
+
+.zd-h1dd1a4e {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  font-weight: 600;
+}
+
+.zd-h1e30b16 {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #0B1F3A;
+  background: #FFFFFF;
+  border: 1px solid #CFE8D6;
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+
+.zd-h1eaf5dc {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  font-size: 13px;
+  color: #475569;
+}
+
+.zd-h1ecf559 {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  color: #64748B;
+}
+
+.zd-h1ee6b44 {
+  font: inherit;
+  font-size: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 52px 10px 36px;
+  border-radius: 12px;
+  border: 1px solid #E1E7E3;
+  background: #EAEFEC;
+  color: #0B1F3A;
+}
+
+.zd-h1f36c77 {
+  border-top: 1px solid #EEF1F4;
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.zd-h2008321 {
+  position: relative;
+  flex: 1;
+  padding: 18px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: #FFFFFF;
+}
+
+.zd-h215af94 {
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 8px 20px 4px;
+  border: 1px solid #EEF1F4;
+}
+
+.zd-h216624f {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zd-h229e147 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  box-shadow: 0 1px 3px rgba(7,23,49,0.12);
+}
+
+.zd-h22b09d4 {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #64748B;
+}
+
+.zd-h22b9d2c {
+  flex: 0 0 340px;
+  background: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid #EEF1F4;
+  overflow: hidden;
+  box-shadow: 0 24px 50px -12px rgba(7,23,49,0.14);
+}
+
+.zd-h22f275e {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0E5E3F;
+  padding: 10px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.zd-h2340365 {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 22px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zd-h23e40ee {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 12px;
+  border-radius: 999px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h24c5bdb {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  font-size: 13px;
+  color: #475569;
+}
+
+.zd-h250eedc {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding: 10px 22px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #1C8236;
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px rgba(28,130,54,0.35);
+}
+
+.zd-h262007e {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+}
+
+.zd-h263d354 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 8px 4px;
+  font-size: 13.5px;
+  color: #64748B;
+}
+
+.zd-h26cc7be {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 12px 22px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-h2742252 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.zd-h27e219e {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0E5E3F;
+  padding: 8px 0;
+  min-height: 40px;
+}
+
+.zd-h280ea3c {
+  display: flex;
+  align-items: flex-end;
+}
+
+.zd-h292002f {
+  padding: 11px 12px;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  color: #64748B;
+  background: #F4F7F5;
+  text-align: left;
+  border-radius: 8px 0 0 8px;
+}
+
+.zd-h2aa6ee7 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  margin: -24px -26px 22px;
+  padding: 20px 26px 16px;
+  background: rgba(255,255,255,0.94);
+  backdrop-filter: blur(10px);
+  border-radius: 22px 22px 0 0;
+}
+
+.zd-h2ab2265 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #EEF1F4;
+  border-radius: 16px;
+}
+
+.zd-h2af8a24 {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  color: #334155;
+  max-width: 240px;
+}
+
+.zd-h2b25d8c {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.zd-h2b94e5e {
+  padding: 16px 8px;
+  font-weight: 600;
+  border-bottom: 1px solid #EEF1F4;
+}
+
+.zd-h2bbd445 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.zd-h2be0d8f {
+  display: flex;
+  gap: 10px;
+}
+
+.zd-h2c31123 {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.zd-h2cbb78c {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: auto;
+}
+
+.zd-h2d1eb6d {
+  padding: 11px 8px;
+  border-bottom: 1px solid #F4F6F8;
+}
+
+.zd-h2d45222 {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 18px;
+  color: #0E5E3F;
+  width: 32px;
+  height: 32px;
+}
+
+.zd-h2e46ab8 {
+  position: absolute;
+  left: 14px;
+  display: flex;
+  pointer-events: none;
+}
+
+.zd-h2eda27d {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  font-weight: 700;
+}
+
+.zd-h3042955 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.zd-h31315c7 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+
+.zd-h3284267 {
+  flex: 1 1 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zd-h32efd99 {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #FFF4E5;
+  color: #C2410C;
+  white-space: nowrap;
+}
+
+.zd-h33e938d {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: #B42318;
+}
+
+.zd-h34c084d {
+  width: 100%;
+  height: 230px;
+  display: block;
+}
+
+.zd-h34eab25 {
+  position: absolute;
+  right: 8px;
+  top: 48px;
+  z-index: 20;
+  min-width: 210px;
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 18px 40px -12px rgba(14,94,63,0.35);
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.zd-h35800ff {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.zd-h359600c {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.zd-h3607c3b {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.zd-h3716bb1 {
+  background: #F4F7F5;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.zd-h3717111 {
+  background: #F1F5F2;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zd-h3736917 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  z-index: 35;
+}
+
+.zd-h3771ab3 {
+  background: #E3F4E6;
+  border: 1px solid #CFE8D6;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0E5E3F;
+}
+
+.zd-h37b35f7 {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #DDF1E1;
+}
+
+.zd-h37dfe0b {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 6px 6px 6px 20px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 10px 22px -10px rgba(14,94,63,0.55);
+}
+
+.zd-h381a831 {
+  display: flex;
+  gap: 14px;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.zd-h3821e53 {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  color: #475569;
+}
+
+.zd-h382aec3 {
+  max-height: 252px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zd-h3942226 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h3a134d7 {
+  width: 138px;
+  height: 138px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 10px rgba(255,255,255,0.55), 0 6px 18px rgba(7,23,49,0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.zd-h3a13667 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14.5px;
+  padding: 10px 12px;
+  min-height: 42px;
+  border-radius: 12px;
+  background: transparent;
+  color: #334155;
+  font-weight: 500;
+}
+
+.zd-h3b1e299 {
+  background: #0B1F3A;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px 0 0 6px;
+  white-space: nowrap;
+}
+
+.zd-h3b8bbc6 {
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 20px;
+  border: 1px solid #EEF1F4;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 14px 34px rgba(7,23,49,0.05);
+}
+
+.zd-h3bab6c2 {
+  max-height: 288px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zd-h3d168c2 {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #1F8A3B;
+}
+
+.zd-h3d9504e {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 18px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-h410ae46 {
+  display: flex;
+  gap: 2px;
+  background: #F4F7F5;
+  border: 1px solid #E8ECEF;
+  border-radius: 9px;
+  padding: 3px;
+}
+
+.zd-h419152c {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.zd-h4207759 {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.zd-h42cc44c {
+  padding: 14px 8px;
+  border-bottom: 1px solid #EEF1F4;
+  width: 52px;
+}
+
+.zd-h42fb1ee {
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 8px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px solid #F3C7C1;
+  color: #B42318;
+}
+
+.zd-h4357f0b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.zd-h44955d9 {
+  height: 8px;
+  border-radius: 999px;
+  background: #EEF1F4;
+  overflow: hidden;
+}
+
+.zd-h44b5530 {
+  background: #FFFFFF;
+  border: 1px solid #EEF1F4;
+  border-radius: 16px;
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.zd-h45019d6 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.zd-h4514f85 {
+  width: 100%;
+  height: 92px;
+  display: block;
+}
+
+.zd-h45f20b9 {
+  background: #FFFFFF;
+  border: 1px solid #EEF1F4;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zd-h460c9bc {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zd-h467f622 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 18px;
+  min-height: 46px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h46dc88f {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0E5E3F 0%, #0E5E3F 45%, rgba(14,94,63,0.55) 75%, rgba(14,94,63,0.2) 100%);
+}
+
+.zd-h4723140 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 11px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #1C8236;
+  color: #FFFFFF;
+}
+
+.zd-h4789948 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 12px 26px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-h47e7517 {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.zd-h48bc887 {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255,255,255,0.14);
+  cursor: pointer;
+  font: inherit;
+  font-size: 18px;
+  color: #FFFFFF;
+}
+
+.zd-h48c1d31 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #C2410C;
+}
+
+.zd-h48c7ce3 {
+  padding: 13px 12px;
+  border-bottom: 1px solid #F0F3F5;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.zd-h48d9014 {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  font-weight: 600;
+}
+
+.zd-h49411b6 {
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 48px;
+  text-align: center;
+  color: #64748B;
+  border: 1px dashed #DDE3EA;
+}
+
+.zd-h49e9051 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 6px 6px 6px 20px;
+  min-height: 48px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.zd-h4a05898 {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.zd-h4ac0857 {
+  background: #FFFFFF;
+  border: 1px solid #E3EEE6;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zd-h4b10a12 {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  color: #475569;
+}
+
+.zd-h4b98ec6 {
+  align-self: flex-start;
+  font-size: 11.5px;
+  color: #64748B;
+  padding-left: 4px;
+}
+
+.zd-h4bcace5 {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zd-h4bdf060 {
+  width: 24px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #94A3B8;
+}
+
+.zd-h4d2dda0 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748B;
+}
+
+.zd-h4d4151e {
+  font-size: 15px;
+  color: #334155;
+}
+
+.zd-h4d8e149 {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(7,23,49,0.25);
+}
+
+.zd-h4db961c {
+  position: absolute;
+  right: 8px;
+  top: 48px;
+  z-index: 20;
+  min-width: 200px;
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 18px 40px -12px rgba(14,94,63,0.35);
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.zd-h4eb4a38 {
+  padding: 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  position: relative;
+}
+
+.zd-h4ef4ebf {
+  font-size: 15px;
+  font-weight: 700;
+  padding-top: 6px;
+}
+
+.zd-h4f649a5 {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #E2533B;
+  border: 2px solid #FFFFFF;
+}
+
+.zd-h4fde3c6 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 38px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+  line-height: 1.1;
+}
+
+.zd-h5083bcb {
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.24);
+  backdrop-filter: blur(8px);
+  border-radius: 14px;
+  padding: 7px 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.zd-h50c6bbb {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1F8A3B;
+}
+
+.zd-h52fe492 {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-sizing: border-box;
+  background: #FFFFFF;
+  border: 1.5px solid #DDE3EA;
+}
+
+.zd-h5388687 {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 16px 16px 16px 8px;
+  box-sizing: border-box;
+  display: flex;
+}
+
+.zd-h53cf389 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.zd-h53f36a7 {
+  border: 1.5px solid #F3C7C1;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #B42318;
+}
+
+.zd-h5437130 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.zd-h5487db5 {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0E5E3F;
+  min-height: 104px;
+  display: flex;
+}
+
+.zd-h5545f2c {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 11px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-h5881cf3 {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #B42318;
+  padding: 10px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.zd-h589f7ba {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.zd-h5a690ca {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: #C2410C;
+}
+
+.zd-h5a9b74f {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.zd-h5ad0fc4 {
+  max-height: 264px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zd-h5b11f53 {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+}
+
+.zd-h5cb86f5 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.zd-h5cfe151 {
+  margin-top: auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0E5E3F;
+}
+
+.zd-h5d235a6 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.zd-h5f82479 {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #0E5E3F;
+}
+
+.zd-h606d683 {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 24px;
+  padding: 22px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 1px 2px rgba(7,23,49,0.04), 0 18px 36px -24px rgba(7,23,49,0.25);
+}
+
+.zd-h6079689 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid #EEF1F4;
+  padding-top: 18px;
+}
+
+.zd-h613f1dc {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.zd-h615c0ac {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.zd-h62c78e6 {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+}
+
+.zd-h62df04b {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(14,94,63,0.96) 0%, rgba(14,94,63,0.85) 42%, rgba(14,94,63,0.25) 100%);
+}
+
+.zd-h642a4fc {
+  padding: 14px 8px;
+  font-weight: 600;
+  border-bottom: 1px solid #EEF1F4;
+  min-width: 180px;
+}
+
+.zd-h6552271 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zd-h655aac2 {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #E3F4E6;
+  color: #0E5E3F;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.zd-h6687bb5 {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(11,31,58,0.45);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.zd-h6779554 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #1C8236;
+  color: #FFFFFF;
+}
+
+.zd-h67a0f27 {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  font-weight: 600;
+}
+
+.zd-h67a238c {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #64748B;
+  max-width: 340px;
+}
+
+.zd-h67ff961 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.zd-h6821bc5 {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #FFF4E5;
+  color: #C2410C;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h68b27ce {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  padding: 4px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.zd-h68f3e65 {
+  border: 1px solid #CFE8D6;
+  border-radius: 20px;
+  margin: 0;
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: linear-gradient(180deg, #F4FBF5, #FFFFFF);
+}
+
+.zd-h692d941 {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  min-height: 46px;
+  box-sizing: border-box;
+  width: 100%;
+  letter-spacing: 2px;
+}
+
+.zd-h6a4816e {
+  position: relative;
+  padding-top: 8px;
+}
+
+.zd-h6a6f5e5 {
+  border: 1.5px dashed #CFE8D6;
+  background: #F7FBF8;
+  border-radius: 18px;
+  padding: 26px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.zd-h6ab3123 {
+  color: #CBD5E1;
+}
+
+.zd-h6ab9dd5 {
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.24);
+  backdrop-filter: blur(8px);
+  border-radius: 16px;
+  padding: 10px 18px;
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+}
+
+.zd-h6ac686f {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 8px 20px 12px;
+  border: 1px solid #EEF1F4;
+  overflow-x: auto;
+}
+
+.zd-h6afef79 {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 0 10px;
+}
+
+.zd-h6b490c1 {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #E3F4E6;
+  color: #0E5E3F;
+}
+
+.zd-h6b5a039 {
+  flex: 0 0 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zd-h6c37deb {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 22px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h6c8f9e4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.zd-h6c912f5 {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  color: #475569;
+}
+
+.zd-h6ce50fa {
+  font-weight: 500;
+  color: #94A3B8;
+}
+
+.zd-h6d1162b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.zd-h6d6dfea {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  justify-content: space-between;
+}
+
+.zd-h6e2ba26 {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  color: #475569;
+}
+
+.zd-h6eb3be1 {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: #F4F7F5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 20px;
+  color: #0B1F3A;
+  flex: 0 0 auto;
+}
+
+.zd-h6ef0c1a {
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 8px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px solid #CFE8D6;
+  color: #0E5E3F;
+}
+
+.zd-h6f405c7 {
+  padding: 13px 12px;
+  border-bottom: 1px solid #F0F3F5;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.zd-h7142ded {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-h71b817a {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: #F4FBF5;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0E5E3F;
+}
+
+.zd-h74f9581 {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 0;
+  background: #F4FBF5;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0E5E3F;
+}
+
+.zd-h7719649 {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.18);
+  overflow: hidden;
+}
+
+.zd-h7722cf2 {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.zd-h77a1770 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.zd-h77e0615 {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #3DB54A;
+  color: #0B1F3A;
+  font-size: 14px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h7841689 {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.zd-h7886f03 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 28px 0;
+}
+
+.zd-h78bdc83 {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: #1F8A3B;
+  flex: 0 0 auto;
+}
+
+.zd-h78dd0e1 {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #64748B;
+}
+
+.zd-h7914f75 {
+  display: flex;
+  min-height: 1460px;
+  width: 100%;
+  background: #EEF2EF;
+  font-family: Outfit, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  color: #0B1F3A;
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+}
+
+.zd-h7978d49 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 12px 22px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #1C8236;
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px rgba(28,130,54,0.35);
+}
+
+.zd-h79a7e6d {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #F4F7F5;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.zd-h79bd15d {
+  border: 0;
+  cursor: not-allowed;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px;
+  min-height: 50px;
+  border-radius: 999px;
+  background: #EEF1F4;
+  color: #475569;
+  margin-top: 4px;
+}
+
+.zd-h79e0806 {
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.zd-h7b3c8f2 {
+  padding: 14px 8px 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.zd-h7b3d875 {
+  padding: 14px 18px;
+  border-bottom: 1px solid #EEF1F4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.zd-h7b638c6 {
+  background: #FFF8EE;
+  border: 1px solid #FFD8A8;
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.zd-h7b9e863 {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.zd-h7cc24c5 {
+  padding: 18px 8px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #1F8A3B;
+}
+
+.zd-h7d69bbe {
+  border: 0;
+  cursor: not-allowed;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #EEF1F4;
+  color: #475569;
+}
+
+.zd-h7d731fd {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid #E8ECEF;
+}
+
+.zd-h7d79876 {
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 400;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  min-height: 44px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.zd-h7e221a4 {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: #F4F7F5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 18px;
+  color: #0B1F3A;
+}
+
+.zd-h7eddbe6 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0B1F3A;
+}
+
+.zd-h7f92511 {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid #CFE8D6;
+  background: #F4FBF5;
+  color: #0E5E3F;
+}
+
+.zd-h804f697 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px;
+  min-height: 42px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h8182ee4 {
+  cursor: pointer;
+  font-weight: 600;
+  color: #0E5E3F;
+  padding: 4px 0;
+}
+
+.zd-h81a9a0d {
+  width: 100%;
+  height: 170px;
+  display: block;
+}
+
+.zd-h8216a9a {
+  font-weight: 600;
+  text-align: right;
+}
+
+.zd-h8244a26 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.zd-h828f6ff {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #334155;
+  cursor: pointer;
+}
+
+.zd-h8296a70 {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h82a2e02 {
+  flex: 1 1 300px;
+  min-width: 0;
+  background: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid #EEF1F4;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zd-h83366e4 {
+  width: 28px;
+  height: 28px;
+}
+
+.zd-h8402103 {
+  color: #E2533B;
+}
+
+.zd-h846fb4c {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.zd-h849b96e {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.zd-h85153cd {
+  background: #0E5E3F;
+  color: #FFFFFF;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zd-h85e1f28 {
+  margin-top: 4px;
+  background: #FFFFFF;
+  border: 1px solid #DDE3EA;
+  border-radius: 16px;
+  box-shadow: 0 12px 28px -18px rgba(14,94,63,0.35);
+  padding: 6px;
+}
+
+.zd-h8613b0c {
+  color: #B42318;
+}
+
+.zd-h86834f3 {
+  height: 118px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.zd-h869f816 {
+  height: 1px;
+  background: #E1E7E3;
+  margin: 2px 4px;
+}
+
+.zd-h87a2107 {
+  flex: 0 0 340px;
+  background: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid #EEF1F4;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 24px 50px -12px rgba(7,23,49,0.14);
+}
+
+.zd-h887c14d {
+  background: #0E5E3F;
+  border-radius: 36px;
+  padding: 12px;
+  max-width: 320px;
+}
+
+.zd-h889c1aa {
+  border: 1.5px dashed #CFE8D6;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zd-h88a6c35 {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #E3F4E6;
+  color: #0E5E3F;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.zd-h8a3fbfa {
+  background: #FFFFFF;
+  border: 1px solid #E3EEE6;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.zd-h8ac5517 {
+  display: flex;
+  gap: 8px;
+}
+
+.zd-h8b03f4f {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.zd-h8c979a9 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  min-height: 40px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h8ce5991 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.zd-h8cfa1bd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.zd-h8d1ac8c {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.zd-h8e49db7 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.zd-h8f11c79 {
+  width: 0;
+  height: 0;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  border-left: 8px solid #0B1F3A;
+}
+
+.zd-h9008b29 {
+  padding: 13px 12px;
+  border-bottom: 1px solid #F0F3F5;
+}
+
+.zd-h9015e24 {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0E5E3F;
+  white-space: nowrap;
+}
+
+.zd-h9237e39 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.zd-h92aaa63 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0E5E3F;
+  white-space: nowrap;
+}
+
+.zd-h933e69f {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 20px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.zd-h941d3a9 {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 8px 20px 12px;
+  border: 1px solid #EEF1F4;
+}
+
+.zd-h950c7e9 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #E8ECEF;
+  border-radius: 12px;
+}
+
+.zd-h958dc8c {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #64748B;
+}
+
+.zd-h95ed3ee {
+  font-size: 13px;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.zd-h96884bd {
+  opacity: 0.7;
+}
+
+.zd-h96cd897 {
+  padding: 16px 12px;
+  font-size: 14px;
+  color: #64748B;
+}
+
+.zd-h973679b {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background: #FFFFFF;
+  border-radius: 7px;
+  padding: 3px 7px;
+  box-shadow: 0 1px 2px rgba(7,23,49,0.08);
+}
+
+.zd-h979bed4 {
+  flex: 1 1 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 600;
+}
+
+.zd-h98a9393 {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.zd-h98bbf72 {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #0E5E3F;
+  font-size: 20px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h993831b {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #64748B;
+}
+
+.zd-h9988270 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h9a2819d {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  font-weight: 700;
+}
+
+.zd-h9a6a2b8 {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.zd-h9ae3d5d {
+  padding: 11px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: center;
+}
+
+.zd-h9bdc879 {
+  align-self: flex-start;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 13px 26px;
+  min-height: 48px;
+  border-radius: 999px;
+  background: #1C8236;
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px rgba(28,130,54,0.35);
+}
+
+.zd-h9bf1a13 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-h9c79668 {
+  position: relative;
+  flex: 1;
+  padding: 30px 34px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  color: #FFFFFF;
+}
+
+.zd-h9cefc92 {
+  flex: 1 1 160px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zd-h9d7a188 {
+  padding: 8px 8px;
+  border-bottom: 1px solid #F4F6F8;
+}
+
+.zd-h9dd1216 {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #3DB54A;
+  color: #0B1F3A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h9e8b945 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.zd-h9e9b12d {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.zd-h9ee973f {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+}
+
+.zd-h9f083a3 {
+  width: 236px;
+  height: 236px;
+  border-radius: 50%;
+  background: #F4F7F5;
+  box-shadow: inset 0 0 0 1px #E8ECEF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-h9f216d5 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #EEF1F4;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.zd-ha0ad942 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-self: end;
+}
+
+.zd-ha184580 {
+  font-weight: 400;
+  color: #64748B;
+}
+
+.zd-ha2c173e {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #E3F4E6;
+  color: #0E5E3F;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.zd-ha3348f7 {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zd-ha490110 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 12px;
+  min-height: 30px;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748B;
+}
+
+.zd-ha4f557b {
+  flex: 1;
+  min-width: 0;
+  background: #FFFFFF;
+  border-radius: 22px;
+  padding: 24px 26px 32px;
+  box-shadow: 0 1px 2px rgba(7,23,49,0.04), 0 10px 30px rgba(7,23,49,0.04);
+  box-sizing: border-box;
+}
+
+.zd-ha5bbdbd {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 12px 26px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #1C8236;
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px rgba(28,130,54,0.35);
+}
+
+.zd-ha5d336c {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+  padding: 10px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.zd-ha60731d {
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-ha6482e8 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.zd-ha68ab09 {
+  border: 1.5px solid #DDE3EA;
+  background: #FFFFFF;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0B1F3A;
+  padding: 10px 18px;
+  min-height: 46px;
+  border-radius: 999px;
+}
+
+.zd-ha68bd53 {
+  position: relative;
+  flex: 1;
+  padding: 30px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  color: #FFFFFF;
+}
+
+.zd-ha6c8763 {
+  border: 1px solid #E8ECEF;
+  border-radius: 20px;
+  margin: 0;
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #FFFFFF;
+}
+
+.zd-ha72fcb7 {
+  border: 0;
+  cursor: not-allowed;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 10px 22px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #EEF1F4;
+  color: #475569;
+}
+
+.zd-ha85eec9 {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.zd-ha8a0413 {
+  background: #F4F7F5;
+  border-radius: 26px;
+  padding: 18px 14px 26px;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.zd-ha8bc982 {
+  margin-left: auto;
+  font-size: 13px;
+  color: #64748B;
+}
+
+.zd-ha96032c {
+  position: sticky;
+  bottom: 0;
+  background: #FFFFFF;
+  border-top: 1px solid #EEF1F4;
+  padding: 14px 24px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-radius: 0 0 26px 26px;
+}
+
+.zd-ha9dd156 {
+  padding: 14px 8px;
+  border-bottom: 1px solid #EEF1F4;
+  width: 48px;
+}
+
+.zd-haa07f0a {
+  padding: 11px 12px;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  color: #64748B;
+  background: #F4F7F5;
+  text-align: left;
+  border-radius: 0 8px 8px 0;
+}
+
+.zd-haa89dac {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+  line-height: 1.1;
+}
+
+.zd-haa8d0c4 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 20px;
+  min-height: 42px;
+  border-radius: 999px;
+  background: #1C8236;
+  color: #FFFFFF;
+  box-shadow: 0 8px 18px rgba(28,130,54,0.35);
+}
+
+.zd-haaa91e6 {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zd-haac40d4 {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 6px;
+  z-index: 40;
+  background: #FFFFFF;
+  border: 1px solid #DDE3EA;
+  border-radius: 16px;
+  box-shadow: 0 22px 44px -16px rgba(14,94,63,0.35);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.zd-hab03a96 {
+  padding: 0;
+  float: left;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.zd-hab0f05a {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 11px 18px;
+  min-height: 46px;
+  border-radius: 12px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-hab46e25 {
+  flex: 999 1 520px;
+  min-width: 0;
+  background: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid #EEF1F4;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.zd-hab96213 {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #DDF1E1;
+}
+
+.zd-hab98f62 {
+  border-top: 1px solid #EEF1F4;
+  padding-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zd-hab9f819 {
+  font-size: 14px;
+  color: #334155;
+}
+
+.zd-hacf1181 {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-had010fb {
+  font-size: 13px;
+  color: #475569;
+}
+
+.zd-hadd9829 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.zd-hae838f6 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  padding: 0 0 8px;
+}
+
+.zd-haf3d288 {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.zd-haf94cd7 {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 14px 8px 4px;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.zd-hafa527d {
+  color: #94A3B8;
+}
+
+.zd-hafe2fb7 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #E1E7E3;
+}
+
+.zd-haff64af {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: #64748B;
+  margin-top: -10px;
+}
+
+.zd-hb06399b {
+  display: flex;
+  gap: 5px;
+}
+
+.zd-hb11a56d {
+  padding: 13px 12px;
+  border-bottom: 1px solid #F0F3F5;
+  text-align: right;
+  font-weight: 600;
+}
+
+.zd-hb34513b {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  padding: 8px 0;
+  border-top: 1px solid #F1F4F7;
+}
+
+.zd-hb3a9828 {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  padding: 4px;
+  min-height: 32px;
+}
+
+.zd-hb3c6901 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #B42318;
+}
+
+.zd-hb3ce224 {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: #E1E7E3;
+  overflow: hidden;
+}
+
+.zd-hb3d7fc5 {
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748B;
+}
+
+.zd-hb4ff84c {
+  font: inherit;
+  font-size: 14.5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  min-height: 44px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.zd-hb5400c2 {
+  padding: 12px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  font-weight: 600;
+}
+
+.zd-hb594dc7 {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  color: #64748B;
+  padding: 9px 12px;
+  min-height: 38px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.zd-hb634728 {
+  flex: 0 0 320px;
+  background: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid #EEF1F4;
+  overflow: hidden;
+  box-shadow: 0 24px 50px -12px rgba(7,23,49,0.14);
+}
+
+.zd-hb720127 {
+  padding: 14px 8px;
+  font-weight: 600;
+  border-bottom: 1px solid #EEF1F4;
+  min-width: 170px;
+}
+
+.zd-hb7ab71d {
+  font-size: 13px;
+  color: #94A3B8;
+}
+
+.zd-hb7cca86 {
+  font: inherit;
+  font-size: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px 10px 38px;
+  border-radius: 10px;
+  border: 1px solid #E5E9EF;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-hb811442 {
+  background: linear-gradient(135deg, #8FE39A, #3DB54A);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zd-hb819752 {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255,255,255,0.5);
+  cursor: pointer;
+  font: inherit;
+  font-size: 18px;
+  color: #0B1F3A;
+}
+
+.zd-hb831780 {
+  background: #FFFFFF;
+  border: 1px solid #EEF1F4;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 14px 34px rgba(7,23,49,0.06);
+}
+
+.zd-hb834ffa {
+  padding: 11px 12px;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  color: #64748B;
+  background: #F4F7F5;
+  text-align: left;
+}
+
+.zd-hb91466d {
+  cursor: pointer;
+  font: inherit;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  border-radius: 12px;
+  padding: 8px 4px;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #0B1F3A;
+}
+
+.zd-hb953d5f {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: #EEF1F4;
+  overflow: hidden;
+}
+
+.zd-hb954b75 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 24px;
+  font-weight: 600;
+  color: #0E5E3F;
+}
+
+.zd-hb9933db {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  min-height: 42px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+}
+
+.zd-hb9dd10d {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  min-height: 46px;
+}
+
+.zd-hb9f813d {
+  display: flex;
+  gap: 2px;
+  background: #F4F7F5;
+  border: 1px solid #E5E9EF;
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.zd-hba30c9a {
+  border: 1.5px solid #0E5E3F;
+  background: #FFFFFF;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0E5E3F;
+  padding: 6px 14px;
+  min-height: 34px;
+  border-radius: 999px;
+}
+
+.zd-hbaaa1d9 {
+  border: 1px solid #CFE8D6;
+  background: #F4FBF5;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zd-hbb4fefb {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px;
+  min-height: 42px;
+  border-radius: 999px;
+  background: #B42318;
+  color: #FFFFFF;
+}
+
+.zd-hbb6d887 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #64748B;
+  padding: 0 2px;
+}
+
+.zd-hbb85857 {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #FFFFFF;
+  padding: 22px 24px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border-radius: 26px 26px 0 0;
+}
+
+.zd-hbbede81 {
+  font-size: 10.5px;
+  color: #64748B;
+}
+
+.zd-hbc48aaa {
+  height: 8px;
+  border-radius: 999px;
+  background: #E1EDE4;
+  overflow: hidden;
+}
+
+.zd-hbcc9bfa {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.zd-hbd1f1da {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+}
+
+.zd-hbd1f75b {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 12px 24px;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #1C8236;
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px rgba(28,130,54,0.35);
+}
+
+.zd-hbd84ebc {
+  font-weight: 700;
+  color: #0B1F3A;
+}
+
+.zd-hbe81dad {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid #F1F4F7;
+}
+
+.zd-hbf2286c {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.zd-hbf945a3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid #F1F4F7;
+  font-size: 14px;
+}
+
+.zd-hbf9a265 {
+  font: inherit;
+  font-size: 15px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  min-height: 46px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.zd-hc0417a7 {
+  background: #FFFFFF;
+  border: 1px solid #EEF1F4;
+  border-radius: 24px;
+  padding: 20px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zd-hc1fcfec {
+  padding: 11px 12px;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  color: #64748B;
+  background: #F4F7F5;
+  text-align: left;
+  text-align: right;
+}
+
+.zd-hc26bb7b {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+}
+
+.zd-hc2c0e3b {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: left;
+}
+
+.zd-hc2d679a {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: -0.6px;
+  font-weight: 700;
+}
+
+.zd-hc350eb8 {
+  flex: 1;
+  display: block;
+}
+
+.zd-hc4752fe {
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+  line-height: 1.7;
+  color: #334155;
+}
+
+.zd-hc4d1fb6 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.zd-hc542e64 {
+  background: #E3F4E6;
+  border: 1px solid #CFE8D6;
+  border-radius: 14px;
+  padding: 10px 12px 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0E5E3F;
+}
+
+.zd-hc5bcd55 {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #64748B;
+  font: inherit;
+  font-size: 18px;
+}
+
+.zd-hc742893 {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #E3F4E6;
+  color: #0E5E3F;
+  white-space: nowrap;
+}
+
+.zd-hc7b64f0 {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 120px;
+  box-sizing: border-box;
+}
+
+.zd-hc81e2ba {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zd-hc909414 {
+  align-self: flex-start;
+  display: flex;
+  gap: 4px;
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 999px;
+  padding: 5px;
+  flex-wrap: wrap;
+  box-shadow: 0 6px 18px -12px rgba(7,23,49,0.25);
+}
+
+.zd-hc922065 {
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.zd-hc9c02a8 {
+  padding: 14px 8px;
+  font-weight: 600;
+  border-bottom: 1px solid #EEF1F4;
+  min-width: 130px;
+}
+
+.zd-hc9d43a4 {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.zd-hc9dd5a5 {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.zd-hca21df3 {
+  flex: 999 1 460px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(180deg, #F7FAF8, #F1F6F2);
+  border-radius: 18px;
+  padding: 16px 14px 10px;
+}
+
+.zd-hca6fefc {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 0 8px;
+}
+
+.zd-hcad760c {
+  border: 1px solid #E5E9EF;
+  background: #FFFFFF;
+  border-radius: 999px;
+  padding: 6px 14px;
+  min-height: 34px;
+  font: inherit;
+  font-size: 13px;
+  color: #94A3B8;
+  cursor: not-allowed;
+}
+
+.zd-hcb6213e {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zd-hcbf318c {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -1px;
+}
+
+.zd-hcc8a6ab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zd-hccb58b0 {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.zd-hcdc2600 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zd-hcdd0aa6 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-hcde52ea {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.zd-hcdfc8bb {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #0E5E3F;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-hce3a0a8 {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #3DB54A;
+  color: #0B1F3A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-hce5ab98 {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 6px;
+  z-index: 40;
+  background: #FFFFFF;
+  border: 1px solid #DDE3EA;
+  border-radius: 16px;
+  box-shadow: 0 22px 44px -16px rgba(14,94,63,0.35);
+  padding: 6px;
+}
+
+.zd-hce70f96 {
+  width: 580px;
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  min-height: min(520px, calc(100vh - 32px));
+  overflow-y: auto;
+  background: #FFFFFF;
+  border-radius: 26px;
+  box-shadow: 0 40px 80px -24px rgba(7,23,49,0.45);
+  display: flex;
+  flex-direction: column;
+}
+
+.zd-hce9f073 {
+  background: #F1F5F2;
+  border: 1px solid #F1F5F2;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 120px;
+  box-sizing: border-box;
+}
+
+.zd-hcf1604d {
+  display: flex;
+  gap: 12px;
+}
+
+.zd-hcf323d7 {
+  background: linear-gradient(180deg, #F4FBF5, #FFFFFF);
+  border: 1px solid #CFE8D6;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.zd-hcf62965 {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.zd-hd04fc8a {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.zd-hd0a953e {
+  border: 1px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  min-height: 36px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-hd0ef69b {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #E2533B;
+}
+
+.zd-hd212cd8 {
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 8px 20px 12px;
+  border: 1px solid #EEF1F4;
+  overflow-x: auto;
+}
+
+.zd-hd254da6 {
+  padding: 14px 12px;
+  font-size: 14px;
+  color: #64748B;
+}
+
+.zd-hd25955b {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.zd-hd264a79 {
+  width: 206px;
+  height: 206px;
+  border-radius: 50%;
+  background: conic-gradient(#0E5E3F 0 11%, #FFFFFF 11% 11.6%, #3DB54A 11.6% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-hd2fd48b {
+  position: relative;
+  width: 72px;
+  height: 72px;
+}
+
+.zd-hd346f52 {
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 8px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px solid #F7D2A8;
+  color: #C2410C;
+}
+
+.zd-hd3f0e5b {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.zd-hd42bc1e {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #475569;
+}
+
+.zd-hd42f857 {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0E5E3F;
+  min-height: 236px;
+  display: flex;
+}
+
+.zd-hd430b34 {
+  font-size: 15px;
+  color: #475569;
+  max-width: 460px;
+  line-height: 1.5;
+}
+
+.zd-hd54621e {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.zd-hd5905d3 {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
+}
+
+.zd-hd59863a {
+  border: 1px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  min-height: 36px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-hd6b1a6f {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 20px;
+  display: flex;
+  gap: 12px;
+  border-bottom: 1px solid #EEF1F4;
+  flex-wrap: wrap;
+}
+
+.zd-hd866a14 {
+  padding: 16px 8px;
+  font-weight: 600;
+  border-bottom: 1px solid #EEF1F4;
+  text-align: center;
+  width: 140px;
+}
+
+.zd-hd8a39e6 {
+  font-size: 13.5px;
+  color: #475569;
+  flex: 1 1 220px;
+}
+
+.zd-hd923648 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.zd-hd9cbe0b {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zd-hda092f3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.zd-hda21ce5 {
+  font-family: Caveat, cursive;
+  font-size: 26px;
+  color: #8FE39A;
+  line-height: 1;
+}
+
+.zd-hda6e2ab {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #B42318;
+  padding: 4px 0;
+  min-height: 32px;
+}
+
+.zd-hdb91d0b {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.zd-hdbdce6e {
+  background: #FFFFFF;
+  border: 1px solid #EEF1F4;
+  border-radius: 24px;
+  padding: 20px 22px 16px;
+  display: flex;
+  gap: 28px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.zd-hdc083ad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.zd-hdc26024 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 12px;
+  min-height: 30px;
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  box-shadow: 0 1px 3px rgba(7,23,49,0.12);
+}
+
+.zd-hdcd9e88 {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #B7E2BE;
+}
+
+.zd-hde94cd3 {
+  border: 1.5px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  text-align: left;
+}
+
+.zd-hdfbf012 {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  text-align: center;
+}
+
+.zd-hdfec044 {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zd-he07a157 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.zd-he08a362 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.zd-he102441 {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #E4E9E6;
+  color: #475569;
+}
+
+.zd-he1082a8 {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+
+.zd-he1354d3 {
+  background: #F4F7F5;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zd-he1c2a79 {
+  background: #FDECEA;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zd-he1c952b {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(14,94,63,0.97) 0%, rgba(14,94,63,0.86) 45%, rgba(14,94,63,0.2) 100%);
+}
+
+.zd-he2061ad {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #FFF4E5;
+  color: #C2410C;
+}
+
+.zd-he25ec48 {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  pointer-events: none;
+}
+
+.zd-he2eb0d8 {
+  letter-spacing: 0.5px;
+}
+
+.zd-he36de96 {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.zd-he45798c {
+  border: 1.5px solid rgba(255,255,255,0.4);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 10px 20px;
+  min-height: 48px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+  color: #FFFFFF;
+}
+
+.zd-he4d81a2 {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #E3F4E6;
+  color: #1F8A3B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-he4e9c03 {
+  flex: 0 0 248px;
+  width: 248px;
+  padding: 22px 8px 16px 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
+.zd-he59cae4 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.zd-he5f8e10 {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.zd-he740de4 {
+  height: 6px;
+  border-radius: 999px;
+  background: #EEF1F4;
+  overflow: hidden;
+}
+
+.zd-he82428e {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #E2533B;
+  color: #FFFFFF;
+}
+
+.zd-he83770c {
+  border: 1px solid #DDE3EA;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  min-height: 42px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #334155;
+}
+
+.zd-he85b53a {
+  font-size: 13.5px;
+  color: #64748B;
+}
+
+.zd-he96b8c7 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 18px;
+  min-height: 38px;
+  border-radius: 999px;
+  background: transparent;
+  color: #475569;
+}
+
+.zd-hea370ac {
+  display: block;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.zd-hea6ffd2 {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.zd-heb64d35 {
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.zd-hecd5996 {
+  padding: 13px 8px;
+  border-bottom: 1px solid #F4F6F8;
+  color: #475569;
+  max-width: 420px;
+}
+
+.zd-hef1748a {
+  border-top: 1px solid #EEF1F4;
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zd-hef648bb {
+  border: 1px solid #E3EEE6;
+  border-radius: 18px;
+  margin: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #FAFCFB;
+}
+
+.zd-heff71d6 {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.zd-hf04d436 {
+  background: #0E5E3F;
+  color: #FFFFFF;
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.zd-hf07d74e {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.zd-hf09df1c {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1F8A3B;
+}
+
+.zd-hf1a67ea {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 16px;
+}
+
+.zd-hf1adcae {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+}
+
+.zd-hf27de16 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #1F8A3B;
+}
+
+.zd-hf2d44e0 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 8px 0;
+  border-top: 1px solid #F1F4F7;
+}
+
+.zd-hf42b710 {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  cursor: pointer;
+  font: inherit;
+  font-size: 20px;
+  color: #0E5E3F;
+}
+
+.zd-hf462304 {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.zd-hf46b572 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1.5px dashed #B7E2BE;
+  background: #F7FBF8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.zd-hf491d54 {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 6px 6px 6px 20px;
+  min-height: 50px;
+  border-radius: 999px;
+  background: #0E5E3F;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.zd-hf49681d {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+.zd-hf4a4421 {
+  background: #F4F7F5;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.zd-hf4ae97d {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+
+.zd-hf50f446 {
+  padding: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
+  color: #334155;
+}
+
+.zd-hf672894 {
+  grid-column: 1 / -1;
+  background: #F4F7F5;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.zd-hf6b8723 {
+  font-size: 11.5px;
+  color: #DDF1E1;
+}
+
+.zd-hf947062 {
+  background: #0E5E3F;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zd-hfa143e3 {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zd-hfa53f18 {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.zd-hfb1529f {
+  margin: 0;
+  padding: 0 0 0 18px;
+  columns: 2;
+  column-gap: 28px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: #334155;
+}
+
+.zd-hfc86b99 {
+  flex: 999 1 560px;
+  min-width: 0;
+  background: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid #EEF1F4;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.zd-hfdb9ceb {
+  display: flex;
+  gap: 2px;
+  background: #F4F7F5;
+  border: 1px solid #E8ECEF;
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.zd-hfe99012 {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #F2B233;
+}
+
+.zd-hfea0317 {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.zd-hfed57ac {
+  font-size: 13.5px;
+  color: #475569;
+}
+
+.zd-hffad20d {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zd-hfffc324 {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.zd-hfffd6c0 {
+  padding: 8px;
+  border-bottom: 1px solid #F4F6F8;
+  text-align: right;
+  position: relative;
+  width: 52px;
+}
+
+/* Send-code OTP modal: a big centered code with its countdown, and a corner confirmation toast. */
+.zd-otp-box {
+  background: #F4FBF5;
+  border: 1.5px solid #CFE8D6;
+  border-radius: 14px;
+  padding: 24px;
+  text-align: center;
+  margin: 4px 0 18px;
+}
+
+.zd-otp-label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+  margin-bottom: 10px;
+}
+
+.zd-otp-code {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: #0E5E3F;
+  font-family: 'Courier New', Courier, monospace;
+}
+
+.zd-otp-countdown {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1C8236;
+}
+
+.zd-otp-countdown-expired {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #C2410C;
+}
+
+.zd-otp-note {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #475569;
+  margin: 0 0 4px;
+}
+
+.zd-corner-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 110;
+  background: #FFFFFF;
+  border: 1px solid #CFE8D6;
+  border-radius: 14px;
+  box-shadow: 0 18px 40px -12px rgba(7, 23, 49, 0.18);
+  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 320px;
+}
+
+.zd-corner-toast-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #E3F4E6;
+  color: #0E5E3F;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.zd-corner-toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.zd-corner-toast-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0B1F3A;
+}
+
+.zd-corner-toast-sub {
+  font-size: 12.5px;
+  color: #64748B;
+  overflow-wrap: anywhere;
+}
+
+.zd-corner-toast-close {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: #94A3B8;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 420px) {
+  .zd-corner-toast {
+    left: 16px;
+    right: 16px;
+    top: 16px;
+    max-width: none;
+  }
+}
+
+.zd-otp-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #E3F4E6;
+  border: 1px solid #CFE8D6;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0E5E3F;
+  margin: 0 0 16px;
+}
+
+.zd-otp-status-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #FDECEA;
+  border: 1px solid #F5C6C0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #B42318;
+  margin: 0 0 16px;
+}
+
+/* ---------- Accounts and Groups ----------
+   Added with the eight-product rework. Hand-named because they are real components,
+   not the one-off hashed layout combinations above. */
+
+/* Status pill. The colours come from renderVals(), because they depend on the row. */
+.zd-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Account and reference numbers line up when they sit above one another. */
+.zd-mono-sm {
+  font-size: 13px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.zd-ta-right { text-align: right; }
+
+/* A name that opens a drawer. Looks like text until you point at it. */
+.zd-linkish {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.zd-linkish:hover .zd-fw-600 { color: #1F8A3B; }
+
+/* The flat rate an account was opened on. */
+.zd-acct-rate {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0E5E3F;
+}
+
+/* Interest, always shown as an addition — nothing is ever deducted from a payout. */
+.zd-acct-int {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1F8A3B;
+}
+
+.zd-acct-mat {
+  margin-top: clamp(16px, 2vw, 22px);
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 18px;
+  padding: clamp(16px, 1.8vw, 22px);
+}
+.zd-acct-mat-h {
+  margin: 0 0 2px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+  color: #0B1F3A;
+}
+.zd-acct-mat-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+}
+.zd-acct-mat-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 11px 0;
+  border-bottom: 1px solid #EEF1F4;
+}
+.zd-acct-mat-row:last-child { border-bottom: 0; }
+
+/* A group, opened: its roster beside what it holds. */
+.zd-grp-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(14px, 1.6vw, 22px);
+  margin-top: clamp(16px, 2vw, 22px);
+}
+.zd-grp-card {
+  flex: 1 1 330px;
+  min-width: 0;
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 18px;
+  padding: clamp(16px, 1.8vw, 22px);
+}
+.zd-grp-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #EEF1F4;
+}
+.zd-grp-member {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 0;
+  border-bottom: 1px solid #EEF1F4;
+}
+.zd-grp-member:last-child { border-bottom: 0; }
+.zd-grp-role {
+  margin-left: auto;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: #64748B;
+}
+
+/* ---------- Settings: Products ---------- */
+.zd-prod-note {
+  background: #E3F4E6;
+  border: 1px solid #CFE8D6;
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: #0E5E3F;
+  margin-bottom: 16px;
+}
+.zd-prod-term {
+  font-size: 13px;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+}
+.zd-prod-money {
+  margin-top: clamp(16px, 2vw, 22px);
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 18px;
+  padding: clamp(16px, 1.8vw, 22px);
+}
+.zd-prod-fee {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #EEF1F4;
+}
+.zd-prod-fee + .zd-label-sm { padding-top: 10px; display: block; }
+
+/* On/off switch. The colour comes from renderVals() because it tracks the row. */
+.zd-sw {
+  width: 40px;
+  height: 23px;
+  border: 0;
+  border-radius: 999px;
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+}
+.zd-sw-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(7, 23, 49, 0.28);
+  transition: transform 0.15s;
+}
+@media (prefers-reduced-motion: reduce) { .zd-sw-knob { transition: none; } }
+
+/* The term chips on the onboarding "open an account" step. */
+.zd-ob-term {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* =========================================================================
+   Responsive: the Admin console down to 390px
+   =========================================================================
+   The phone layout is the base, exactly as every other page in this project
+   (design_architecture.md §5). Everything below, up to the single
+   @media (min-width: 900px) block at the very end, is the phone truth; that
+   one block is the desktop diff and restores the console as it has always
+   looked. Nothing here is computed in renderVals(): the only state-driven
+   class is the sidebar's open/closed visibility, which the 900px block makes
+   inert so layout mode never depends on state.
+
+   Rules that override a zd-h* hashed class live here, after it, and win by
+   source order — the hashed selectors themselves are never edited.
+   ------------------------------------------------------------------------- */
+
+/* ---- the off-canvas sidebar ---------------------------------------------
+   The same <aside> markup as the desktop column. On a phone it is lifted out
+   of the flow as a drawer; a scrim sits behind it and tapping either the
+   scrim or a nav item closes it (the handlers call closeNav()). */
+.zd-adm-side {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  width: min(300px, 86vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  background: #EEF2EF;
+  border-right: 1px solid #DDE3EA;
+  transform: translateX(-100%);
+  transition: transform .22s ease;
+  will-change: transform;
+}
+
+.zd-adm-side-open {
+  transform: translateX(0);
+  box-shadow: 0 24px 50px -12px rgba(7,23,49,0.28);
+}
+
+.zd-adm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(11,31,58,0.45);
+  border: 0;
+}
+
+.zd-adm-navtoggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #DDE3EA;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #0B1F3A;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* ---- tables become stacked cards ----------------------------------------
+   One set of markup for both layouts. Each <td> carries a static
+   data-l="LABEL" matching its column's <th>, and ::before prints it, so the
+   desktop table and the phone card read from the same cells. Action/menu
+   cells carry no data-l and so print no label.
+
+   These rules are the one part of the phone base kept inside a max-width
+   query. `.zd-table td` is (0,1,1) and so outranks the per-cell hashed
+   classes (`.zd-td`, `.zd-hb11a56d`, …) at (0,1,0) — which is exactly what
+   the card layout needs, and exactly what must not leak above 900px, where
+   those cells own their own padding and text-align. Restoring every one of
+   those properties in the desktop block would mean enumerating them all;
+   not applying the rules at all is both shorter and safe. It is still the
+   same single 900px breakpoint. */
+@media (max-width: 899px) {
+
+  /* =======================================================================
+     Table rows as cards (phone and tablet)
+
+     A row becomes a card with a head, an optional figure and a footer of
+     label-above-value pairs, instead of one label/value line per column —
+     which buried the name in a narrow right-hand column and left the row
+     menu stranded under the last line.
+
+     Cells are placed by what they are, not by counting columns, so one set
+     of rules serves all fifteen tables:
+       td:first-child   the head        (the name or reference)
+       td[data-l=STATUS] the status pill, riding in the head row
+       td:not([data-l]) the row menu    (action cells carry no label)
+       td[data-fig]     the one figure worth promoting
+       everything else  a meta pair, two to a row
+     ======================================================================= */
+  .zd-table { display: block }
+  .zd-table thead { display: none }
+  .zd-table tbody { display: block }
+
+  .zd-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    background: #FFFFFF;
+    border: 1px solid #E5E9EF;
+    border-radius: 16px;
+    padding: 0;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+
+  /* Closes the head row. Without it a meta pair rides up beside the name
+     whenever there is room left over — which happens on any table with no
+     row menu to hold the end of the row (Staff), and there the head, having
+     flex-basis 0, surrenders all of its width and the name breaks one
+     letter per line. */
+  .zd-table tr::after {
+    content: "";
+    order: 4;
+    flex: 0 0 100%;
+    height: 0;
+  }
+
+  /* the default: a meta pair, label above value, two to a row */
+  .zd-table td {
+    order: 6;
+    flex: 1 1 42%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    border: 0;
+    border-top: 1px solid #EEF1F4;
+    padding: 9px 13px;
+    text-align: left;
+    white-space: normal;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #334155;
+    /* break-word, not anywhere: a long name wraps between its words rather
+       than mid-word. A reference with no spaces still breaks if it has to. */
+    overflow-wrap: break-word;
+  }
+
+  .zd-table td::before {
+    content: attr(data-l);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #94A3B8;
+  }
+
+  /* ---- the head: the row's identity, no label, full width ---- */
+  /* flex-basis 0, not auto: the head takes what is left after the status and
+     the menu, so a long name wraps instead of pushing the menu onto its own
+     line. ("Adaeze Okonkwo" did; "Bisi Adeyemi" did not — it has to hold for
+     both.) */
+  .zd-table td:first-child {
+    order: 1;
+    /* The basis is the floor, not a share of the row: flexbox breaks lines on
+       the basis size before it shrinks anything, so a 55% basis pushed the
+       menu onto its own line next to a wide pill ("Needs verification" is
+       125px). At 9.5rem the head, the pill and the menu fit, and grow fills
+       whatever is left. */
+    flex: 1 1 9.5rem;
+    min-width: 9.5rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    border-top: 0;
+    padding: 13px 0 11px 13px;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #0B1F3A;
+  }
+
+  .zd-table td:first-child::before { content: none }
+
+  /* ---- the status pill rides in the head row ---- */
+  /* The pill ends the head row on a table with no menu (Staff), so it carries
+     the card's own 13px gutter and lines up with the labels below it. */
+  .zd-table td[data-l="STATUS"] {
+    order: 2;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    border-top: 0;
+    padding: 13px 13px 11px 8px;
+  }
+
+  /* Where a menu does follow it, the menu supplies that gutter instead. */
+  .zd-table tr:has(td:not([data-l])) td[data-l="STATUS"] {
+    padding-right: 0;
+  }
+
+  .zd-table td[data-l="STATUS"]::before { content: none }
+
+  /* ---- the row menu, top right ---- */
+  .zd-table td:not([data-l]) {
+    order: 3;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    border-top: 0;
+    padding: 11px 13px 0 8px;
+  }
+
+  .zd-table td:not([data-l])::before { content: none }
+
+  /* ---- the one promoted figure: the number you scan for ---- */
+  .zd-table td[data-fig] {
+    order: 5;
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    border-top: 0;
+    padding: 2px 13px 12px;
+    font-family: Fraunces, Georgia, serif;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -.4px;
+    color: #0B1F3A;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* its label follows the number, quietly */
+  .zd-table td[data-fig]::before {
+    order: 2;
+    font-family: Outfit, system-ui, sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: lowercase;
+    color: #64748B;
+  }
+
+  /* a group header spans the card */
+  .zd-table td[colspan] {
+    order: 0;
+    flex: 1 1 100%;
+    border-top: 0;
+  }
+
+  /* The table sits in a white panel with 20px side padding. Once the rows are
+     white cards that panel is a white box inside a white box, and it costs
+     40px of a 390px screen. Here the panel gives up its own chrome and the
+     cards become the objects: full content width, lifted by their own shadow
+     and lined up with every other card on the page. */
+  .zd-h941d3a9,
+  .zd-h1cb0073,
+  .zd-h215af94,
+  .zd-hd212cd8,
+  .zd-h6ac686f {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .zd-table tr {
+    box-shadow: 0 1px 2px rgba(7, 23, 49, .05), 0 8px 20px -8px rgba(7, 23, 49, .12);
+  }
+
+  /* =======================================================================
+     The maturing list
+
+     Each row is two columns, and the right one is 119px here. The balance
+     fits; the line under it does not, so "+ ₦96,000 on 30 Nov 2026" broke
+     after the month and left the year on a line of its own, on every row.
+
+     The name and the balance keep the top line — the two things you scan
+     this list for — and the account's details and its interest drop under
+     them at the row's full width. Both columns are given display:contents
+     so their four spans become items of the row itself and can be ordered
+     independently; the markup is untouched, and above 900px the two
+     columns are exactly as they were.
+     ======================================================================= */
+  .zd-acct-mat-row {
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 14px;
+    row-gap: 0;
+  }
+
+  .zd-acct-mat-row > .zd-col,
+  .zd-acct-mat-row > .zd-col-6 {
+    display: contents;
+  }
+
+  /* the name */
+  .zd-acct-mat-row > .zd-col > .zd-fw-600 {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* the balance, which never breaks */
+  .zd-acct-mat-row > .zd-col-6 > .zd-fw-600 {
+    order: 2;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* the account, product, term and rate */
+  .zd-acct-mat-row > .zd-col > .zd-label-sm {
+    order: 3;
+    flex: 1 1 100%;
+    margin-top: 1px;
+  }
+
+  /* the interest and the date it pays — the line that was wrapping */
+  .zd-acct-mat-row .zd-acct-int {
+    order: 4;
+    flex: 1 1 100%;
+    margin-top: 4px;
+    /* the column it came from is right-aligned, and that still inherits
+       through display:contents */
+    text-align: left;
+  }
+
+  /* A section's action sits under its title on a phone, where the title has
+     taken the whole row. Pushed right, so it reads as an action rather than
+     another line of the heading. Direct children only — Staff and Loan book
+     keep theirs full width inside their own stat rows. */
+  .zd-hd3f0e5b > button {
+    margin-left: auto;
+  }
+
+  /* =======================================================================
+     Section header stats
+
+     Under a section title sit a couple of stat boxes and the page's main
+     action. The boxes size to their own text ("On duty today" 115px, "On
+     leave" 86px), so with the button they overflow the row and wrap where
+     they land, stranding the button at 120px on a line of its own — three
+     lines on Loan book.
+
+     The boxes become equal columns joined into one strip, and the action
+     takes the full width underneath. SMS and Email are deliberately left
+     out: they carry a single stat, where this would only stretch one box
+     across the page.
+     ======================================================================= */
+  .zd-ha6482e8,
+  .zd-h1464bec,
+  .zd-hcf1604d {
+    gap: 0;
+    align-items: stretch;
+  }
+
+  /* These rows size to their content inside the header, so the strip would
+     stop short of the column and sit against its left edge — 316px of 339
+     on Staff, 256px on Withdrawals. Give them the whole line so the strip
+     and its action line up with the title above them. */
+  .zd-ha6482e8,
+  .zd-h1464bec,
+  .zd-hcf1604d {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .zd-ha6482e8 > .zd-h44b5530,
+  .zd-h1464bec > .zd-h44b5530,
+  .zd-hcf1604d > .zd-h44b5530 {
+    /* Loan book lists its action before the stats in the markup, so the
+       order is set here rather than left to source order. */
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 0;
+    /* pull each box onto its neighbour so the two borders read as one rule */
+    margin-left: -1px;
+    /* the number first, the label under it — as on every other stat strip */
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 1px;
+  }
+
+  /* Only the ends of the strip are round. The action is a <button>, so the
+     last *div* in the row is the last box even where an action follows. */
+  .zd-ha6482e8 > .zd-h44b5530:first-of-type,
+  .zd-h1464bec > .zd-h44b5530:first-of-type,
+  .zd-hcf1604d > .zd-h44b5530:first-of-type {
+    border-radius: 14px 0 0 14px;
+    margin-left: 0;
+  }
+
+  .zd-ha6482e8 > .zd-h44b5530:last-of-type,
+  .zd-h1464bec > .zd-h44b5530:last-of-type,
+  .zd-hcf1604d > .zd-h44b5530:last-of-type {
+    border-radius: 0 14px 14px 0;
+  }
+
+  .zd-ha6482e8 > .zd-h44b5530 > :first-child,
+  .zd-h1464bec > .zd-h44b5530 > :first-child,
+  .zd-hcf1604d > .zd-h44b5530 > :first-child {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #94A3B8;
+    line-height: 1.25;
+  }
+
+  /* the action takes its own line, full width, as a real tap target */
+  .zd-ha6482e8 > button,
+  .zd-h1464bec > button {
+    order: 2;
+    flex: 1 1 100%;
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  /* The row menu must not stretch — but the head's name is a button too, and
+     it has to be free to shrink or it pushes the menu onto its own line. */
+  .zd-table td:not([data-l]) > button { flex: 0 0 auto }
+
+  .zd-table td:first-child > button {
+    flex: 0 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+}
+
+/* ---- phone overrides for the shell, card, header and grids -------------- */
+
+/* The shell stacks: the sidebar is out of the flow, so this is one column. */
+.zd-h7914f75 {
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* The gutter and the white card scale their padding instead of switching. */
+.zd-h5388687 {
+  padding: clamp(8px, 2.5vw, 16px);
+}
+
+.zd-ha4f557b {
+  border-radius: clamp(16px, 4vw, 22px);
+  padding: clamp(16px, 4vw, 24px) clamp(14px, 4vw, 26px) clamp(24px, 6vw, 32px);
+}
+
+/* The header still bleeds to the card's edge, so its negative margins match
+   the card's padding clamps exactly. No shadow and no underline — unchanged. */
+.zd-h2aa6ee7 {
+  margin: calc(-1 * clamp(16px, 4vw, 24px)) calc(-1 * clamp(14px, 4vw, 26px)) 18px;
+  padding: clamp(12px, 3.5vw, 20px) clamp(14px, 4vw, 26px) clamp(12px, 3vw, 16px);
+  border-radius: clamp(16px, 4vw, 22px) clamp(16px, 4vw, 22px) 0 0;
+  /* On a phone the header scrolls away — it is tall enough once it wraps
+     that pinning it would eat most of the screen. */
+  position: static;
+  top: auto;
+  z-index: auto;
+}
+
+/* Phone header order: the menu button, the title, then the bell and the
+   round "add" button on the same line, pushed right by the title's auto
+   margin. The search takes the next row, the filters the one after. */
+.zd-adm-navtoggle { order: 1 }
+.zd-h2cbb78c { order: 2; flex: 1 1 auto }
+.zd-h194ba20 { order: 3 }
+.zd-haa8d0c4 { order: 4 }
+.zd-h1b6a92a { order: 5 }
+.zd-hb9f813d { order: 6 }
+.zd-h067640d { order: 7 }
+
+/* Page title scales rather than wrapping awkwardly. */
+.zd-hf49681d {
+  font-size: clamp(19px, 5vw, 24px);
+}
+
+/* The header search takes its own row; the toggle, period select, bell and
+   "+ Add customer" wrap under it on their own. */
+.zd-h1b6a92a {
+  flex: 1 1 100%;
+  width: auto;
+}
+
+.zd-h2cbb78c { min-width: 0 }
+
+/* "+ Add customer" collapses to a round + on the phone. The label stays in
+   the DOM (font-size:0 hides it visually) so the button keeps its
+   accessible name; the glyph is drawn by the pseudo-element. */
+.zd-haa8d0c4 {
+  margin-left: 0;
+  width: 42px;
+  min-width: 42px;
+  padding: 0;
+  font-size: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zd-haa8d0c4::before {
+  content: "+";
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Hub cards reflow on their own — no breakpoint needed. */
+.zd-hd923648 {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+/* Table + drawer wrappers: the drawer drops below the table. */
+.zd-h7841689 { flex-wrap: wrap }
+.zd-h22b9d2c, .zd-h6b5a039, .zd-h87a2107, .zd-hb634728 { flex: 1 1 100% }
+
+/* Chart heights scale with the viewport; the SVGs are already width:100%
+   with a viewBox, so nothing structural changes. */
+.zd-h4514f85 { height: clamp(72px, 20vw, 92px) }
+.zd-h02a553c { height: clamp(120px, 30vw, 160px) }
+.zd-h81a9a0d { height: clamp(130px, 32vw, 170px) }
+.zd-h34c084d { height: clamp(150px, 40vw, 230px) }
+
+/* Every other fixed multi-column grid in this file (stat tiles, paired
+   chart cards, recent-activity/collectors cards, …) stacks to one column
+   on the phone; their desktop column counts are restored in the 900px
+   block below. */
+.zd-h2ab2265, .zd-h3042955, .zd-h589f7ba, .zd-h6552271, .zd-h6c8f9e4,
+.zd-h77a1770, .zd-h8244a26, .zd-ha0ad942, .zd-hab98f62,
+.zd-hc2c0e3b, .zd-hcdc2600, .zd-hcde52ea, .zd-hcf323d7, .zd-hdc083ad,
+.zd-he36de96, .zd-hf462304, .zd-hfa53f18 {
+  grid-template-columns: 1fr;
+}
+
+/* Money flow's "paid out / collected" pair stays side by side — the two
+   figures are short and read as a comparison, so stacking them wastes a
+   row. Its parent card is full width here, so both columns fit. */
+
+/* ---- the accounts filter as a dropdown -----------------------------------
+   Nine products make nine chips, which wrap to five rows and 250px on a
+   phone. Under 900px the same filter is a dropdown instead; the chip row
+   keeps its place above the breakpoint (zd-only-wide on that one instance —
+   the row class is shared with six others that are not filters). */
+.zd-adm-filter {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.zd-adm-filtersel {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 40px 11px 14px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #0B1F3A;
+  background: #FFFFFF;
+  border: 1px solid #DDE3EA;
+  border-radius: 12px;
+  cursor: pointer;
+  /* the chevron below stands in for the native one */
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.zd-adm-filtersel:focus-visible {
+  outline: 2px solid #3DB54A;
+  outline-offset: 1px;
+}
+
+.zd-adm-filtercaret {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  margin-top: -8px;
+  color: #64748B;
+  pointer-events: none;
+}
+
+/* ---- the 3-dot row menu -------------------------------------------------
+   Its border colour and background are computed per row (they change while
+   the menu is open) and stay inline; everything static lives here, so the
+   phone can drop the ring without !important.
+
+   On a phone the row already reads as a card, so the ring around the dots is
+   one outline too many: the border goes and the icon stands on its own. The
+   36px box stays — it is the tap target, not decoration — and the background
+   is left alone, being white on a white card while still showing the
+   highlight it carries when the menu is open. */
+.zd-adm-rowmenu {
+  width: 36px;
+  height: 36px;
+  border-style: solid;
+  border-width: 0;
+  /* nothing shows when the menu is shut, so this only shapes the highlight
+     it takes on while open — a soft square rather than a hard one */
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0E5E3F;
+  padding: 0;
+}
+
+/* ---- hub card stat rails ------------------------------------------------
+   On the desktop these are a ~220px column of stats standing beside the
+   chart, which is right there. On a phone the card is full width and the
+   rail simply inherits, so three short numbers run 149px down the page.
+   Laid across they take about 58px and stay comparable at a glance.
+
+   zd-h20487c5 is the hub cards' rail (four of them); zd-h13599eb is the
+   remittance card's, which is built the same way. Both live above this
+   rule, so these win by source order without touching their selectors. */
+.zd-h20487c5,
+.zd-h13599eb {
+  flex-direction: row;
+  gap: 0;
+  border: 1px solid #EEF1F4;
+  border-radius: 12px;
+  background: #FAFCFA;
+  overflow: hidden;
+}
+
+/* each stat takes an equal share and keeps its own hairline */
+.zd-h20487c5 > *,
+.zd-h13599eb > * {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 10px;
+}
+
+.zd-h20487c5 > * + *,
+.zd-h13599eb > * + * {
+  border-left: 1px solid #EEF1F4;
+}
+
+/* the label under each number: small caps, free to wrap to a second line */
+.zd-h20487c5 > * > :last-child,
+.zd-h13599eb > * > :last-child {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #94A3B8;
+  line-height: 1.25;
+}
+
+/* ---- filter chips -------------------------------------------------------
+   "All 13 / Active 10 / Needs verification 2 / Dormant 1" wrapped onto two
+   or three lines on a phone. The chips now stay on one line and the row
+   scrolls sideways instead, with the scrollbar hidden. This is the row's
+   own scroller, so the page itself still never scrolls sideways
+   (design_architecture §5). The market and collector selects drop to their
+   own line underneath rather than joining the scroll strip, where they
+   would be easy to miss. */
+.zd-adm-chiprow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;          /* Firefox */
+  -ms-overflow-style: none;       /* old Edge */
+}
+
+.zd-adm-chiprow::-webkit-scrollbar { display: none }
+
+/* chips keep their natural width instead of being squeezed to fit */
+.zd-adm-chiprow > button { flex: 0 0 auto }
+
+.zd-h0119e1b { margin-left: 0 }
+
+/* ---- the paired-bar chart ------------------------------------------------
+   The "Avg" tag is pinned to the average line. Centring it on the line means
+   half of it hangs below the plot, and when the average is near zero (a round
+   with nothing collected yet) that lands on top of the axis labels. On a
+   phone the tag sits fully above the line instead, so it stays inside the
+   plot at any value. The class owns the transform for both layouts, because
+   a stylesheet cannot otherwise beat the inline style it came from. */
+.zd-adm-avgtag { transform: none }
+
+/* The legend ran to the full width of a 261px plot; let it wrap. */
+.zd-h381a831 {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+/* A bar is about 24px wide here and its value needs nearer 38px, so the
+   label was being clipped mid-word ("₦110k" read as "₦110"). The bar lets
+   it spill instead: only the taller bar of a pair carries a label, so one
+   label sits in each group's own width without meeting its neighbour. */
+.zd-adm-pairbar { overflow: visible }
+.zd-adm-pairval { font-size: 9.5px }
+
+/* ---- hub card headers ---------------------------------------------------
+   Icon, title + description, and an optional trend pill. On a phone the pill
+   took enough of the row to squeeze the description into a ~70px column that
+   ran six lines deep. The pill now sits on its own line, top right, and the
+   icon and text follow underneath with the width to themselves.
+
+   The ::before is a zero-height flex item that forces the wrap; :has() keeps
+   it off the cards that have no pill, which would otherwise start with an
+   empty row. */
+.zd-ha85eec9 { flex-wrap: wrap }
+.zd-ha85eec9 > :nth-child(3) { order: 1; margin-left: auto }
+.zd-ha85eec9:has(> :nth-child(3))::before {
+  content: "";
+  order: 2;
+  flex: 0 0 100%;
+  height: 0;
+}
+.zd-ha85eec9 > :nth-child(1) { order: 3 }
+.zd-ha85eec9 > :nth-child(2) { order: 4 }
+
+/* ---- the drawer's sub-navigation ----------------------------------------
+   Under 900px the sub-tab pill row is hidden (it carries zd-only-wide) and
+   each section's sub-pages live in the drawer instead. A section is expanded
+   when it is the one you are in, so the chevron turns on aria-current and
+   nothing here depends on component state. Both pieces carry zd-only-narrow,
+   so the 900px block removes them outright and the desktop sidebar is
+   exactly as it was. */
+.zd-adm-chev {
+  color: #94A3B8;
+  flex: 0 0 auto;
+  transition: transform .2s ease;
+}
+
+.zd-he799f88 > button[aria-current="page"] .zd-adm-chev {
+  transform: rotate(90deg);
+}
+
+.zd-adm-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 8px 34px;
+  position: relative;
+}
+
+/* the hairline that ties the sub-pages back to their section */
+.zd-adm-subnav::before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 2px;
+  bottom: 10px;
+  width: 1px;
+  background: #D4DED8;
+}
+
+.zd-adm-subitem {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.8px;
+  color: #475569;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 9px;
+  min-height: 38px;
+}
+
+.zd-adm-subitem-on {
+  color: #0E5E3F;
+  font-weight: 700;
+  background: #E3F4E6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zd-adm-chev { transition: none }
+}
+
+/* The ledger's From/To date pair is a nowrap row wider than the phone
+   content column, so it wraps here and the auto margin is dropped. */
+.zd-h051f95e {
+  margin-left: 0;
+  flex-wrap: wrap;
+}
+
+/* A card header that carries a segmented tab group stacks on the phone:
+   the title centred on top, the tabs on their own row under it. Scoped
+   with :has() because the same shared class also styles the onboarding
+   id row, which is a label/value pair and must stay as it is. */
+.zd-h9ad1283:has(.zd-h410ae46) {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* The tab group spans the card and its tabs share the width evenly. */
+.zd-h410ae46 {
+  width: 100%;
+  align-self: stretch;
+}
+
+.zd-h410ae46 > button {
+  flex: 1 1 0;
+  text-align: center;
+}
+
+/* =========================================================================
+   The desktop diff — the one breakpoint in this file.
+   ========================================================================= */
+@media (min-width: 900px) {
+
+  /* Tables are tables again (the card rules above simply stop applying), and
+     rows stay on one line. */
+  .zd-nowrap td, .zd-nowrap th { white-space: nowrap }
+
+  /* The shell is a row again, with its original minimum height. */
+  .zd-h7914f75 { flex-direction: row; min-height: 1460px }
+
+  /* The sidebar is the static sticky 248px column it has always been; both
+     drawer classes are neutralised here, so state cannot change the layout. */
+  .zd-adm-side, .zd-adm-side-open {
+    position: sticky;
+    left: auto;
+    top: 0;
+    z-index: auto;
+    width: 248px;
+    height: 100vh;
+    max-height: 100vh;
+    background: transparent;
+    border-right: 0;
+    transform: none;
+    transition: none;
+    box-shadow: none;
+  }
+
+  .zd-adm-navtoggle, .zd-adm-scrim { display: none !important }
+
+  /* Gutter, card and header go back to their fixed values. */
+  .zd-h5388687 { padding: 16px 16px 16px 8px }
+  .zd-ha4f557b { border-radius: 22px; padding: 24px 26px 32px }
+  .zd-h2aa6ee7 { margin: -24px -26px 22px; padding: 20px 26px 16px; border-radius: 22px 22px 0 0 }
+  .zd-hf49681d { font-size: 24px }
+
+  /* Header controls sit on one line again, in markup order, and the header
+     is the sticky bar it has always been. */
+  .zd-h2aa6ee7 { position: sticky; top: 0; z-index: 40 }
+  .zd-h1b6a92a { flex: 0 0 auto; width: 260px }
+  .zd-h2cbb78c { flex: 0 1 auto }
+  .zd-adm-navtoggle, .zd-h2cbb78c, .zd-h194ba20, .zd-haa8d0c4,
+  .zd-h1b6a92a, .zd-hb9f813d, .zd-h067640d { order: 0 }
+
+  /* The add button is a full pill with its label again. */
+  .zd-haa8d0c4 {
+    margin-left: 0;
+    width: auto;
+    min-width: 0;
+    padding: 10px 20px;
+    font-size: 14px;
+    display: block;
+  }
+
+  .zd-haa8d0c4::before { content: none }
+
+  /* Hub grid: two columns, as designed. */
+  .zd-hd923648 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+
+  /* Drawers sit beside the table again. */
+  .zd-h7841689 { flex-wrap: nowrap }
+  .zd-h22b9d2c, .zd-h6b5a039, .zd-h87a2107 { flex: 0 0 340px }
+  .zd-hb634728 { flex: 0 0 320px }
+
+  /* Charts at their designed heights. */
+  .zd-h4514f85 { height: 92px }
+  .zd-h02a553c { height: 160px }
+  .zd-h81a9a0d { height: 170px }
+  .zd-h34c084d { height: 230px }
+
+  /* Every other grid goes back to its designed column count. */
+  .zd-h2ab2265, .zd-h589f7ba, .zd-h6552271, .zd-h8244a26, .zd-ha0ad942,
+  .zd-hab98f62, .zd-hc2c0e3b, .zd-hcf323d7 { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .zd-h3042955, .zd-h950c7e9, .zd-hdc083ad { grid-template-columns: 1fr 1fr }
+  .zd-h6c8f9e4, .zd-hcde52ea { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .zd-h77a1770, .zd-hcdc2600, .zd-hf462304 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .zd-he36de96, .zd-hfa53f18 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) }
+
+  /* The ledger date filters sit on one line, pushed right, as designed. */
+  .zd-h051f95e { margin-left: auto; flex-wrap: nowrap }
+
+  /* The row menu wears its ring again. */
+  .zd-adm-rowmenu {
+    border-width: 1px;
+    border-radius: 50%;
+  }
+
+  /* The stat rails stand beside their chart again, as a plain column. */
+  .zd-h20487c5, .zd-h13599eb {
+    flex-direction: column;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .zd-h20487c5 { gap: 10px }
+  .zd-h13599eb { gap: 12px }
+  .zd-h20487c5 > *, .zd-h13599eb > * { flex: 0 1 auto; padding: 0 }
+  .zd-h20487c5 > * + *, .zd-h13599eb > * + * { border-left: 0 }
+  .zd-h20487c5 > * > :last-child,
+  .zd-h13599eb > * > :last-child {
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    color: #64748B;
+    line-height: normal;
+  }
+
+  /* Filter chips wrap again and the selects sit back on the same row, right. */
+  .zd-adm-chiprow {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .zd-h0119e1b { margin-left: auto }
+
+  /* The Avg tag is centred on its line again, as designed. */
+  .zd-adm-avgtag { transform: translateY(50%) }
+  .zd-h381a831 { flex-wrap: nowrap; gap: 14px }
+
+  /* Wide bars hold their own labels again, clipped to the bar as designed. */
+  .zd-adm-pairbar { overflow: hidden }
+  .zd-adm-pairval { font-size: 10.5px }
+
+  /* Hub card headers are a single icon / text / pill row again. */
+  .zd-ha85eec9 { flex-wrap: nowrap }
+  .zd-ha85eec9 > :nth-child(1),
+  .zd-ha85eec9 > :nth-child(2),
+  .zd-ha85eec9 > :nth-child(3) { order: 0; margin-left: 0 }
+  .zd-ha85eec9:has(> :nth-child(3))::before { content: none }
+
+  /* Card headers are a title-left / tabs-right row again, with the tab
+     group back to hugging its labels. */
+  .zd-h9ad1283:has(.zd-h410ae46) {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+  }
+
+  .zd-h410ae46 { width: auto; align-self: auto }
+  .zd-h410ae46 > button { flex: 0 1 auto }
+}
+
+/* ---- the group detail screen -------------------------------------------
+   Opening a group replaces the list rather than squeezing a member table
+   into a 340px drawer, so these sit in the normal content flow. */
+.zd-grp-back {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1F8A3B;
+  padding: 0;
+}
+
+.zd-grp-back:hover { text-decoration: underline }
+
+.zd-grp-acct {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 0;
+  border-bottom: 1px solid #EEF1F4;
+}
+
+.zd-grp-acct:last-child { border-bottom: 0 }
+
+/* Measures the term by default — most groups agree only a time frame — and
+   the money only when the account carries a target. */
+.zd-grp-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: #EEF1F4;
+  overflow: hidden;
+}
+
+.zd-grp-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1F8A3B, #0E5E3F);
+}
+
+/* The add-member search box. Room is left at both ends for the magnifier and
+   the chevron that sit over it; only the border colour is data-driven (it
+   turns green once a saver is chosen) and stays inline. */
+.zd-grp-search {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 10px 44px 10px 38px;
+  font: inherit;
+  font-size: 14.5px;
+  border-radius: 12px;
+  border-width: 1.5px;
+  border-style: solid;
+  background: #FFFFFF;
+  color: #0B1F3A;
+}
+
+.zd-grp-search:focus-visible {
+  outline: 2px solid #3DB54A;
+  outline-offset: 1px;
+}
+
+/* Onboarding, "no markets set up yet". A collector must name a market and a saver's
+   market_id is NOT NULL, so when the catalogue is empty the step says where markets are
+   created instead of asking for something that cannot be given. */
+.zd-ob-nomk {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.zd-ob-nomk-cust {
+  grid-column: 1 / -1;
+}
+
+.zd-ob-nomk-note {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #64748B;
+}
