@@ -82,3 +82,14 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 
 ## Environment note
 - Docker Desktop's engine did not start on this machine, so nothing that needs the Firestore emulator could be run in the last session.
+
+---
+
+## Order to finish (what to do next)
+1. Get Docker Desktop's engine running, then `npm run emulator` and `npm run seed` (in `web/`). Unblocks everything in Phase 5 below.
+2. **Phase 5 verification** — signed-in admin and collector checks, offline queue, role guards, charts (the ⬜ items under Phase 5).
+3. **Phase 3 leftovers** — the message-secret test and the `listMessages` comment.
+4. **Phase 6 deploy** — Firebase key, publish rules and indexes, Vercel project and variables, domain, change demo passwords.
+5. **Clean-up** — type the generated views, split the admin view, delete the old staff photo.
+
+There are no phases after 6. All seven (0 to 6) have been started; what remains is the unchecked and unfinished items listed above.
