@@ -1,8 +1,9 @@
 name: Deploy to cPanel
 
+# Manual runs only while the app is being converted to Next.js (web/), so that a push
+# to main can never FTP a half-converted project to cPanel.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:
@@ -63,4 +64,5 @@ jobs:
             docker-compose.yml
             Dockerfile
             database/**
+            web/**
             .github/**
