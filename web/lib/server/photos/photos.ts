@@ -13,9 +13,9 @@ import { env } from "../env";
 export type PhotoKind = "customer" | "staff";
 
 const MAX_BYTES = 2 * 1024 * 1024;
-const FOLDER: Record<PhotoKind, string> = { customer: "bg/customers", staff: "bg/staff" };
+const FOLDER: Record<PhotoKind, string> = { customer: "business-growers/customers", staff: "business-growers/staff" };
 /** What a public id we made looks like. Anything else is refused before it reaches Cloudinary. */
-const OURS = /^bg\/(customers|staff)\/[0-9a-f]{32}$/;
+const OURS = /^business-growers\/(customers|staff)\/[0-9a-f]{32}$/;
 
 const JPEG = [0xff, 0xd8, 0xff];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

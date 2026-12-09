@@ -89,9 +89,9 @@ describe("uploading", () => {
     expect((await kyc(SAVER, { bytes: JPEG, name: "me.jpg", type: "image/jpeg" })).status).toBe(200);
 
     expect(cloud.uploads).toHaveLength(1);
-    expect(cloud.uploads[0].options).toMatchObject({ type: "authenticated", folder: "bg/customers" });
+    expect(cloud.uploads[0].options).toMatchObject({ type: "authenticated", folder: "business-growers/customers" });
     expect(Array.from(cloud.uploads[0].bytes)).toEqual(Array.from(JPEG));
-    expect((await stored(SAVER))!.photo_path).toMatch(/^bg\/customers\/[0-9a-f]{32}$/);
+    expect((await stored(SAVER))!.photo_path).toMatch(/^business-growers\/customers\/[0-9a-f]{32}$/);
     expect((await stored(SAVER))!.nin).toBe("12345678901");
   });
 
@@ -128,8 +128,8 @@ describe("uploading", () => {
     const person = { full_name: "Ada New", phone: "08031112222", email: "ada.new@x.test", role: "admin", password: "a-long-password" };
     const made = await office.post("/staff", form(person, { bytes: PNG, name: "p.png", type: "image/png" }));
     expect(made.status).toBe(201);
-    expect(cloud.uploads[0].options.folder).toBe("bg/staff");
-    expect(String((await db().collection("staff_kyc").doc(String(made.data.id)).get()).data()!.photo_path)).toMatch(/^bg\/staff\//);
+    expect(cloud.uploads[0].options.folder).toBe("business-growers/staff");
+    expect(String((await db().collection("staff_kyc").doc(String(made.data.id)).get()).data()!.photo_path)).toMatch(/^business-growers\/staff\//);
 
     cloud.destroyed.length = 0;
     const again = await office.post("/staff", form({ ...person, phone: "08033334444" }, { bytes: JPEG, name: "p.jpg", type: "image/jpeg" }));
@@ -146,7 +146,7 @@ describe("looking at a photo", () => {
   it("gives the screen a link to our own gate, never a Cloudinary id or address", async () => {
     const result = await office.get(`/customers/${SAVER}`);
     expect(result.data.kyc.photo_path).toBe(`/api/photos/customer/${SAVER}`);
-    expect(JSON.stringify(result.data)).not.toMatch(/bg\/customers|cloudinary/i);
+    expect(JSON.stringify(result.data)).not.toMatch(/business-growers|cloudinary/i);
   });
 
   it("is served to the office as the image it really is", async () => {
