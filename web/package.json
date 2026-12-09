@@ -11,7 +11,10 @@
     "test": "vitest run --exclude \"**/*.emulator.test.ts\" --exclude \"**/node_modules/**\"",
     "test:emulator": "vitest run emulator.test --testTimeout=30000",
     "emulator": "docker compose up -d --build --wait",
-    "emulator:stop": "docker compose down"
+    "emulator:stop": "docker compose down",
+    "firebase:connect": "node scripts/firebase.mjs connect",
+    "firebase:check": "node scripts/firebase.mjs check",
+    "firebase:rules": "node scripts/firebase.mjs rules"
   },
   "dependencies": {
     "firebase-admin": "^14.6.0",
