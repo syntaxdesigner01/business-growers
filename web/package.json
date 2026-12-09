@@ -1,0 +1,32 @@
+{
+  "name": "business-growers",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --exclude \"**/*.emulator.test.ts\" --exclude \"**/node_modules/**\"",
+    "test:emulator": "vitest run emulator.test",
+    "emulator": "docker compose up -d --build --wait",
+    "emulator:stop": "docker compose down"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "typescript": "^5"
+  }
+}
