@@ -1,7 +1,6 @@
 # Business Growers — Next.js app
 
-The TypeScript rewrite of the PHP app in the parent folder. The PHP app stays the reference
-until the conversion is finished.
+The application. See the repo root for the docs (`../README.md`, `../project_guide.md`) and `../list.md` for what is still open.
 
 ## Run it locally
 

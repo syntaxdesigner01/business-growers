@@ -133,11 +133,11 @@ it; only the office can, from *Users → Onboarding* or *Users → Accounts*.
 Friendly, plain, a little Nigerian Pidgin in the right places ("If you dey sell for market, you fit save", "No wahala"). Never jargon. Use naira as `₦12,400` and shorten big numbers on charts as `₦1.2m` / `₦94k`. Dates look like `29 Oct 2026`. The time zone is Africa/Lagos.
 
 ## Status of this repo
-- **Done:** all screens, rendered from the database through the JSON API in `app/Api`.
-- **Done:** the PHP application — sign-in and sessions, the API, the business rules in `app/Service`,
-  ID generation, the audit trail, and the collector app's offline queue and sync.
-- **Done:** Docker, the MySQL schema and seed data (with demo sign-ins, see `README.md`).
-- **Not done:** actually sending SMS and email. Messages are queued in the `messages` table and wait
+- **Done:** every screen, ported to React (`web/components/views`) and reading from Firestore through the JSON API (`web/app/api`).
+- **Done:** sign-in and sessions, the business rules in `web/lib/server/services`, ID generation, the audit trail, the collector app's offline queue and sync, and private photos on Cloudinary.
+- **Done:** the Firestore seed with demo sign-ins (see `README.md`) and a local emulator in Docker. The original PHP + MySQL app is removed from the tree (it is in git history).
+- **Open:** what is unverified or unfinished is tracked in `list.md`.
+- **Not done:** actually sending SMS and email. Messages are queued in the `messages` collection and wait
   for a provider to be chosen. The public contact form does not submit anywhere yet, for the same reason.
 
 ## Things still open with the client

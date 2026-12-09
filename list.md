@@ -56,10 +56,15 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ⬜ `scripts/smoke.mjs` sign-in steps only pass with the emulator seeded.
 
 ## Phase 6 — Deploy, remove PHP, update docs
-- ⬜ Vercel project, environment variables, domain.
-- ⬜ Remove the PHP app (`app/`, `views/`, `public/`, `database/`, `docker/`, `Dockerfile`, `docker-compose.yml`) once parity is confirmed.
-- ⬜ Update `CLAUDE.md`, `context.md`, `design_architecture.md`, `project_guide.md`, `README.md` for the Next.js stack.
-- ⬜ Production hardening: secure cookies, HTTPS, change seeded demo passwords and PINs.
+- ✅ PHP app removed from the tree (`app/`, `views/`, `public/`, `database/`, `docker/`, Dockerfile, root compose, cPanel deploy workflow, the one-off view converter). It is in git history before the "Remove the PHP app" commit.
+- ✅ `.github/workflows/ci.yml`: typecheck, lint and unit tests on every push.
+- ✅ Docs rewritten for the new stack: `CLAUDE.md`, `README.md`, `project_guide.md` (including Vercel and Firebase steps), `design_architecture.md` §1, `context.md` status, `mobile_responsiveness.md`, `web/README.md`.
+- ⬜ Vercel project: import the repo, Root Directory `web`, set the environment variables (steps are in `project_guide.md`). Needs your Vercel account.
+- ⬜ Domain and HTTPS.
+- ⬜ Production hardening: change the seeded demo passwords and PINs, no `APP_DEBUG`, secure cookies confirmed on the live site.
+- ⬜ Docs were written without a signed-in run of the app; recheck the commands and routes once Docker is up.
+- ⬜ A leftover uploaded staff photo sits in the old `public/assets/img/staff/` folder at the repo root (git-ignored, never committed); delete it when you are happy nothing needs it.
+- ⬜ Parity with the PHP app can now only be compared by checking out an earlier commit.
 
 ---
 

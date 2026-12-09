@@ -128,10 +128,8 @@ the last. Use the functional form: `this.setState((st) => ({ ... }))`. Where the
 seeded fallback (`s.xDraft || {from the selection}`), keep the fallback:
 `{ ...(st.xDraft || xDraft), ...patch }`.
 
-**Docker serves a stale file.**
-The bind mount can serve the previous copy of something you just edited. If a change appears to
-do nothing, `docker compose restart app` **before** concluding the CSS is wrong. This wasted a
-whole debugging round: the fix had been correct and the browser was reading the old stylesheet.
+**A stale stylesheet.**
+If a CSS change appears to do nothing, hard-reload (or restart `npm run dev`) **before** concluding the CSS is wrong; the browser may be reading the old file.
 
 **`dc-lite` binds `onChange` on a text input to the `input` event, not `change`.**
 Only `<select>`, checkbox, radio, file, range and date inputs use `change`. A test that

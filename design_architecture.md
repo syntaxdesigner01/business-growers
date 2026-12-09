@@ -5,36 +5,36 @@ How the screens are built and styled, so new work looks and behaves the same. Bu
 ## 1. How a page is put together
 
 ```
-views/Admin.html      ──►  app/View.php (split + rewrite)  ──►  HTML page  ──►  dc-lite.js renders into #app
+app/admin/page.tsx  ──►  components/views/Admin.tsx  ──►  logic class + template, rendered by lib/client/dc.tsx
 ```
 
-Each file in `views/` is a **Design Component** (`.html`). One file is one page, made of three parts:
+Each screen is one file in `web/components/views/`. It has two parts, kept from the old design-component format so the screens did not have to be rewritten:
 
-```html
-<x-dc>
-  <helmet> fonts + <style> for this page </helmet>      ← printed into <head>
-  …markup with {{holes}}…                                ← the template
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
-  class Component extends DCLogic {                       ← the logic
-    constructor(props){ super(props); this.state = {…}; }
-    renderVals(){ return { …everything the markup reads… }; }
-  }
-</script>
+```tsx
+class Component extends DCLogic {                 // the logic
+  constructor(props) { super(props); this.state = { … }; }
+  renderVals() { return { …everything the markup reads… }; }
+}
+export default createView(Component, (v) => (<>…markup reading v.*…</>), "/staff/login");
 ```
 
-`app/View.php` cuts the file into these parts. It rewrites `Main.html`-style links into routes (`/`, `/admin`, …) and `/_blob/<id>` image ids into `/assets/img/<file>`, then caches the result in `storage/cache`. `public/assets/js/dc-lite.js` renders the template from `renderVals()` and patches the DOM on every `setState`.
+The files were generated from the original `.html` design files by a one-off converter (now in git history) and are edited by hand from here on. They start with `// @ts-nocheck`; typing them properly is open work (`list.md`).
 
-Before that split, `View.php` also resolves `<!--include:name-->` comments — "PHP components": shared markup pulled in from `views/partials/`. See §1b.
+`lib/client/dc.tsx` is the runtime. `DCLogic` is a React class component whose `setState` merges synchronously and re-renders through a hook in `createView`. It keeps its own state: React copies its (never updated) state onto a class instance before each render, so the accessor on `state` ignores that copy after the first render. Helpers `S, A, B, T, E, L, V, C, R` mirror the old template holes (text, whole-attribute values, booleans, `sc-if`, handlers, lists, controlled inputs, refs).
+
+Public pages (`/`, `/about`, `/contact`, `/privacy`) are rendered on the server and hydrated. The signed-in screens and the sign-in forms are built in the browser only (`components/screens.tsx`, `dynamic(..., { ssr: false })`): they read the clock, the device and local storage.
+
+Page guards live in the route files (`lib/server/pages.ts`: `requireRole`, `skipIfSignedIn`); the browser also sends a 401 back to the right login (`ZD.loginPath`).
+
 
 ### 1a. Where CSS and JS live
 
-Nothing in a view is inline CSS. `app/View.php` links three stylesheets in `<head>`, in order:
+Nothing in a view is inline CSS. `app/layout.tsx` links `app.css` and `base.css`, and `PageStyles` links the page's own sheet, in this order:
 
 ```
 /assets/css/app.css              the page shell: resets, #app sizing — rarely touched
 /assets/css/base.css             shared classes: used on 2+ pages (zd-flex, zd-col, zd-th, zd-card, …)
-/assets/css/pages/<View>.css     that view's own classes, plus what used to be its <helmet><style>
+/assets/css/pages/<View>.css     that view's own classes, plus what used to be its inline `<style>` block
 ```
 
 A view's markup only ever carries `class="…"`. The one exception is a style that is **computed per
@@ -51,39 +51,22 @@ regenerating the stylesheet from the views (see the migration note below) reprod
 Don't hand-edit a `zd-h*` rule's selector; if the content needs to change, change the view's markup
 and the right class follows.
 
-`public/assets/js/`: `dc-lite.js` is the render engine (don't change the pattern described above
-without changing it). `zd-api.js` is `window.ZD` — HTTP calls, formatters (`ZD.money`, `ZD.date`,
-`ZD.initials`, …), and the collector's offline queue; every view loads it. `zd-charts.js` is
+`web/lib/client/`: `dc.tsx` is the render runtime. `zd-api.ts` is `window.ZD` — HTTP calls, formatters (`ZD.money`, `ZD.date`,
+`ZD.initials`, …), and the collector's offline queue; every view loads it. `zd-charts.ts` is
 `window.ZD.charts` — the hand-built SVG chart shapes (`bars`, `donut`, `rings`) that don't depend on
 component state. A chart builder that *does* need state (a hover index held in `this.state`, a reset
 bound to `this.setState`) stays in the view's own logic block instead — `chArea`, `chFancy` and
 `chPair` in Admin's logic are like that, and each starts from `ZD.charts.CH0`, the shared default
 shape, the same way the state-free builders do.
 
-### 1b. PHP components — shared view fragments
+### 1b. Shared markup
 
-A view can pull in a reusable fragment instead of repeating it:
+The old PHP `<!--include:name-->` partials are gone. The public pages' footer is still written out in each page's view; if it is ever shared, make it an ordinary React component rather than a template include. Only share markup that is genuinely identical — the admin sidebar nav and the public top nav carry real per-page state (which item is active, an on-page anchor versus a cross-page link) and are better left where they are.
 
-```html
-<!--include:footer {"calculatorHref": "Main.html"}-->
-```
 
-`View.php` replaces that comment with `views/partials/<name>.html`, substituting any
-`{{partial:key}}` placeholder in the partial from the JSON parameters. The public pages' footer
-(About, Contact, Privacy, Main) is one shared `views/partials/footer.html` this way — identical on
-every page except the few links that point back at the page itself, which are the parameters.
+### Template language (the original dc-lite format)
 
-Only extract a fragment this way when it's **genuinely identical** markup (parameterizing the few
-places it legitimately differs). The admin sidebar nav and the public pages' top nav were *not*
-extracted: each has real per-page state — which item is "active", an on-page anchor vs. a
-cross-page link — that would have to be reproduced as partial parameters for every single nav item,
-which is more moving parts than the markup it would save. A partial earns its place by being boring;
-if it needs more than a couple of parameters, leave it where it is.
-
-The partial cache note: `storage/cache` keys on the *including* view's mtime, not the partial's —
-edit a partial and either touch the view that includes it or clear `storage/cache` to see the change.
-
-### Template language (what dc-lite supports)
+The views are React now, but the template was converted one to one: `{{x}}` became `{S(v.x)}`, `<sc-if>` became `T(v.x) ? … : null`, `<sc-for>` became `.map`. The rules below still describe how a screen is meant to be written.
 
 | Syntax | Meaning |
 |---|---|
@@ -139,7 +122,7 @@ The client chose the **green & white** theme. Image overlays are green (`rgba(14
 | UI, body, tables, numbers in cards | **Outfit** (sans), 400–800 | The default `font-family` on body |
 | Handwritten accent line | **Caveat** 600–700 | The green line above titles: "Small small, e go gather" (`.zd-hand`) |
 
-Loaded from Google Fonts in each page's helmet. Tables use `white-space: nowrap`: rows stay on one line and the table scrolls sideways if needed.
+Loaded from Google Fonts in `app/layout.tsx`. Tables use `white-space: nowrap`: rows stay on one line and the table scrolls sideways if needed.
 
 ### Shape, space and depth
 - Radius: pills and buttons `999px`. Cards `16–24px`. Inputs `10–12px`. Small chips `3–6px`.
@@ -185,7 +168,7 @@ Every page is **one view on one route**. There is no phone twin and no `/m/...` 
 file serves a 390px phone and a 1440px desktop.
 
 **The phone layout is the base.** Inline styles in the markup are the phone truth. The desktop is a
-diff, written as a single `@media (min-width: 900px)` block in the view's `<helmet><style>`. 900px is
+diff, written as a single `@media (min-width: 900px)` block in the view's page stylesheet. 900px is
 the only breakpoint in the codebase — do not add a second one without a reason.
 
 **Three mechanisms, in order of preference:**
@@ -194,7 +177,7 @@ the only breakpoint in the codebase — do not add a second one without a reason
    `padding: clamp(56px, 8vw, 120px) clamp(20px, 2.2vw, 24px)` needs no media query at all.
 2. **Intrinsic layout** where it works: `flex-wrap` with a flex-basis, or
    `grid-template-columns: repeat(auto-fit, minmax(250px, 1fr))`, reflow on their own.
-3. **A helmet class** for a real structural switch (column count, flex direction, sticky, show/hide).
+3. **A stylesheet class** for a real structural switch (column count, flex direction, sticky, show/hide).
 
 **The `!important` rule.** A stylesheet cannot beat an inline declaration without it, so when a
 property differs between the two layouts, *take it out of the inline style* and let the class own
@@ -229,7 +212,7 @@ box to lay out with: on a phone the wrapper is not rendered at all.
 
 ### The collector shell
 
-`Collector.html` is a `height: 100dvh` flex column with its own scrolling region
+The collector view (`Collector.tsx`) is a `height: 100dvh` flex column with its own scrolling region
 (`zd-shell-main`, which **must** keep `min-height: 0` or it will not scroll). The bottom tab bar is
 `position: absolute` inside that shell — not `fixed`, so it still works when the shell becomes a row
 beside the sidebar at 900px. The sidebar is `zd-only-wide`; the tab bar is hidden above the
@@ -242,7 +225,7 @@ are in the file: the phone's stacked cards (`zd-only-narrow`) and the desk's now
 
 ### The admin shell
 
-`Admin.html` is one responsive view too, down to 390px. The phone layout is the base and the whole
+The admin view (`Admin.tsx`) is one responsive view too, down to 390px. The phone layout is the base and the whole
 desktop console is a single `@media (min-width: 900px)` diff at the end of `pages/Admin.css`.
 
 The sidebar is the **same `<aside>` markup** in both layouts. On a phone it leaves the flow as an
