@@ -9,9 +9,21 @@ const schema = z
     FIREBASE_CLIENT_EMAIL: z.string().optional(),
     FIREBASE_PRIVATE_KEY: z.string().optional(),
     APP_DEBUG: z.string().optional(),
+    APP_URL: z.url("must be a full address such as https://example.com").optional(),
+    MAIL_HOST: z.string().optional(),
+    MAIL_PORT: z.string().optional(),
+    MAIL_ENCRYPTION: z.string().optional(),
+    MAIL_USERNAME: z.string().optional(),
+    MAIL_PASSWORD: z.string().optional(),
+    MAIL_FROM_ADDRESS: z.string().optional(),
+    MAIL_FROM_NAME: z.string().optional(),
+    MAIL_TIMEOUT: z.string().optional(),
     VERCEL_ENV: z.string().optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.MAIL_HOST && !env.APP_URL && env.VERCEL_ENV === "production") {
+      ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "is required to put links in emails" });
+    }
     if (env.FIRESTORE_EMULATOR_HOST) {
       if (env.VERCEL_ENV === "production") {
         ctx.addIssue({ code: "custom", path: ["FIRESTORE_EMULATOR_HOST"], message: "must not be set in production" });
