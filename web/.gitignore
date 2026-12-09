@@ -42,3 +42,7 @@ next-env.d.ts
 
 # the example file is the one env file that is committed
 !.env.example
+
+# Uploaded photos are private and never committed
+/public/assets/img/staff/
+/public/assets/img/customers/

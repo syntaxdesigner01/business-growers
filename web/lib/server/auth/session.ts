@@ -1,5 +1,6 @@
 import "server-only";
 import { Timestamp } from "firebase-admin/firestore";
+import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import { db } from "../db";
 import { findStaff } from "../staff/staff";
@@ -50,8 +51,15 @@ export async function endAllSessions(staffId: number): Promise<void> {
  * Who is signed in on this request. The staff record is read every time, so suspending or
  * removing someone takes effect on their next click.
  */
-export async function getActor(request: NextRequest): Promise<Actor | null> {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+export const getActor = (request: NextRequest): Promise<Actor | null> =>
+  actorForToken(request.cookies.get(SESSION_COOKIE)?.value);
+
+/** The same, for a page rather than an API call: the cookie comes from the request being served. */
+export async function currentActor(): Promise<Actor | null> {
+  return actorForToken((await cookies()).get(SESSION_COOKIE)?.value);
+}
+
+async function actorForToken(token: string | undefined): Promise<Actor | null> {
   if (!token) return null;
 
   const ref = sessionRef(token);

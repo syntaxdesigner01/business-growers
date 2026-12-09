@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
+import { PageStyles } from "@/components/PageStyles";
+import Main from "@/components/views/Main";
+
+export const metadata: Metadata = { title: "Business Growers" };
+
 export default function Home() {
   return (
-    <main>
-      <h1>Business Growers</h1>
-      <p>The Next.js app is being built. The screens are ported in Phase 5.</p>
-    </main>
+    <>
+      <PageStyles view="Main" />
+      <Main />
+    </>
   );
 }
