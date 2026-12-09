@@ -18,6 +18,9 @@ const schema = z
     MAIL_FROM_ADDRESS: z.string().optional(),
     MAIL_FROM_NAME: z.string().optional(),
     MAIL_TIMEOUT: z.string().optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
     VERCEL_ENV: z.string().optional(),
   })
   .superRefine((env, ctx) => {

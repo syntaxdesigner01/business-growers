@@ -14,18 +14,21 @@ export class Browser {
   private async send(handler: Handler, method: string, url: string, body?: unknown) {
     const headers = new Headers({ cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") });
     if (method !== "GET") {
-      headers.set("content-type", "application/json");
+      // A form sets its own content type, with the boundary.
+      if (!(body instanceof FormData)) headers.set("content-type", "application/json");
       headers.set("x-csrf-token", this.csrf);
     }
     const request = new NextRequest(`http://localhost${url}`, {
       method,
       headers,
-      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+      body: method === "GET" ? undefined : body instanceof FormData ? body : JSON.stringify(body ?? {}),
     });
     const response = (await handler(request)) as Response & {
       cookies?: { getAll(): { name: string; value: string }[] };
     };
     for (const { name, value } of response.cookies?.getAll() ?? []) this.cookies.set(name, value);
+    const type = response.headers.get("content-type") ?? "";
+    if (!type.includes("json")) return { status: response.status, type, bytes: new Uint8Array(await response.arrayBuffer()) };
     const json = await response.json();
     if (json.data?.csrf) this.csrf = json.data.csrf;
     return { status: response.status, ...json };
@@ -37,6 +40,13 @@ export class Browser {
   }
   get = (path: string) => this.api("GET", path);
   post = (path: string, body?: unknown) => this.api("POST", path, body);
+
+  /** Someone who has opened the site but not signed in. */
+  static async open() {
+    const browser = new Browser();
+    await browser.send(session as Handler, "GET", "/api/session");
+    return browser;
+  }
 
   static async signIn(email: string, secret: string, collector = false) {
     const browser = new Browser();

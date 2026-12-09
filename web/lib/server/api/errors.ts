@@ -22,6 +22,9 @@ export class HttpError extends Error {
   static notFound(message = "Not found.") {
     return new HttpError(message, 404);
   }
+  static unavailable(message: string) {
+    return new HttpError(message, 503);
+  }
   static conflict(message: string) {
     return new HttpError(message, 409);
   }

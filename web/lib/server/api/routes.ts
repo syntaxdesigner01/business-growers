@@ -31,6 +31,7 @@ import { HttpError } from "./errors";
 import type { Input } from "./input";
 import { ok } from "./response";
 import { publicRoute, staffRoute } from "./route";
+import { photoFrom, readPhoto, removePhoto, type PhotoKind } from "../photos/photos";
 
 // Every endpoint of app/api.php that has no route file of its own, in the same order.
 // These handlers stay thin: check the role, read the request, call a service or repository.
@@ -56,13 +57,13 @@ const ownRound = (actor: Actor, requested: number | null) => (actor.role === "co
 
 const notYours = () => HttpError.forbidden("That is not on your round.");
 
-/** Photos arrive with Cloudinary in the next phase. */
-function noPhoto(input: Input): null {
-  const photo = input.form?.get("photo");
-  if (photo && typeof photo !== "string" && photo.size > 0) {
-    throw HttpError.badRequest("Photo uploads are not set up yet. Save without a photo for now.");
-  }
-  return null;
+/** What the browser is given for a stored photo: a link to our own gate, never to Cloudinary. */
+const photoLink = (kind: PhotoKind, id: number) => `/api/photos/${kind}/${id}`;
+
+/** A KYC record with its stored photo id swapped for a link to the gate. */
+function shapeKyc(kind: PhotoKind, id: number, record: Record<string, unknown> | undefined) {
+  if (!record) return null;
+  return { ...record, photo_path: record.photo_path ? photoLink(kind, id) : null };
 }
 
 /** The optional first account on the add-saver form, sent nested or flat. */
@@ -139,7 +140,7 @@ const routes = [
       postings: await postingReads.listPostings(store, { customerId: id, limit: 20 }),
       packages: await catalogue.subscriptions(store, { customerId: id }),
       // Identity documents are for the office only.
-      kyc: own ? null : ((await refs.byId(refs.customerKyc, id).get()).data() ?? null),
+      kyc: own ? null : shapeKyc("customer", id, (await refs.byId(refs.customerKyc, id).get()).data()),
     };
   })),
   post("/customers", staffRoute({ roles: ["admin", "super_admin", "collector"] }, async (context) => {
@@ -173,16 +174,38 @@ const routes = [
     return customerReads.findCustomer(new Store(), Number(params.id));
   })),
   post("/customers/:id/kyc", admin(async ({ params, input, actor }) => {
-    await customers.saveCustomerKyc(Number(params.id), {
-      bvn: input.string("bvn"),
-      nin: input.string("nin"),
-      state_of_origin: input.string("state_of_origin"),
-      lga_of_origin: input.string("lga_of_origin"),
-      state_of_residence: input.string("state_of_residence"),
-      home_address: input.string("home_address"),
-      photo_path: noPhoto(input),
-    }, actor.id);
+    const id = Number(params.id);
+    const previous = String((await refs.byId(refs.customerKyc, id).get()).data()?.photo_path ?? "") || null;
+    const photo = await photoFrom(input, "customer");
+    try {
+      await customers.saveCustomerKyc(id, {
+        bvn: input.string("bvn"),
+        nin: input.string("nin"),
+        state_of_origin: input.string("state_of_origin"),
+        lga_of_origin: input.string("lga_of_origin"),
+        state_of_residence: input.string("state_of_residence"),
+        home_address: input.string("home_address"),
+        photo_path: photo,
+      }, actor.id);
+    } catch (error) {
+      await removePhoto(photo);
+      throw error;
+    }
+    if (photo) await removePhoto(previous);
     return { saved: true };
+  })),
+  // The only way to see an identity photo: signed in as the office, through our own server.
+  get("/photos/:kind/:id", admin(async ({ params, actor }) => {
+    const kind = params.kind;
+    if (kind !== "customer" && kind !== "staff") throw HttpError.notFound("There is no photo on file.");
+    if (kind === "staff" && actor.role !== "super_admin") throw HttpError.forbidden();
+    const id = Number(params.id);
+    const stored = (await refs.byId(kind === "customer" ? refs.customerKyc : refs.staffKyc, id).get()).data();
+    if (!stored?.photo_path) throw HttpError.notFound("There is no photo on file.");
+    const { bytes, type } = await readPhoto(String(stored.photo_path));
+    return new Response(Buffer.from(bytes), {
+      headers: { "content-type": type, "cache-control": "private, max-age=300", "x-content-type-options": "nosniff" },
+    });
   })),
 
   // ---------- the product catalogue ----------
@@ -346,23 +369,31 @@ const routes = [
     if (!member) throw HttpError.notFound("That staff member does not exist.");
     return { ...member, postings: await postingReads.listPostings(store, { collectorId: id, limit: 10 }) };
   })),
-  post("/staff", superAdmin(async ({ input, actor }) => created(await staff.createStaff({
-    fullName: input.required("full_name"),
-    phone: input.required("phone"),
-    role: input.oneOf("role", ["super_admin", "admin", "collector"]),
-    email: input.required("email"),
-    marketId: input.optionalInt("market_id"),
-    dailyTarget: input.optionalInt("daily_target") ?? 0,
-    password: input.string("password"),
-    kyc: {
-      nin: input.string("nin"),
-      state_of_origin: input.string("state_of_origin"),
-      lga_of_origin: input.string("lga_of_origin"),
-      state_of_residence: input.string("state_of_residence"),
-      home_address: input.string("home_address"),
-      photo_path: noPhoto(input),
-    },
-  }, actor.id)))),
+  post("/staff", superAdmin(async ({ input, actor }) => {
+    const photo = await photoFrom(input, "staff");
+    try {
+      return created(await staff.createStaff({
+        fullName: input.required("full_name"),
+        phone: input.required("phone"),
+        role: input.oneOf("role", ["super_admin", "admin", "collector"]),
+        email: input.required("email"),
+        marketId: input.optionalInt("market_id"),
+        dailyTarget: input.optionalInt("daily_target") ?? 0,
+        password: input.string("password"),
+        kyc: {
+          nin: input.string("nin"),
+          state_of_origin: input.string("state_of_origin"),
+          lga_of_origin: input.string("lga_of_origin"),
+          state_of_residence: input.string("state_of_residence"),
+          home_address: input.string("home_address"),
+          photo_path: photo,
+        },
+      }, actor.id));
+    } catch (error) {
+      await removePhoto(photo);
+      throw error;
+    }
+  })),
   post("/staff/:id/activate", superAdmin(async ({ params, actor }) => {
     await staff.activateStaff(Number(params.id), actor.id);
     return staffReads.findStaffRow(new Store(), Number(params.id));
