@@ -182,49 +182,17 @@ export default createView(Component, (v) => (
 <a className="zd-hacfd6af" href="#contact" aria-label="Facebook"><span className="zd-icon-facebook" aria-hidden="true"></span></a>
 {" "}
 <a className="zd-hacfd6af" href="#contact" aria-label="Instagram"><span className="zd-icon-instagram" aria-hidden="true"></span></a></div></div></div></div>
-<header className="zd-navwrap zd-h73a1051"><div className="zd-navbar zd-h9d48bf2"><a className="zd-h306d4bc" href="#top"><img className="zd-hf80103e" src="/assets/img/logo.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
-<span className="zd-he2344b8"><span className="zd-h1ab5b6b">{"Business Growers"}</span>
-<span className="zd-h96d0152">{"Thrift & Credit Co-op"}</span></span></a>
-<nav aria-label="Main" className="zd-only-wide zd-h1b4e49a"><a className="zd-h5109fd0" href="#top">{"Home"}</a>
-{" "}
-<a className="zd-link-slate" href="/about">{"About Us"}</a>
-{" "}
-<a className="zd-link-slate" href="#markets">{"Who can save"}</a>
-{" "}
-<a className="zd-link-slate" href="#faq">{"FAQ"}</a>
-{" "}
-<a className="zd-link-slate" href="/contact">{"Contact"}</a></nav>
-<div className="zd-only-wide zd-h5028739"><a className="zd-h6fab514" href="/collector/login">{"Login"}
-<span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div>
-{T(v.menuClosed) ? (<><button type="button" className="zd-only-narrow zd-h46b0783" onClick={E(v.toggleMenu)} aria-label="Open menu" aria-expanded={A(v.menuExpanded)}><span className="zd-icon-menu" aria-hidden="true"></span></button></>) : null}</div>
-{T(v.menuOpen) ? (<><button type="button" className="zd-only-narrow zd-h8e3f201" onClick={E(v.closeMenu)} aria-label="Close menu"><span className="zd-icon-close" aria-hidden="true"></span></button>
-<div className="zd-only-narrow zd-hebc8426"><a className="zd-h671e12e" href="/about" onClick={E(v.closeMenu)}>{"About Us"}</a>
-<a className="zd-h671e12e" href="#markets" onClick={E(v.closeMenu)}>{"Who can save"}</a>
-<a className="zd-h671e12e" href="#faq" onClick={E(v.closeMenu)}>{"FAQ"}</a>
-<a className="zd-h671e12e" href="/contact" onClick={E(v.closeMenu)}>{"Contact"}</a>
-{" "}
-<a className="zd-hbea4346" href="#contact" onClick={E(v.closeMenu)}>{"Start saving"}</a></div></>) : null}</header>
-<section className="zd-rail zd-hero zd-h4407e5a" id="top"><div className="zd-hero-text"><h1 className="zd-h44a07ac">{`${S(v.t?.heroTitle)}`}</h1>
-<p className="zd-he0a1138">{`${S(v.t?.heroSub)}`}</p>
-<div className="zd-h55e48f7"><a className="zd-h5e1c276" href="#contact"><span className="zd-h072af42"></span>
-{`${S(v.t?.cta1)}`}</a>
-{" "}
-<a className="zd-h4d84310" href="#calculator">{`${S(v.t?.cta3)}`}</a></div></div>
-<div className="zd-hero-art zd-h2702bb7"><span className="zd-hbbf2e21" aria-hidden="true"></span>
-{" "}
-<span className="zd-hd09c07a" aria-hidden="true"></span>
-{" "}
-<span className="zd-hc48725d" aria-hidden="true"></span>
-{" "}
-<span className="zd-h51e3891" aria-hidden="true"></span>
-{" "}
-<svg className="zd-h024490b" viewBox="0 0 560 600" role="img" aria-label="Map of Africa filled with photos of Nigerian market women: a pepper seller, a woman carrying a calabash, and a plantain seller serving a customer"><defs><clipPath id="zd-africa"><path d="M140 50 C180 35 220 28 255 32 C290 36 320 60 355 55 C390 52 420 58 435 80 C450 110 465 150 485 185 C500 205 520 210 518 225 C490 255 465 280 460 320 C455 370 440 410 420 440 C410 480 390 520 350 545 C320 560 290 555 278 530 C265 490 252 440 242 395 C235 360 238 325 250 300 C245 278 225 268 200 272 C170 278 135 272 105 262 C75 250 45 225 38 190 C34 150 50 120 80 95 C100 75 120 60 140 50 Z"></path>
-<ellipse cx="490" cy="440" rx="13" ry="38" transform="rotate(-18 490 440)"></ellipse></clipPath></defs>
-<path d="M40 70 C90 30 170 10 250 18 C310 24 360 8 420 20 C480 32 530 70 548 120 C556 150 540 175 520 190 C500 160 470 120 445 95 C420 70 380 62 345 66 C300 70 270 46 235 44 C190 42 140 52 105 78 C75 100 50 130 44 160 C30 130 25 95 40 70 Z" fill="#EEF1F5"></path>
-<g clipPath="url(#zd-africa)"><rect x="0" y="0" width="560" height="600" fill="#F28C28"></rect>
-<image href="/assets/img/pepper-seller.jpg" x="250" y="30" width="300" height="300" preserveAspectRatio="xMidYMid slice"></image>
-<image href="/assets/img/calabash-woman.jpg" x="20" y="10" width="270" height="340" preserveAspectRatio="xMidYMid slice"></image>
-<image href="/assets/img/plantain-seller.jpg" x="170" y="285" width="380" height="315" preserveAspectRatio="xMidYMin slice"></image></g></svg></div></section>
+<section className="zd-hero2" id="top"><img className="zd-hero2-photo" src="/assets/img/pepper-seller.jpg" alt="A trader behind her stall of tomatoes and peppers in a Lagos market" fetchPriority="high" />
+<div className="zd-hero2-shade" aria-hidden="true"></div>
+<header className="zd-hero2-bar"><a className="zd-lockup" href="#top" aria-label="Business Growers: daily savings partner"><img className="zd-lockup-img" src="/assets/img/logo-lady.png" alt="" /><span className="zd-lockup-tag">{"Daily savings partner"}<i aria-hidden="true"></i></span></a>
+<nav aria-label="Main" className="zd-only-wide zd-hero2-nav"><a href="#top">{"Home"}</a><a href="/about">{"About Us"}</a><a href="#markets">{"Who can save"}</a><a href="#calculator">{"How it works"}</a><a href="#faq">{"FAQ"}</a></nav>
+<a className="zd-only-wide zd-hero2-login" href="/collector/login">{"Login"}</a>
+{T(v.menuClosed) ? (<><button type="button" className="zd-only-narrow zd-hero2-burger" onClick={E(v.toggleMenu)} aria-label="Open menu" aria-expanded={A(v.menuExpanded)}><span className="zd-icon-menu" aria-hidden="true"></span></button></>) : null}
+{T(v.menuOpen) ? (<><button type="button" className="zd-only-narrow zd-hero2-burger" onClick={E(v.closeMenu)} aria-label="Close menu"><span className="zd-icon-close" aria-hidden="true"></span></button>
+<div className="zd-only-narrow zd-hero2-menu"><a href="#top" onClick={E(v.closeMenu)}>{"Home"}</a><a href="/about" onClick={E(v.closeMenu)}>{"About Us"}</a><a href="#markets" onClick={E(v.closeMenu)}>{"Who can save"}</a><a href="#calculator" onClick={E(v.closeMenu)}>{"How it works"}</a><a href="#faq" onClick={E(v.closeMenu)}>{"FAQ"}</a><a href="/contact" onClick={E(v.closeMenu)}>{"Contact"}</a><a href="/collector/login" onClick={E(v.closeMenu)}>{"Login"}</a></div></>) : null}</header>
+<div className="zd-hero2-copy"><h1 className="zd-hero2-title"><span className="zd-hero2-l1">{"Your Trusted"}<span className="zd-hero2-rule" aria-hidden="true"></span></span>{"Daily Savings"}<span className="zd-hero2-gold">{"Partner"}</span></h1>
+<p className="zd-hero2-sub">{"Our marketer comes to your stall, records every payment on the spot, and you check your balance any time."}</p>
+<div className="zd-hero2-ctas"><a className="zd-btn-gold" href="#contact">{"Open an Account"}</a><a className="zd-btn-gold zd-btn-round" href="#contact" aria-label="Open an account"><span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div></div></section>
 <section className="zd-rail zd-haaae4e1"><div className="zd-hf07eac3"><div className="zd-h353539e"><h2 className="zd-h6e9a138">{"Example account"}</h2>
 <div className="zd-col-6"><div className="zd-h3aaa098">{"60%"}</div>
 <div className="zd-he2b3ea0"><div className="zd-h1a90206"></div></div></div>

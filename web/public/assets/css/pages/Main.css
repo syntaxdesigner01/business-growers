@@ -526,7 +526,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-haaae4e1 {
   padding: 0 clamp(16px, 2.2vw, 24px);
-  margin-top: -80px;
+  margin-top: 24px;
   position: relative;
   z-index: 2;
 }
@@ -928,4 +928,41 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   .zd-h6684560 { width: 145px; height: 155px; }
   .zd-hcb045a5 { grid-area: wa; margin-top: -16px; }
   .zd-h20487c5 { grid-area: list; gap: 16px; }
+}
+
+/* ---- Hero: black and gold, nav inside the photo (phone base, desktop diff below) ---- */
+.zd-hero2 { position: relative; overflow: hidden; margin: 8px; border-radius: 24px; min-height: max(620px, calc(100dvh - 16px)); display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 20px clamp(18px, 4.5vw, 64px) 44px; background: #120A07; color: #fff; }
+.zd-hero2-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 40%; }
+.zd-hero2-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,5,3,.92) 0%, rgba(10,5,3,.74) 45%, rgba(10,5,3,.4) 100%), linear-gradient(180deg, rgba(10,5,3,.55) 0%, rgba(10,5,3,0) 30%, rgba(10,5,3,.6) 100%); }
+.zd-hero2-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.zd-lockup { display: inline-flex; flex-direction: column; align-items: center; gap: 5px; color: #fff; text-decoration: none; }
+.zd-lockup-img { display: block; height: 76px; width: auto; }
+.zd-lockup-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; white-space: nowrap; color: #fff; }
+.zd-lockup-tag i { width: 0; height: 0; border-left: .55em solid #F5A623; border-top: .35em solid transparent; border-bottom: .35em solid transparent; }
+.zd-hero2-nav { align-items: center; gap: 12px 32px; font-size: 16px; font-weight: 500; }
+.zd-hero2-nav a, .zd-hero2-menu a { color: #fff; text-decoration: none; }
+.zd-hero2-nav a:hover { color: var(--brand-gold); }
+.zd-hero2-login { align-items: center; justify-content: center; min-height: 48px; padding: 0 30px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; font-weight: 500; text-decoration: none; }
+.zd-hero2-login:hover { background: rgba(255,255,255,.22); color: #fff; }
+.zd-hero2-burger { width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.zd-hero2-burger span { background: #fff; }
+.zd-hero2-menu { position: absolute; top: calc(100% + 8px); right: 0; width: min(280px, 86vw); display: flex; flex-direction: column; padding: 8px; border-radius: 18px; background: var(--brand-black); border: 1px solid rgba(255,255,255,.18); }
+.zd-hero2-menu a { padding: 13px 14px; border-radius: 10px; font-weight: 500; }
+.zd-hero2-menu a:hover { background: rgba(227,185,60,.16); color: var(--brand-gold); }
+.zd-hero2-copy { position: relative; z-index: 1; max-width: 760px; }
+.zd-hero2-title { margin: 0; font-family: 'Outfit', system-ui, sans-serif; font-weight: 500; font-size: clamp(44px, 6.4vw, 88px); line-height: 1.02; letter-spacing: -.025em; color: #fff; }
+.zd-hero2-l1 { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.zd-hero2-rule { flex: 1 1 48px; max-width: 330px; height: 2px; background: var(--brand-gold); }
+.zd-hero2-gold { display: block; color: var(--brand-gold); }
+.zd-hero2-sub { margin: 24px 0 0; max-width: 540px; font-size: 18px; line-height: 1.6; color: rgba(255,255,255,.92); }
+.zd-hero2-ctas { display: flex; align-items: center; gap: 12px; margin-top: 32px; }
+@media (min-width: 900px) {
+  .zd-hero2 { margin: 12px; border-radius: 28px; padding-top: 32px; padding-bottom: 56px; min-height: max(660px, calc(100dvh - 24px)); }
+  .zd-hero2-nav, .zd-hero2-login { display: flex; }
+  .zd-lockup-img { height: 104px; }
+  .zd-lockup-tag { font-size: 11px; }
+  .zd-hero2-sub { font-size: 20px; margin-top: 28px; }
+  .zd-hero2-ctas { gap: 14px; margin-top: 36px; }
+  .zd-hero2 .zd-btn-gold { min-height: 56px; padding: 0 42px; font-size: 18px; }
+  .zd-hero2 .zd-btn-round { width: 56px; padding: 0; }
 }

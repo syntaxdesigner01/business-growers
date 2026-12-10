@@ -1,3 +1,10 @@
+/* Brand tokens: black, gold and white (replacing the old green). */
+:root { --brand-gold: #E3B93C; --brand-gold-hover: #F0C94D; --brand-black: #0D0D0D; --brand-ink: #1A1205; }
+.zd-btn-gold { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 34px; border-radius: 999px; background: var(--brand-gold); color: var(--brand-ink); font-weight: 600; font-size: 17px; text-decoration: none; }
+.zd-btn-gold:hover { background: var(--brand-gold-hover); color: var(--brand-ink); }
+.zd-btn-round { width: 52px; padding: 0; }
+.zd-btn-round .zd-icon-arrow-up-right { width: 18px; height: 18px; background: var(--brand-ink); }
+
 /* Shared across two or more pages — styles the whole app uses the same way.
    Hand-named classes (zd-flex, zd-col, zd-th, ...) are the common patterns;
    zd-h* classes are machine-extracted from what used to be inline styles,
