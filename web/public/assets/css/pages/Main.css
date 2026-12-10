@@ -931,7 +931,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 }
 
 /* ---- Hero: black and gold, nav inside the photo (phone base, desktop diff below) ---- */
-.zd-hero2 { position: relative; overflow: hidden; margin: 8px; border-radius: 24px; min-height: max(620px, calc(100dvh - 16px)); display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 20px clamp(18px, 4.5vw, 64px) 44px; background: #120A07; color: #fff; }
+.zd-hero2 { position: relative; overflow: hidden; margin: 0; border-radius: 0; min-height: max(620px, 100dvh); display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 20px clamp(18px, 4.5vw, 64px) 44px; background: #120A07; color: #fff; }
 .zd-hero2-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 40%; }
 .zd-hero2-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,5,3,.92) 0%, rgba(10,5,3,.74) 45%, rgba(10,5,3,.4) 100%), linear-gradient(180deg, rgba(10,5,3,.55) 0%, rgba(10,5,3,0) 30%, rgba(10,5,3,.6) 100%); }
 .zd-hero2-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -957,7 +957,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 .zd-hero2-sub { margin: 24px 0 0; max-width: 540px; font-size: 18px; line-height: 1.6; color: rgba(255,255,255,.92); }
 .zd-hero2-ctas { display: flex; align-items: center; gap: 12px; margin-top: 32px; }
 @media (min-width: 900px) {
-  .zd-hero2 { margin: 12px; border-radius: 28px; padding-top: 32px; padding-bottom: 56px; min-height: max(660px, calc(100dvh - 24px)); }
+  .zd-hero2 { padding-top: 32px; padding-bottom: 56px; min-height: max(660px, 100dvh); }
   .zd-hero2-nav, .zd-hero2-login { display: flex; }
   .zd-lockup-img { height: 104px; }
   .zd-lockup-tag { font-size: 11px; }

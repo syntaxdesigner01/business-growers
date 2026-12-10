@@ -170,19 +170,7 @@ class Component extends DCLogic {
 
 export default createView(Component, (v) => (
 <>
-<div className="zd-h201eb07"><div className="zd-only-wide zd-h4250f46"><div className="zd-he7038f1"><div className="zd-hf290e12"><span className="zd-row-c-6"><img className="zd-icon-img" src="/assets/img/icons/pin-location.svg" width="14" height="14" alt="" aria-hidden="true" />
-{"[Office address], Lagos"}</span>
-{" "}
-<span className="zd-row-c-6"><img className="zd-icon-img" src="/assets/img/icons/mail-envelope.svg" width="14" height="14" alt="" aria-hidden="true" />
-{"[email address]"}</span></div>
-<div className="zd-h1aee345"><span className="zd-row-c-6"><img className="zd-icon-img" src="/assets/img/icons/phone-call.svg" width="14" height="14" alt="" aria-hidden="true" />
-{"[Phone number]"}</span>
-<div className="zd-hf964682"><a className="zd-hacfd6af" href="#contact" aria-label="WhatsApp"><span className="zd-icon-whatsapp" aria-hidden="true"></span></a>
-{" "}
-<a className="zd-hacfd6af" href="#contact" aria-label="Facebook"><span className="zd-icon-facebook" aria-hidden="true"></span></a>
-{" "}
-<a className="zd-hacfd6af" href="#contact" aria-label="Instagram"><span className="zd-icon-instagram" aria-hidden="true"></span></a></div></div></div></div>
-<section className="zd-hero2" id="top"><img className="zd-hero2-photo" src="/assets/img/pepper-seller.jpg" alt="A trader behind her stall of tomatoes and peppers in a Lagos market" fetchPriority="high" />
+<div className="zd-h201eb07"><section className="zd-hero2" id="top"><img className="zd-hero2-photo" src="/assets/img/pepper-seller.jpg" alt="A trader behind her stall of tomatoes and peppers in a Lagos market" fetchPriority="high" />
 <div className="zd-hero2-shade" aria-hidden="true"></div>
 <header className="zd-hero2-bar"><a className="zd-lockup" href="#top" aria-label="Business Growers: daily savings partner"><img className="zd-lockup-img" src="/assets/img/logo-lady.png" alt="" /><span className="zd-lockup-tag">{"Daily savings partner"}<i aria-hidden="true"></i></span></a>
 <nav aria-label="Main" className="zd-only-wide zd-hero2-nav"><a href="#top">{"Home"}</a><a href="/about">{"About Us"}</a><a href="#markets">{"Who can save"}</a><a href="#calculator">{"How it works"}</a><a href="#faq">{"FAQ"}</a></nav>
