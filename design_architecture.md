@@ -112,7 +112,7 @@ All values below are the ones actually used across the views.
 | `red` | `#B42318` | Declined, far behind, suspend/delete |
 | `black` | `#262626` | Staff chart's "collected" bars (the client asked to keep black + orange there) |
 
-The client chose the **green & white** theme. Image overlays are green (`rgba(14,94,63,…)`), not black.
+The client has moved the brand to **black, gold & white** (tokens in `base.css` `:root`: gold `#E3B93C`, black `#0D0D0D`, ink `#1A1205`). The public pages and sign-in pages are done; the tables above still describe the green used by Admin and Collector until they are migrated. Image overlays are green (`rgba(14,94,63,…)`), not black.
 
 ### Type
 

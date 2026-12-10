@@ -153,7 +153,7 @@ class Component extends DCLogic {
  totalLabel: fmt(s.amount),
  feeLabel: fmt(interest),
  payoutLabel: fmt(payout),
- bars: Array.from({ length: 3 }, (_, i) => ({ h: Math.round(18 + 82 * (i + 1) / 3) + '%', c: i === 2 ? '#3DB54A' : 'rgba(255,255,255,0.22)' })),
+ bars: Array.from({ length: 3 }, (_, i) => ({ h: Math.round(18 + 82 * (i + 1) / 3) + '%', c: i === 2 ? '#E3B93C' : 'rgba(255,255,255,0.22)' })),
  // Not wired into the current markup, but kept honest: a future plan-cards section
  // should read from here, not from invented 'Monthly saver'/'Quarter plan' tenors.
  plans: planData.map(([id, alt, title, desc, rateTag]) => ({ src: img(id), alt, title, desc, rateTag })),
@@ -346,7 +346,7 @@ export default createView(Component, (v) => (
 <span className="zd-col"><span className="zd-h2b24b94">{"Still get question?"}</span>
 <span className="zd-hb23f95a">{"Chat with us, we dey reply fast."}</span></span></div>
 <a className="zd-h676a773" href="#contact">{"WhatsApp [number]"}</a></div></div></section>
-<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo.png" alt="Business Growers logo" />
+<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo-lady.png" alt="Business Growers logo" />
 <span className="zd-col"><span className="zd-h41a888d">{"Business Growers"}</span>
 <span className="zd-hd0e0766">{"Thrift & Credit Co-operative Society"}</span></span></div>
 <p className="zd-h5b43569">{"Helping traders, artisans and families save small small every day, and collect am complete for month end."}</p>

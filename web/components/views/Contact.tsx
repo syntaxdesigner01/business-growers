@@ -32,14 +32,14 @@ class Component extends DCLogic {
 
 export default createView(Component, (v) => (
 <>
-<div className="zd-h201eb07"><div className="zd-only-wide zd-h4250f46"><div className="zd-he7038f1"><div className="zd-hf290e12"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path>
+<div className="zd-h201eb07"><div className="zd-only-wide zd-h4250f46"><div className="zd-he7038f1"><div className="zd-hf290e12"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path>
 <circle cx="12" cy="10" r="2.5"></circle></svg>
 {"[Office address], Lagos"}</span>
 {" "}
-<span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
+<span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
 <path d="m3 7 9 6 9-6"></path></svg>
 {"[email address]"}</span></div>
-<div className="zd-h1aee345"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"></path></svg>
+<div className="zd-h1aee345"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"></path></svg>
 {"[Phone number]"}</span>
 <div className="zd-hf964682"><a className="zd-hacfd6af" href="/contact" aria-label="WhatsApp"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"></path></svg></a>
 {" "}
@@ -47,7 +47,7 @@ export default createView(Component, (v) => (
 {" "}
 <a className="zd-hacfd6af" href="/contact" aria-label="Instagram"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect>
 <circle cx="12" cy="12" r="4"></circle></svg></a></div></div></div></div>
-<header className="zd-navwrap zd-h73a1051"><div className="zd-navbar zd-h9d48bf2"><a className="zd-h306d4bc" href="#top"><img className="zd-hf80103e" src="/assets/img/logo.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
+<header className="zd-navwrap zd-h73a1051"><div className="zd-navbar zd-h9d48bf2"><a className="zd-h306d4bc" href="#top"><img className="zd-hf80103e" src="/assets/img/logo-lady.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
 <span className="zd-he2344b8"><span className="zd-h1ab5b6b">{"Business Growers"}</span>
 <span className="zd-h96d0152">{"Thrift & Credit Co-op"}</span></span></a>
 <nav aria-label="Main" className="zd-only-wide zd-h1b4e49a"><a className="zd-link-slate" href="/">{"Home"}</a>
@@ -83,27 +83,27 @@ export default createView(Component, (v) => (
 <nav className="zd-h414f4ee" aria-label="Breadcrumb"><a className="zd-h371d2c9" href="/">{"Home"}</a>
 <span aria-hidden="true">{"/"}</span>
 <span className="zd-h185d3a7">{"Contact"}</span></nav>
-<span className="zd-hfe30c73"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<span className="zd-hfe30c73"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Talk to us"}</span>
 <h1 className="zd-hc174bcc">{"We dey here to "}
 <span className="zd-ink-green">{"help you save"}</span></h1>
 <p className="zd-hfcae8ae">{"Want to open a savings card, ask about your balance or plan a withdrawal? Chat with us, call, or send a message and a collector go come meet you."}</p></div></section>
-<section className="zd-rail zd-methods zd-hbfed77f"><a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"></path></svg></span>
+<section className="zd-rail zd-methods zd-hbfed77f"><a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"></path></svg></span>
 <span className="zd-hdb61bfc"><span className="zd-he4c3d41">{"WhatsApp"}</span>
 <span className="zd-ha2f3c1d">{"[WhatsApp number]"}</span>
 <span className="zd-hbe2acbf">{"Fastest way to reach us. We reply during opening hours."}</span></span>
 <span className="zd-hd86ef50"><span className="zd-only-wide zd-method-action">{"Chat with us"}</span>
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></span></a>
 {" "}
-<a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"></path></svg></span>
+<a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"></path></svg></span>
 <span className="zd-hdb61bfc"><span className="zd-he4c3d41">{"Call us"}</span>
 <span className="zd-ha2f3c1d">{"[Phone number]"}</span>
 <span className="zd-hbe2acbf">{"Speak to our office team, Monday to Saturday."}</span></span>
 <span className="zd-hd86ef50"><span className="zd-only-wide zd-method-action">{"Call now"}</span>
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></span></a>
 {" "}
-<a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path>
+<a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path>
 <circle cx="12" cy="10" r="2.5"></circle></svg></span>
 <span className="zd-hdb61bfc"><span className="zd-he4c3d41">{"Visit our office"}</span>
 <span className="zd-ha2f3c1d">{"[Office address], Lagos"}</span>
@@ -111,14 +111,14 @@ export default createView(Component, (v) => (
 <span className="zd-hd86ef50"><span className="zd-only-wide zd-method-action">{"Get directions"}</span>
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></span></a>
 {" "}
-<a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
+<a className="zd-hcc77183" href="/contact"><span className="zd-h3221b74"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
 <path d="m3 7 9 6 9-6"></path></svg></span>
 <span className="zd-hdb61bfc"><span className="zd-he4c3d41">{"Email"}</span>
 <span className="zd-ha2f3c1d">{"[Email address]"}</span>
 <span className="zd-hbe2acbf">{"For partnerships, documents and formal requests."}</span></span>
 <span className="zd-hd86ef50"><span className="zd-only-wide zd-method-action">{"Send email"}</span>
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></span></a></section>
-<section className="zd-hdb3d8a2"><div className="zd-rail zd-row zd-h499b682"><div className="zd-grow zd-hcabb33d">{T(v.formOpen) ? (<><form className="zd-h4fdf40a"><span className="zd-hfe30c73"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<section className="zd-hdb3d8a2"><div className="zd-rail zd-row zd-h499b682"><div className="zd-grow zd-hcabb33d">{T(v.formOpen) ? (<><form className="zd-h4fdf40a"><span className="zd-hfe30c73"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Ask a collector to visit"}</span>
 <h2 className="zd-he5083bd">{"Open your savings card"}</h2>
@@ -143,7 +143,7 @@ export default createView(Component, (v) => (
 {" "}
 <button className="zd-hd208408" type="button" onClick={E(v.submit)}>{"Send my request"}</button></form></>) : null}
 {" "}
-{T(v.sent) ? (<><div className="zd-hc4c9559"><span className="zd-h4a96f2c"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0B1F3A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+{T(v.sent) ? (<><div className="zd-hc4c9559"><span className="zd-h4a96f2c"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
 <h2 className="zd-hed356b0">{"Thank you! We don receive am."}</h2>
 <p className="zd-he96c39b">{`Our team go reach you by ${S(v.wayLabel)} within one working day to open your savings card.`}</p>
 <button className="zd-he301815" type="button" onClick={E(v.reset)}>{"Send another request"}</button></div></>) : null}</div>
@@ -152,7 +152,7 @@ export default createView(Component, (v) => (
 <div className="zd-h52ea2fe"><span className="zd-hff1be09">{"Business Growers office"}</span>
 <span className="zd-h4035922"><span className="zd-haf5e41c"></span></span></div>
 <span className="zd-h7eab073">{"Map placeholder · embed your Google Maps location"}</span></div>
-<div className="zd-hd0d9180"><span className="zd-hccee914"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3DB54A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<div className="zd-hd0d9180"><span className="zd-hccee914"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="M12 7v5l3 2"></path></svg>
 {"Opening hours"}</span>
 <div className="zd-col"><div className="zd-h07f0161"><span className="zd-h1177148">{"Monday – Friday"}</span>
@@ -173,7 +173,7 @@ export default createView(Component, (v) => (
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></a>
 {" "}
 <a className="zd-h8b8b154" href="/contact">{"Chat on WhatsApp"}</a></div></div></section>
-<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo.png" alt="Business Growers logo" />
+<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo-lady.png" alt="Business Growers logo" />
 <span className="zd-col"><span className="zd-h41a888d">{"Business Growers"}</span>
 <span className="zd-hd0e0766">{"Thrift & Credit Co-operative Society"}</span></span></div>
 <p className="zd-h5b43569">{"Helping traders, artisans and families save small small every day, and collect am complete for month end."}</p>

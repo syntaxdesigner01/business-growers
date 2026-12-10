@@ -1,10 +1,10 @@
 /* About-only styles: the page's own <style> block, plus classes used nowhere else. */
 
-body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[type=range]{accent-color:#3DB54A} .ph{background-color:#1C3A66;background-size:cover;background-position:center;background-repeat:no-repeat} .bw{filter:grayscale(1) contrast(1.05)} /* ---- responsive vocabulary ----------------------------------------------- The phone layout is the base: inline styles are the phone truth. Spacing and type scale on their own with clamp(). Only structural switches live here, in the @media (min-width:900px) layer. Properties that differ are kept out of the inline style so the override needs no !important; show/hide is the exception, because the element must keep its own inline display above the breakpoint. */ @media (max-width: 899px){ .zd-only-wide{display:none !important} } @media (min-width: 900px){ .zd-only-narrow{display:none !important} } .zd-rail{width:100%} .zd-navwrap{padding:10px 12px} .zd-navbar{padding:8px 8px 8px 12px} .zd-footin{padding:48px 20px 28px;display:flex;flex-direction:column;gap:32px} .zd-foot-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px} .zd-cols-2,.zd-cols-3{grid-template-columns:1fr} .zd-row{flex-direction:column} @media (min-width: 900px){ .zd-rail{max-width:1280px;margin-left:auto;margin-right:auto} .zd-navwrap{padding:14px 24px} .zd-navbar{padding:10px 10px 10px 18px;max-width:1232px;margin-left:auto;margin-right:auto} .zd-head{align-items:center;text-align:center} .zd-footin{padding:72px 24px 32px;gap:48px} .zd-foot-cols{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:40px} .zd-foot-top{display:flex;align-items:flex-start;gap:56px} .zd-foot-top>.zd-h3e7f6ac{flex:0 1 300px;max-width:320px} .zd-foot-cols{flex:1;grid-template-columns:repeat(3,1fr);gap:32px} .zd-foot-contact-col{grid-column:auto} .zd-hc9f994f{flex-direction:row;align-items:center;justify-content:space-between} .zd-foot-bottom-left{flex-direction:row;gap:16px} .zd-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))} .zd-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))} .zd-row{flex-direction:row} } /* Buttons stack on a phone and sit side by side on a wide screen. display:contents keeps the phone stack exactly as it was, with no extra box in the way. */ .zd-btnrow{display:contents} .zd-btnrow-wrap{flex-direction:column;align-items:stretch} @media (min-width: 900px){ .zd-btnrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:inherit} } @media (min-width: 900px){ .zd-btnrow-wrap{flex-direction:row;justify-content:center;align-items:center} }
+body{margin:0;background:#FFFFFF} a{color:#0D0D0D}a:hover{color:#9A7410} input[type=range]{accent-color:#E3B93C} .ph{background-color:#1C3A66;background-size:cover;background-position:center;background-repeat:no-repeat} .bw{filter:grayscale(1) contrast(1.05)} /* ---- responsive vocabulary ----------------------------------------------- The phone layout is the base: inline styles are the phone truth. Spacing and type scale on their own with clamp(). Only structural switches live here, in the @media (min-width:900px) layer. Properties that differ are kept out of the inline style so the override needs no !important; show/hide is the exception, because the element must keep its own inline display above the breakpoint. */ @media (max-width: 899px){ .zd-only-wide{display:none !important} } @media (min-width: 900px){ .zd-only-narrow{display:none !important} } .zd-rail{width:100%} .zd-navwrap{padding:10px 12px} .zd-navbar{padding:8px 8px 8px 12px} .zd-footin{padding:48px 20px 28px;display:flex;flex-direction:column;gap:32px} .zd-foot-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px} .zd-cols-2,.zd-cols-3{grid-template-columns:1fr} .zd-row{flex-direction:column} @media (min-width: 900px){ .zd-rail{max-width:1280px;margin-left:auto;margin-right:auto} .zd-navwrap{padding:14px 24px} .zd-navbar{padding:10px 10px 10px 18px;max-width:1232px;margin-left:auto;margin-right:auto} .zd-head{align-items:center;text-align:center} .zd-footin{padding:72px 24px 32px;gap:48px} .zd-foot-cols{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:40px} .zd-foot-top{display:flex;align-items:flex-start;gap:56px} .zd-foot-top>.zd-h3e7f6ac{flex:0 1 300px;max-width:320px} .zd-foot-cols{flex:1;grid-template-columns:repeat(3,1fr);gap:32px} .zd-foot-contact-col{grid-column:auto} .zd-hc9f994f{flex-direction:row;align-items:center;justify-content:space-between} .zd-foot-bottom-left{flex-direction:row;gap:16px} .zd-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))} .zd-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))} .zd-row{flex-direction:row} } /* Buttons stack on a phone and sit side by side on a wide screen. display:contents keeps the phone stack exactly as it was, with no extra box in the way. */ .zd-btnrow{display:contents} .zd-btnrow-wrap{flex-direction:column;align-items:stretch} @media (min-width: 900px){ .zd-btnrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:inherit} } @media (min-width: 900px){ .zd-btnrow-wrap{flex-direction:row;justify-content:center;align-items:center} }
 
 .zd-h06db254 {
   text-decoration: none;
-  background: #0E5E3F;
+  background: #0D0D0D;
   color: #FFFFFF;
   font-weight: 700;
   font-size: 16px;
@@ -14,7 +14,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   justify-content: center;
   align-items: center;
   gap: 10px;
-  box-shadow: 0 10px 24px rgba(14,94,63,0.25);
+  box-shadow: 0 10px 24px rgba(13,13,13,0.25);
 }
 
 .zd-h0dcfb67 {
@@ -25,12 +25,12 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 .zd-h1275de7 {
   text-decoration: none;
   background: #FFFFFF;
-  color: #0B1F3A;
+  color: #0D0D0D;
   font-weight: 600;
   font-size: 16px;
   padding: 14px 24px;
   border-radius: 999px;
-  border: 1.5px solid #CFE8D6;
+  border: 1.5px solid #EBD99A;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -42,14 +42,14 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   font-weight: 700;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: #1F8A3B;
+  color: #9A7410;
 }
 
 .zd-h1955340 {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #F4F7F5;
+  background: #FAF7EE;
   border-radius: 999px;
   padding: 9px 14px;
   font-size: 14px;
@@ -96,20 +96,20 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-h4c61059 {
   background: #FFFFFF;
-  border: 1px solid #E8EFEA;
+  border: 1px solid #F3EBD0;
   border-radius: 20px;
   padding: 24px 22px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 18px 44px rgba(7,23,49,0.06);
+  box-shadow: 0 18px 44px rgba(13,13,13,0.06);
 }
 
 .zd-h63d6a9f {
   width: 52px;
   height: 52px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #E3F4E6, #CFEBD6);
+  background: linear-gradient(135deg, #FBF3D9, #F3E4AE);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -122,14 +122,14 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   line-height: 1.12;
   letter-spacing: -0.6px;
   font-weight: 700;
-  color: #0B1F3A;
+  color: #0D0D0D;
 }
 
 .zd-h73dd66d {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: #0E5E3F;
+  background: #0D0D0D;
   color: #FFFFFF;
   font-weight: 800;
   display: flex;
@@ -149,7 +149,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   gap: 16px;
   align-items: flex-start;
   background: #FFFFFF;
-  border: 1px solid #E8EFEA;
+  border: 1px solid #F3EBD0;
   border-radius: 20px;
   padding: 20px;
 }
@@ -164,7 +164,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   position: relative;
   overflow: hidden;
   background-color: #F8F6F1;
-  background-image: radial-gradient(rgba(7,23,49,0.07) 1.2px, transparent 1.2px);
+  background-image: radial-gradient(rgba(13,13,13,0.07) 1.2px, transparent 1.2px);
   background-size: 18px 18px;
 }
 
@@ -201,7 +201,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   border-radius: 50%;
   border: 6px solid #FFFFFF;
   box-sizing: border-box;
-  box-shadow: 0 20px 40px -10px rgba(7,23,49,0.3);
+  box-shadow: 0 20px 40px -10px rgba(13,13,13,0.3);
 }
 
 .zd-hbccf2f4 {
@@ -235,7 +235,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 12px 30px rgba(7,23,49,0.14);
+  box-shadow: 0 12px 30px rgba(13,13,13,0.14);
 }
 
 .zd-hc3c2990 {
@@ -245,7 +245,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   display: flex;
   gap: 16px;
   align-items: flex-start;
-  box-shadow: 0 16px 40px rgba(7,23,49,0.06);
+  box-shadow: 0 16px 40px rgba(13,13,13,0.06);
 }
 
 /* ---- desktop: card groups (mission/values, how-we-work, trust) go from a
@@ -271,10 +271,10 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
     position: absolute; border-radius: 50%; display: block;
   }
   .zd-dot-orange   { left: 8%;  top: 28%;    width: 14px; height: 14px; background: #F28C28; }
-  .zd-dot-green-sm { left: 16%; bottom: 18%; width: 10px; height: 10px; background: #3DB54A; }
+  .zd-dot-green-sm { left: 16%; bottom: 18%; width: 10px; height: 10px; background: #E3B93C; }
   .zd-dot-coral    { right: 10%; top: 22%;   width: 12px; height: 12px; background: #E2533B; }
-  .zd-dot-green-lg { right: 18%; bottom: 24%; width: 16px; height: 16px; background: #3DB54A; }
-  .zd-dot-mint     { left: 46%; top: 12%;    width: 8px;  height: 8px;  background: #CFE8D6; }
+  .zd-dot-green-lg { right: 18%; bottom: 24%; width: 16px; height: 16px; background: #E3B93C; }
+  .zd-dot-mint     { left: 46%; top: 12%;    width: 8px;  height: 8px;  background: #EBD99A; }
 }
 @media (max-width: 899px) {
   .zd-dot-orange, .zd-dot-green-sm, .zd-dot-coral, .zd-dot-green-lg, .zd-dot-mint { display: none; }
@@ -336,7 +336,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
   /* three-steps rows become stacked cards, numbered circle on top */
   .zd-h7f4980a { flex-direction: column; align-items: flex-start; padding: 32px; border-radius: 24px; gap: 14px; }
-  .zd-h73dd66d { width: 48px; height: 48px; font-size: 18px; box-shadow: 0 10px 22px rgba(14,94,63,0.28); }
+  .zd-h73dd66d { width: 48px; height: 48px; font-size: 18px; box-shadow: 0 10px 22px rgba(13,13,13,0.28); }
   .zd-hc7be1bb { font-size: 21px; }
   .zd-hbccf2f4 { font-size: 15px; }
 
@@ -351,7 +351,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   .zd-trust-blob-bl { left: -80px; bottom: -80px; width: 260px; height: 260px; background: #EEF0EA; }
 
   /* trust cards become centered columns with a larger icon badge */
-  .zd-hc3c2990 { flex: 1 1 240px; min-width: 0; flex-direction: column; align-items: center; text-align: center; padding: 36px 20px 32px; border-radius: 28px; box-shadow: 0 24px 60px rgba(7,23,49,0.07); }
+  .zd-hc3c2990 { flex: 1 1 240px; min-width: 0; flex-direction: column; align-items: center; text-align: center; padding: 36px 20px 32px; border-radius: 28px; box-shadow: 0 24px 60px rgba(13,13,13,0.07); }
   .zd-h2dfb240 { width: 76px; height: 76px; }
   .zd-h2dfb240 .zd-h019b327 img { width: 76px; height: 76px; }
   .zd-hc3c2990 .zd-col-6 { align-items: center; }

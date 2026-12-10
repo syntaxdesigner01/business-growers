@@ -95,3 +95,7 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 5. **Clean-up** — type the generated views, split the admin view, delete the old staff photo.
 
 There are no phases after 6. All seven (0 to 6) have been started; what remains is the unchecked and unfinished items listed above.
+
+## Brand change: black, gold and white
+- Done: hero, public pages (Home, About, Contact, Privacy) and the two sign-in pages.
+- Open: Admin and Collector (and their charts and status pills), email templates, the About/Contact/Privacy nav bars (still the old white bar), a real-size logo file for the footer.

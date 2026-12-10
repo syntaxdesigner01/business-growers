@@ -1,6 +1,6 @@
 /* Main-only styles: the page's own <style> block, plus classes used nowhere else. */
 
-body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[type=range]{accent-color:#3DB54A} .ph{background-color:#1C3A66;background-size:cover;background-position:center;background-repeat:no-repeat} .bw{filter:grayscale(1) contrast(1.05)} /* ---- responsive vocabulary ----------------------------------------------- The phone layout is the base: inline styles are the phone truth. Spacing and type scale on their own with clamp(). Only structural switches live here, in the @media (min-width:900px) layer. Properties that differ are kept out of the inline style so the override needs no !important; show/hide is the exception, because the element must keep its own inline display above the breakpoint. */ @media (max-width: 899px){ .zd-only-wide{display:none !important} } @media (min-width: 900px){ .zd-only-narrow{display:none !important} } .zd-rail{width:100%} .zd-navwrap{padding:10px 12px} .zd-navbar{padding:8px 8px 8px 12px} .zd-footin{padding:48px 20px 28px;display:flex;flex-direction:column;gap:32px} .zd-foot-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px} .zd-cols-2,.zd-cols-3{grid-template-columns:1fr} .zd-row{flex-direction:column} @media (min-width: 900px){ .zd-rail{max-width:1280px;margin-left:auto;margin-right:auto} .zd-navwrap{padding:14px 24px} .zd-navbar{padding:10px 10px 10px 18px;max-width:1232px;margin-left:auto;margin-right:auto} .zd-head{align-items:center;text-align:center} .zd-footin{padding:72px 24px 32px;gap:48px} .zd-foot-cols{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:40px} .zd-foot-top{display:flex;align-items:flex-start;gap:56px} .zd-foot-top>.zd-h3e7f6ac{flex:0 1 300px;max-width:320px} .zd-foot-cols{flex:1;grid-template-columns:repeat(3,1fr);gap:32px} .zd-foot-contact-col{grid-column:auto} .zd-hc9f994f{flex-direction:row;align-items:center;justify-content:space-between} .zd-foot-bottom-left{flex-direction:row;gap:16px} .zd-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))} .zd-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))} .zd-row{flex-direction:row} } /* Card lists: a self-fitting grid at every width, 1/2/3-up purely from available room. */ .zd-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:clamp(16px,2.5vw,24px)} /* ---- home hero: text beside the artwork as soon as there is room, via flex-wrap ---- */ .zd-hero{display:flex;flex-wrap:wrap;align-items:center;gap:clamp(24px,4vw,40px)} .zd-hero-text{display:flex;flex-direction:column;gap:28px;flex:1 1 320px;min-width:0} .zd-hero-art{flex:1.15 1 360px;min-width:0;margin:0}
+body{margin:0;background:#FFFFFF} a{color:#0D0D0D}a:hover{color:#9A7410} input[type=range]{accent-color:#E3B93C} .ph{background-color:#1C3A66;background-size:cover;background-position:center;background-repeat:no-repeat} .bw{filter:grayscale(1) contrast(1.05)} /* ---- responsive vocabulary ----------------------------------------------- The phone layout is the base: inline styles are the phone truth. Spacing and type scale on their own with clamp(). Only structural switches live here, in the @media (min-width:900px) layer. Properties that differ are kept out of the inline style so the override needs no !important; show/hide is the exception, because the element must keep its own inline display above the breakpoint. */ @media (max-width: 899px){ .zd-only-wide{display:none !important} } @media (min-width: 900px){ .zd-only-narrow{display:none !important} } .zd-rail{width:100%} .zd-navwrap{padding:10px 12px} .zd-navbar{padding:8px 8px 8px 12px} .zd-footin{padding:48px 20px 28px;display:flex;flex-direction:column;gap:32px} .zd-foot-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px} .zd-cols-2,.zd-cols-3{grid-template-columns:1fr} .zd-row{flex-direction:column} @media (min-width: 900px){ .zd-rail{max-width:1280px;margin-left:auto;margin-right:auto} .zd-navwrap{padding:14px 24px} .zd-navbar{padding:10px 10px 10px 18px;max-width:1232px;margin-left:auto;margin-right:auto} .zd-head{align-items:center;text-align:center} .zd-footin{padding:72px 24px 32px;gap:48px} .zd-foot-cols{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:40px} .zd-foot-top{display:flex;align-items:flex-start;gap:56px} .zd-foot-top>.zd-h3e7f6ac{flex:0 1 300px;max-width:320px} .zd-foot-cols{flex:1;grid-template-columns:repeat(3,1fr);gap:32px} .zd-foot-contact-col{grid-column:auto} .zd-hc9f994f{flex-direction:row;align-items:center;justify-content:space-between} .zd-foot-bottom-left{flex-direction:row;gap:16px} .zd-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))} .zd-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))} .zd-row{flex-direction:row} } /* Card lists: a self-fitting grid at every width, 1/2/3-up purely from available room. */ .zd-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:clamp(16px,2.5vw,24px)} /* ---- home hero: text beside the artwork as soon as there is room, via flex-wrap ---- */ .zd-hero{display:flex;flex-wrap:wrap;align-items:center;gap:clamp(24px,4vw,40px)} .zd-hero-text{display:flex;flex-direction:column;gap:28px;flex:1 1 320px;min-width:0} .zd-hero-art{flex:1.15 1 360px;min-width:0;margin:0}
 
 .zd-h024490b {
   display: block;
@@ -24,18 +24,18 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-h04430df {
   background: #FFFFFF;
-  border-left: 4px solid #3DB54A;
-  box-shadow: 0 12px 30px rgba(7,23,49,0.08);
+  border-left: 4px solid #E3B93C;
+  box-shadow: 0 12px 30px rgba(13,13,13,0.08);
   padding: 18px 20px;
   font-size: 17px;
   font-weight: 600;
   line-height: 1.5;
-  color: #0E5E3F;
+  color: #0D0D0D;
 }
 
 .zd-h05bc5a7 {
   text-decoration: none;
-  background: #0B1F3A;
+  background: #0D0D0D;
   color: #FFFFFF;
   font-weight: 600;
   font-size: 15px;
@@ -52,7 +52,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #3DB54A;
+  background: #E3B93C;
 }
 
 .zd-h0798272 {
@@ -81,7 +81,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   padding: 10px 14px;
   min-height: 44px;
   border-radius: 999px;
-  background: #0B1F3A;
+  background: #0D0D0D;
   color: #FFFFFF;
   white-space: nowrap;
   flex: 0 0 auto;
@@ -97,7 +97,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   width: 24px;
   height: 8px;
   border-radius: 999px;
-  background: #1F8A3B;
+  background: #E3B93C;
 }
 
 .zd-testi-dot {
@@ -138,7 +138,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 .zd-h1a90206 {
   width: 60%;
   height: 100%;
-  background: #0B1F3A;
+  background: #0D0D0D;
   border-radius: 999px;
 }
 
@@ -152,7 +152,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   min-height: 44px;
   border-radius: 999px;
   background: #FFFFFF;
-  color: #0B1F3A;
+  color: #0D0D0D;
 }
 
 .zd-h20f0bce {
@@ -183,14 +183,14 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   margin: 0;
   font-size: 14px;
   line-height: 1.6;
-  color: #D2E8DD;
+  color: #EFE6C8;
 }
 
 .zd-h33b1651 {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #E3F4E6;
+  background: #FBF3D9;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -199,13 +199,13 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-h347d617 {
   font-size: 12px;
-  color: #CFE8DA;
+  color: #EBD99A;
   text-align: center;
 }
 
 .zd-h353539e {
-  background: #3DB54A;
-  color: #0B1F3A;
+  background: #E3B93C;
+  color: #0D0D0D;
   padding: 26px 22px;
   display: flex;
   flex-direction: column;
@@ -249,7 +249,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 .zd-h40464a7 {
   align-self: flex-start;
   font-size: 12px;
-  border: 1px solid #5FA88A;
+  border: 1px solid #B8901A;
   padding: 5px 12px;
   border-radius: 999px;
 }
@@ -288,7 +288,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-h4ae421e {
   font-size: 14px;
-  color: #CFE8DA;
+  color: #EBD99A;
 }
 
 .zd-h4caa5b0 {
@@ -298,10 +298,10 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-h4d84310 {
   text-decoration: none;
-  color: #0B1F3A;
+  color: #0D0D0D;
   font-weight: 600;
   font-size: 15px;
-  border-bottom: 2px solid #3DB54A;
+  border-bottom: 2px solid #E3B93C;
   padding-bottom: 4px;
 }
 
@@ -309,12 +309,12 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   background: #FFFFFF;
   border-radius: 16px;
   padding: 0 18px;
-  border: 1px solid #CFE8D6;
-  box-shadow: 0 14px 32px rgba(7,23,49,0.08);
+  border: 1px solid #EBD99A;
+  box-shadow: 0 14px 32px rgba(13,13,13,0.08);
 }
 
 .zd-h50eab0a {
-  background: #0E5E3F;
+  background: #0D0D0D;
   color: #FFFFFF;
   padding: 26px 22px;
   display: flex;
@@ -342,7 +342,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   object-position: 35% 40%;
   border-radius: 50%;
   border: 6px solid #FFFFFF;
-  box-shadow: 0 16px 32px rgba(7,23,49,0.18);
+  box-shadow: 0 16px 32px rgba(13,13,13,0.18);
   box-sizing: border-box;
 }
 
@@ -350,7 +350,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #0E5E3F;
+  background: #0D0D0D;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -360,8 +360,8 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 .zd-h5456a1d {
   text-decoration: none;
   align-self: flex-start;
-  background: #3DB54A;
-  color: #0B1F3A;
+  background: #E3B93C;
+  color: #0D0D0D;
   font-weight: 700;
   font-size: 15px;
   padding: 14px 24px;
@@ -382,7 +382,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   flex-direction: column;
   align-items: center;
   gap: 18px;
-  box-shadow: 0 24px 56px -10px rgba(7,23,49,0.18), 0 8px 20px -8px rgba(7,23,49,0.10);
+  box-shadow: 0 24px 56px -10px rgba(13,13,13,0.18), 0 8px 20px -8px rgba(13,13,13,0.10);
   box-sizing: border-box;
 }
 
@@ -403,7 +403,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-h5e1c276 {
   text-decoration: none;
-  background: #0B1F3A;
+  background: #0D0D0D;
   color: #FFFFFF;
   font-weight: 600;
   font-size: 15px;
@@ -424,14 +424,14 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   object-fit: cover;
   object-position: 48% 45%;
   border-radius: 14px;
-  border: 5px solid #F4F7F5;
+  border: 5px solid #FAF7EE;
   box-sizing: border-box;
 }
 
 .zd-h676a773 {
   text-decoration: none;
   background: #FFFFFF;
-  color: #0B1F3A;
+  color: #0D0D0D;
   font-weight: 700;
   font-size: 15px;
   padding: 13px;
@@ -467,8 +467,8 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-h88a2107 {
   text-decoration: none;
-  background: #3DB54A;
-  color: #0B1F3A;
+  background: #E3B93C;
+  color: #0D0D0D;
   font-weight: 700;
   font-size: 16px;
   padding: 15px;
@@ -486,7 +486,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #CFE8D6;
+  background: #EBD99A;
 }
 
 .zd-h93b681b {
@@ -497,7 +497,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   font-size: 130px;
   line-height: 1;
   font-weight: 700;
-  color: #3DB54A;
+  color: #9A7410;
 }
 
 .zd-h9cc65b8 {
@@ -512,11 +512,11 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   background: #FFFFFF;
   border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 20px 50px rgba(7,23,49,0.08);
+  box-shadow: 0 20px 50px rgba(13,13,13,0.08);
 }
 
 .zd-haa47ea8 {
-  background: #0E5E3F;
+  background: #0D0D0D;
   color: #FFFFFF;
   padding: 24px 20px;
   display: flex;
@@ -566,7 +566,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #3DB54A;
+  background: #E3B93C;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -616,7 +616,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: #3DB54A;
+  background: #E3B93C;
   z-index: 2;
 }
 
@@ -653,7 +653,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 }
 
 .zd-hcb045a5 {
-  background: #0B1F3A;
+  background: #0D0D0D;
   color: #FFFFFF;
   border-radius: 18px;
   padding: 20px;
@@ -681,7 +681,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 .zd-hd1dd591 {
   font-size: 13px;
   font-weight: 700;
-  color: #1F8A3B;
+  color: #9A7410;
   width: 22px;
   flex: 0 0 auto;
 }
@@ -695,7 +695,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 
 .zd-hde6c552 {
   font-size: 13px;
-  color: #CFE8DA;
+  color: #EBD99A;
 }
 
 .zd-he0a1138 {
@@ -712,7 +712,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   border-radius: 50%;
   border: 1px solid #DDE3EA;
   background: #FFFFFF;
-  color: #0B1F3A;
+  color: #0D0D0D;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -732,7 +732,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   background: transparent;
   cursor: pointer;
   font: inherit;
-  color: #0B1F3A;
+  color: #0D0D0D;
   text-align: left;
   padding: 18px 0;
   min-height: 44px;
@@ -751,7 +751,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   min-height: 44px;
   border-radius: 999px;
   background: #FFFFFF;
-  color: #0B1F3A;
+  color: #0D0D0D;
   white-space: nowrap;
   flex: 0 0 auto;
 }
@@ -767,7 +767,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   flex-direction: column;
   border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 30px 60px rgba(7,23,49,0.2);
+  box-shadow: 0 30px 60px rgba(13,13,13,0.2);
 }
 
 .zd-hf548411 {
@@ -778,7 +778,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
 }
 
 .zd-hf9c8054 {
-  color: #CFE8DA;
+  color: #EBD99A;
 }
 
 /* ---- "Who can save money" cards ---- */
@@ -793,7 +793,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   border-radius: 20px;
   overflow: hidden;
   border: 1px solid #E5E9EF;
-  box-shadow: 0 14px 32px rgba(7,23,49,0.08);
+  box-shadow: 0 14px 32px rgba(13,13,13,0.08);
 }
 
 .zd-markets-photo {
@@ -812,8 +812,8 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   position: absolute;
   left: 16px;
   bottom: 16px;
-  background: #3DB54A;
-  color: #0B1F3A;
+  background: #E3B93C;
+  color: #0D0D0D;
   border-radius: 999px;
   padding: 5px 11px;
   font-size: 12px;
@@ -831,7 +831,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #0B1F3A;
+  color: #0D0D0D;
 }
 
 .zd-markets-desc {
@@ -894,7 +894,7 @@ body{margin:0;background:#FFFFFF} a{color:#0B1F3A}a:hover{color:#1F8A3B} input[t
     text-align: center;
     background: #FFFFFF;
     border-radius: 16px;
-    box-shadow: 0 14px 32px rgba(7,23,49,0.08);
+    box-shadow: 0 14px 32px rgba(13,13,13,0.08);
     opacity: 0.5;
     transform: scale(0.92);
     pointer-events: none;

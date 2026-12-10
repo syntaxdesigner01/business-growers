@@ -88,33 +88,33 @@ class Component extends DCLogic {
 
 export default createView(Component, (v) => (
 <>
-<div className="zd-h3190350"><header className="zd-rail zd-h2e15202"><a className="zd-hf98e3f1" href="/"><img className="zd-hf80103e" src="/assets/img/logo.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
+<div className="zd-h3190350"><header className="zd-rail zd-h2e15202"><a className="zd-hf98e3f1" href="/"><img className="zd-hf80103e" src="/assets/img/logo-lady.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
 <span className="zd-he2344b8"><span className="zd-haae3dfb">{"Business Growers"}</span>
 <span className="zd-h96d0152">{"Thrift & Credit Co-op"}</span></span></a>
 {" "}
-<a className="zd-h3a80d4f" href="/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B1F3A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+<a className="zd-h3a80d4f" href="/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
 {"Website"}</a></header>
 <div className="zd-only-narrow zd-h9245659"><img className="zd-h2562547" src="/assets/img/market-woman-stall.jpg" alt="Market woman arranging pepper and tomatoes at her stall" />
 {" "}
 <span className="zd-hb265047">{"500+ savers · 15 markets"}</span></div>
-<main className="zd-rail zd-login zd-hc1eb229"><div className="zd-only-wide zd-login-art zd-h86a1d45"><svg className="zd-hffc7499" width="140" height="24" viewBox="0 0 140 24" fill="none" stroke="#0E5E3F" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M2 12c10-12 20 12 30 0s20 12 30 0 20 12 30 0 20 12 30 0 10-6 16-4"></path></svg>
+<main className="zd-rail zd-login zd-hc1eb229"><div className="zd-only-wide zd-login-art zd-h86a1d45"><svg className="zd-hffc7499" width="140" height="24" viewBox="0 0 140 24" fill="none" stroke="#0D0D0D" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M2 12c10-12 20 12 30 0s20 12 30 0 20 12 30 0 20 12 30 0 10-6 16-4"></path></svg>
 {" "}
 <img className="zd-hf6113f1" src="/assets/img/plantain-seller.jpg" alt="Plantain seller serving a customer at her stall" />
 {" "}
 <img className="zd-ha0c1395" src="/assets/img/fruit-seller-naira.jpg" alt="Fruit seller counting naira notes" />
 <div className="zd-h12829a0"><span className="zd-h4bcc96e">{"Every naira, on record"}</span>
 {" "}
-<span className="zd-h33732bb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<span className="zd-h33732bb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Recorded on the spot"}</span>
-<span className="zd-h33732bb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<span className="zd-h33732bb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Checked by the office daily"}</span>
-<span className="zd-h33732bb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<span className="zd-h33732bb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Payouts need approval"}</span></div>
 <div className="zd-h2eb90c4">{"500+ savers · 15 markets"}</div></div>
-<div className="zd-login-card zd-h1b62365">{T(v.isLogin) ? (<><form className="zd-h9926c03"><div className="zd-h60496a0"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<div className="zd-login-card zd-h1b62365">{T(v.isLogin) ? (<><form className="zd-h9926c03"><div className="zd-h60496a0"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Staff sign in"}</span>
 <h1 className="zd-h70d27d4">{"Welcome "}
@@ -136,13 +136,13 @@ export default createView(Component, (v) => (
 {" "}
 <button className="zd-hdec578e" type="button" onClick={E(v.signIn)}>{`${S(v.signInLabel)}`}
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></button>
-<div className="zd-hc53de75"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"></path>
+<div className="zd-hc53de75"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"></path>
 <path d="m9 12 2 2 4-4"></path></svg>
 <span>{`${S(v.secureNote)}`}</span></div>
 <p className="zd-hb181e8c">{"Office staff? "}
 <a className="zd-fw-600" href="/staff/login">{"Sign in here"}</a></p></form></>) : null}
 {" "}
-{T(v.isConfirmReset) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+{T(v.isConfirmReset) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Confirm your reset"}</span>
 <h2 className="zd-h6fafaff">{"Finish resetting your "}
@@ -160,7 +160,7 @@ export default createView(Component, (v) => (
 <button className="zd-hdec578e" type="button" onClick={E(v.crSubmit)}>{`${S(v.crSubmitLabel)}`}
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></button></div></>) : null}
 {" "}
-{T(v.isConfirmed) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+{T(v.isConfirmed) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
 <h2 className="zd-hfcc9034">{"Your PIN is active"}</h2>
 <p className="zd-h01caccd">{"Sign in with your email and the new PIN."}</p>
 <button className="zd-hdec578e" type="button" onClick={E(v.goLogin)}>{"Back to sign in"}</button></div></>) : null}
@@ -168,7 +168,7 @@ export default createView(Component, (v) => (
 {T(v.isForgot) ? (<><div className="zd-h9926c03"><button className="zd-he6efd8d" type="button" onClick={E(v.goLogin)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
 {"Back to sign in"}</button>
 {" "}
-{T(v.isAdmin) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+{T(v.isAdmin) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"No wahala"}</span>
 <h2 className="zd-h6fafaff">{"Reset your "}
@@ -182,7 +182,7 @@ export default createView(Component, (v) => (
 <button className="zd-hdec578e" type="button" onClick={E(v.sendReset)}>{"Send reset link"}
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></button></div></>) : null}
 {" "}
-{T(v.isCollector) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+{T(v.isCollector) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"No wahala"}</span>
 <h2 className="zd-h6fafaff">{"Forgot your "}
@@ -193,13 +193,13 @@ export default createView(Component, (v) => (
 {" "}
 <span className="zd-hc43b492">{"[Office phone number] · Monday – Saturday"}</span></div></>) : null}</div></>) : null}
 {" "}
-{T(v.isSent) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
+{T(v.isSent) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
 <path d="m3 7 9 6 9-6"></path></svg></span>
 <h2 className="zd-hfcc9034">{"Check your inbox"}</h2>
 <p className="zd-h01caccd">{"If that email belongs to an admin account, a reset link is on its way. It expires in 30 minutes."}</p>
 <button className="zd-hdec578e" type="button" onClick={E(v.goLogin)}>{"Back to sign in"}</button></div></>) : null}
 {" "}
-{T(v.isDone) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+{T(v.isDone) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
 <h2 className="zd-hfcc9034">{"You don sign in!"}</h2>
 <p className="zd-h01caccd">{`${S(v.doneText)}`}</p>
 <div className="zd-hd7e0fd8"><div className="zd-h0915f28"></div></div>

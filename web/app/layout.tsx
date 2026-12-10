@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 export const metadata: Metadata = {
   title: "Business Growers",
   description: "Business Growers Thrift & Credit Co-op",
-  icons: { icon: "/assets/img/logo.png" },
+  icons: { icon: "/assets/img/logo-lady.png" },
 };
 
 export const viewport: Viewport = {

@@ -39,7 +39,7 @@ export default createView(Component, (v) => (
 <a className="zd-hacfd6af" href="/contact" aria-label="Facebook"><span className="zd-icon-facebook" aria-hidden="true"></span></a>
 {" "}
 <a className="zd-hacfd6af" href="/contact" aria-label="Instagram"><span className="zd-icon-instagram" aria-hidden="true"></span></a></div></div></div></div>
-<header className="zd-navwrap zd-h73a1051"><div className="zd-navbar zd-h9d48bf2"><a className="zd-h306d4bc" href="#top"><img className="zd-hf80103e" src="/assets/img/logo.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
+<header className="zd-navwrap zd-h73a1051"><div className="zd-navbar zd-h9d48bf2"><a className="zd-h306d4bc" href="#top"><img className="zd-hf80103e" src="/assets/img/logo-lady.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
 <span className="zd-he2344b8"><span className="zd-h1ab5b6b">{"Business Growers"}</span>
 <span className="zd-h96d0152">{"Thrift & Credit Co-op"}</span></span></a>
 <nav aria-label="Main" className="zd-only-wide zd-h1b4e49a"><a className="zd-link-slate" href="/">{"Home"}</a>
@@ -167,7 +167,7 @@ export default createView(Component, (v) => (
 <span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a>
 {" "}
 <a className="zd-h8b8b154" href="/contact">{"Chat on WhatsApp"}</a></div></div></section>
-<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo.png" alt="Business Growers logo" />
+<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo-lady.png" alt="Business Growers logo" />
 <span className="zd-col"><span className="zd-h41a888d">{"Business Growers"}</span>
 <span className="zd-hd0e0766">{"Thrift & Credit Co-operative Society"}</span></span></div>
 <p className="zd-h5b43569">{"Helping traders, artisans and families save small small every day, and collect am complete for month end."}</p>

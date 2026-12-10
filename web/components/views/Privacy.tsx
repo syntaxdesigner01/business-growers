@@ -27,14 +27,14 @@ class Component extends DCLogic {
 
 export default createView(Component, (v) => (
 <>
-<div className="zd-h201eb07"><div className="zd-only-wide zd-h4250f46"><div className="zd-he7038f1"><div className="zd-hf290e12"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path>
+<div className="zd-h201eb07"><div className="zd-only-wide zd-h4250f46"><div className="zd-he7038f1"><div className="zd-hf290e12"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path>
 <circle cx="12" cy="10" r="2.5"></circle></svg>
 {"[Office address], Lagos"}</span>
 {" "}
-<span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
+<span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
 <path d="m3 7 9 6 9-6"></path></svg>
 {"[email address]"}</span></div>
-<div className="zd-h1aee345"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"></path></svg>
+<div className="zd-h1aee345"><span className="zd-row-c-6"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"></path></svg>
 {"[Phone number]"}</span>
 <div className="zd-hf964682"><a className="zd-hacfd6af" href="/contact" aria-label="WhatsApp"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"></path></svg></a>
 {" "}
@@ -42,7 +42,7 @@ export default createView(Component, (v) => (
 {" "}
 <a className="zd-hacfd6af" href="/contact" aria-label="Instagram"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect>
 <circle cx="12" cy="12" r="4"></circle></svg></a></div></div></div></div>
-<header className="zd-navwrap zd-h73a1051"><div className="zd-navbar zd-h9d48bf2"><a className="zd-h306d4bc" href="#top"><img className="zd-hf80103e" src="/assets/img/logo.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
+<header className="zd-navwrap zd-h73a1051"><div className="zd-navbar zd-h9d48bf2"><a className="zd-h306d4bc" href="#top"><img className="zd-hf80103e" src="/assets/img/logo-lady.png" alt={"Business Growers Thrift & Credit Co-operative Society logo"} />
 <span className="zd-he2344b8"><span className="zd-h1ab5b6b">{"Business Growers"}</span>
 <span className="zd-h96d0152">{"Thrift & Credit Co-op"}</span></span></a>
 <nav aria-label="Main" className="zd-only-wide zd-h1b4e49a"><a className="zd-link-slate" href="/">{"Home"}</a>
@@ -72,7 +72,7 @@ export default createView(Component, (v) => (
 <div className="zd-rail zd-head"><nav className="zd-h414f4ee" aria-label="Breadcrumb"><a className="zd-h371d2c9" href="/">{"Home"}</a>
 <span aria-hidden="true">{"/"}</span>
 <span className="zd-h185d3a7">{"Privacy Policy"}</span></nav>
-<span className="zd-hfe30c73"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F8A3B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
+<span className="zd-hfe30c73"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
 {"Your data, your rights"}</span>
 <h1 className="zd-h08a75be">{"Privacy "}
@@ -139,14 +139,14 @@ export default createView(Component, (v) => (
 {"Contact us"}</h2>
 <p className="zd-he2b84bb">{"For any privacy question or request, reach us at [Email address], call [Phone number], or visit our office at [Office address], Lagos."}</p>
 <p className="zd-he2b84bb">{"We may update this policy from time to time. The latest version will always be on this page, with the date it was last updated."}</p></article></div>
-<div className="zd-a-card zd-h1d15c68"><span className="zd-hce4764a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3DB54A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect>
+<div className="zd-a-card zd-h1d15c68"><span className="zd-hce4764a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect>
 <path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
 {"Privacy question?"}</span>
 {" "}
 <span className="zd-h12d2495">{"Email [Email address] or call [Phone number]."}</span>
 {" "}
 <a className="zd-h2e99a75" href="/contact">{"Contact us"}</a></div></section>
-<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo.png" alt="Business Growers logo" />
+<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo-lady.png" alt="Business Growers logo" />
 <span className="zd-col"><span className="zd-h41a888d">{"Business Growers"}</span>
 <span className="zd-hd0e0766">{"Thrift & Credit Co-operative Society"}</span></span></div>
 <p className="zd-h5b43569">{"Helping traders, artisans and families save small small every day, and collect am complete for month end."}</p>
