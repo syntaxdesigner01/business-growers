@@ -43,17 +43,20 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ✅ Login screens respond (fixed: React was overwriting the screen's state).
 - ✅ Public pages and both login pages at 390px and 1440px: content shows, console clean, no sideways scroll.
 - ✅ Typecheck, lint, 29 unit tests, production build.
-- ⚠️ **Not verified — needs Docker Desktop (emulator) running:**
-  - ⬜ Sign in as super admin and as a collector in the browser end to end.
-  - ⬜ Open every admin section and sub-tab; run one 3-dot action; figures change; console clean; no sideways scroll at 390 and 1440.
-  - ⬜ Collector: record a collection, then hand in cash, at 390 and 1440.
-  - ⬜ Offline: collect with the network off, go back online, the queue clears and the total goes up.
-  - ⬜ Page guards by role (collector cannot open `/admin`, admin cannot open `/collector`).
-  - ⬜ Side-by-side DOM/visual comparison with the PHP pages (the PHP parity containers were deleted).
-  - ⬜ Charts: hover and tap markers on each chart.
+- ✅ Verified on the production build with the seeded emulator (`scripts/smoke.mjs`, `scripts/flows.mjs`, `scripts/guards.mjs`):
+  - every public page and both logins at 390 and 1440, clean console, no sideways scroll;
+  - super admin and collector sign in through the browser;
+  - all 23 admin sections and sub-tabs at 390 and 1440, none scrolls sideways, console clean;
+  - 3-dot Approve on a pending posting: request answered 200 and the pending count fell by one;
+  - collector at 390 and 1440: collect online, collect offline (queued on the device), back online (queue clears, round total goes up), hand in cash;
+  - role guards: signed-out visits go to the right login, a collector is sent away from /admin, a collector gets 403 from admin-only APIs and sees only their own round's savers;
+  - the ledger chart shows a marker on hover.
+- ✅ Two bugs found and fixed while testing: a literal "\\u00b7" in the collect sheet, and (on desktop) the offline notice and toasts covering the sheet's confirm button.
+- ✅ `npm run test:emulator`: 5 files, 55 tests pass.
+- ⬜ Still not checked: a 3-dot action on every table (only the ledger was run); phone-width (390) visual check of each admin tab beyond "fits and console clean"; hover/tap markers on every other chart; tap (touch) markers.
+- ⬜ Side-by-side visual comparison with the PHP pages (they are only in git history now).
 - ⬜ Admin view is one 367 KB file (about 4 min to compile); split into smaller typed components later.
 - ⬜ Generated views still use `// @ts-nocheck`; type them properly later.
-- ⬜ `scripts/smoke.mjs` sign-in steps only pass with the emulator seeded.
 
 ## Phase 6 — Deploy, remove PHP, update docs
 - ✅ PHP app removed from the tree (`app/`, `views/`, `public/`, `database/`, `docker/`, Dockerfile, root compose, cPanel deploy workflow, the one-off view converter). It is in git history before the "Remove the PHP app" commit.
@@ -62,7 +65,7 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ⬜ Vercel project: import the repo, Root Directory `web`, set the environment variables (steps are in `project_guide.md`). Needs your Vercel account.
 - ⬜ Domain and HTTPS.
 - ⬜ Production hardening: change the seeded demo passwords and PINs, no `APP_DEBUG`, secure cookies confirmed on the live site.
-- ⬜ Docs were written without a signed-in run of the app; recheck the commands and routes once Docker is up.
+- ✅ Docs commands rechecked: emulator, seed, build, start, smoke, flows and guards all ran. Not rerun: `npm run dev` for a full session, `firebase:*` and Vercel steps (need your accounts).
 - ⬜ A leftover uploaded staff photo sits in the old `public/assets/img/staff/` folder at the repo root (git-ignored, never committed); delete it when you are happy nothing needs it.
 - ⬜ Parity with the PHP app can now only be compared by checking out an earlier commit.
 
@@ -81,13 +84,12 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - Minimum amount to open an account on each product.
 
 ## Environment note
-- Docker Desktop's engine did not start on this machine, so nothing that needs the Firestore emulator could be run in the last session.
+- Docker Desktop and the Firestore emulator now run here. Docker is only for the emulator; Vercel needs no image.
 
 ---
 
 ## Order to finish (what to do next)
-1. Get Docker Desktop's engine running, then `npm run emulator` and `npm run seed` (in `web/`). Unblocks everything in Phase 5 below.
-2. **Phase 5 verification** — signed-in admin and collector checks, offline queue, role guards, charts (the ⬜ items under Phase 5).
+1. ~~Docker + Phase 5 verification~~ done; only the small ⬜ items under Phase 5 remain.
 3. **Phase 3 leftovers** — the message-secret test and the `listMessages` comment.
 4. **Phase 6 deploy** — Firebase key, publish rules and indexes, Vercel project and variables, domain, change demo passwords.
 5. **Clean-up** — type the generated views, split the admin view, delete the old staff photo.

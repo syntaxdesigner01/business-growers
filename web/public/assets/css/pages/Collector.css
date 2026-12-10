@@ -2072,3 +2072,24 @@ input:focus,select:focus{outline:2px solid #3DB54A;outline-offset:1px} a{color:#
 .zd-ink-slate {
   color: #334155;
 }
+
+/* The shell is a row on a desktop, so the offline notice would become a tall column beside the sidebar. Pin it to the top instead. */
+@media (min-width: 900px) {
+  .zd-offline-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    justify-content: center;
+    pointer-events: none;
+  }
+}
+
+/* A toast is a message, not a control: let clicks through to what it covers (the sheet's confirm button on a desktop). */
+.zd-toast {
+  pointer-events: none;
+}
+.zd-toast button {
+  pointer-events: auto;
+}

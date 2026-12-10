@@ -70,11 +70,20 @@ for (const [who, door] of Object.entries(SIGN_IN)) {
     const log = await watch(page, `${who} sign-in @${width}`);
     await page.goto(BASE + door.page, { waitUntil: "load", timeout: 90000 });
     await page.waitForSelector("input", { timeout: 30000 });
-    for (const [name, value] of Object.entries(door.fill)) await page.fill(`input[type=${name === "email" ? "email" : "password"}], input[name=${name}]`, value).catch(() => {});
-    await page.keyboard.press("Enter");
-    await page.waitForURL((u) => u.pathname === door.lands, { timeout: 15000 }).catch(() => {});
+    for (const [name, value] of Object.entries(door.fill)) {
+      if (name === "pin") {
+        // The PIN is four boxes, one character each.
+        const boxes = page.locator("input[aria-label=\"PIN character\"]");
+        for (let i = 0; i < value.length; i++) await boxes.nth(i).fill(value[i]);
+      } else {
+        await page.fill(`input[type=${name === "email" ? "email" : "password"}]`, value);
+      }
+    }
+    const submit = page.getByRole("button", { name: /^sign in/i }).first();
+    if (await submit.count()) await submit.click(); else await page.keyboard.press("Enter");
+    await page.waitForURL((u) => u.pathname === door.lands, { timeout: 240000 }).catch(() => {});
     say(new URL(page.url()).pathname === door.lands, `${log.label}: signed in and landed on ${door.lands}`);
-    await page.waitForTimeout(1500);
+    await page.waitForLoadState("load").catch(() => {}); await page.waitForTimeout(4000);
     const scroll = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
     say(scroll[0] <= scroll[1] + 1, `${who} console @${width}: no sideways scroll (${scroll[0]} <= ${scroll[1]})`);
     say(log.seen.length === 0, `${who} console @${width}: console clean${log.seen.length ? "\n      " + [...new Set(log.seen)].join("\n      ") : ""}`);

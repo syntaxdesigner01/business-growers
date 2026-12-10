@@ -347,7 +347,7 @@ export default createView(Component, (v) => (
 <span className="zd-hd5803ef"><span className="zd-hc1f4ddc">{`${S(v.meName)}`}</span>
 <span className="zd-h3cea530">{`${S(v.meCode)}`}</span></span>
 <button className="zd-h559c0c2" type="button" onClick={E(v.signOut)} aria-label="Sign out"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg></button></div></aside>
-<div className="zd-shell zd-he1374a7">{T(v.offline) ? (<><div className="zd-h7e96bee" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M12 20h.01"></path></svg>
+<div className="zd-shell zd-he1374a7">{T(v.offline) ? (<><div className="zd-h7e96bee zd-offline-bar" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M12 20h.01"></path></svg>
 <span className="zd-hd2dc0a7">{"You’re offline. Collections save on this phone."}</span>
 {T(v.hasOffSaved) ? (<><span className="zd-h1b21b31">{`${S(v.offSaved)} saved`}</span></>) : null}</div></>) : null}
 <div className="zd-shell-main">{" "}
@@ -628,7 +628,7 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.cAmt) ? (<><div className="zd-h05b1f76"><div className="zd-h53572b6"><span className="zd-h3aa8aad">{`${S(v.cs?.ini)}`}</span>
 <span className="zd-h9ac825d"><span className="zd-h3f0a047">{`${S(v.cs?.name)}`}</span>
-<span className="zd-label-sm2">{`${S(v.cAcctName)} \\u00b7 ${S(v.cs?.bal)}`}</span></span>
+<span className="zd-label-sm2">{`${S(v.cAcctName)} · ${S(v.cs?.bal)}`}</span></span>
 <button className="zd-hfff00d2" type="button" onClick={E(v.cBack)}>{"Change"}</button></div>
 {T(v.cHasPkg) ? (<><div className="zd-col-6"><span className="zd-label-bold">{"Which account?"}</span>
 <div className="zd-hf5eff6b" role="group" aria-label="Which account">{L(v.cTargets).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div></>) : null}
@@ -686,7 +686,7 @@ export default createView(Component, (v) => (
 <span className="zd-h912ebb2">{`${S(v.A?.name)} is waiting for the office to check their phone and ID. You can start collecting once they’re approved.`}</span>
 <button className="zd-hb43911e" type="button" onClick={E(v.closeOv)}>{"Done"}</button></div></>) : null}</div></>) : null}
 {" "}
-{T(v.toastOn) ? (<><div className="zd-ha9f1256" role="status"><span className="zd-hd2dc0a7">{`${S(v.toast)}`}</span>
+{T(v.toastOn) ? (<><div className="zd-ha9f1256 zd-toast" role="status"><span className="zd-hd2dc0a7">{`${S(v.toast)}`}</span>
 <button className="zd-h8b80e4f" type="button" onClick={E(v.closeToast)} aria-label="Dismiss">{"×"}</button></div></>) : null}</div></div>
 </>
 ), "/collector/login");
