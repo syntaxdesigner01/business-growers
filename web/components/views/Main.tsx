@@ -10,7 +10,7 @@ import "@/lib/client/zd-charts";
 class Component extends DCLogic {
  constructor(props) {
  super(props);
- this.state = { menu: false, product: 'individual_savings', amount: 50000, term: 0, open: 0, faqCat: 'all', ti: 0, sp: 0 };
+ this.state = { menu: false, open: 0, faqCat: 'all', ti: 0, sp: 0 };
  }
  componentDidMount() {
  const start = () => {
@@ -37,6 +37,7 @@ class Component extends DCLogic {
  componentWillUnmount() {
  if (this._raf) cancelAnimationFrame(this._raf);
  if (this._io) this._io.disconnect();
+ if (this._io31) this._io31.disconnect();
  if (this._testiTimer) clearInterval(this._testiTimer);
  }
  startTestiAutoplay(count) {
@@ -57,24 +58,6 @@ class Component extends DCLogic {
  renderVals() {
  const s = this.state;
  const fmt = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
- // The eight products, with their terms and flat rates — the client's agreement,
- // the same figures as database/schema.sql's product_terms seed. There is no fee
- // anywhere: a saver collects their amount plus whatever interest the term earned.
- const PRODUCTS = [
- { k: 'individual_savings', name: 'Individual savings', blurb: 'Save any amount, any time. No agreed period, no interest.', terms: [[0, 0, 'At will']] },
- { k: 'group_savings', name: 'Group savings', blurb: 'A group saves together as one account. Keep it for a period and earn, or withdraw at will.', terms: [[0, 0, 'At will'], [6, 2, '6 months'], [12, 4, '1 year']] },
- { k: 'fixed_savings', name: 'Fixed savings', blurb: 'Save towards an agreed period: 6 months or 1 year.', terms: [[6, 2, '6 months'], [12, 4, '1 year']] },
- { k: 'target_savings', name: 'Target savings', blurb: 'Set the amount you are aiming for. No fixed period.', terms: [[0, 4, 'Until your target']] },
- { k: 'fixed_deposit', name: 'Fixed deposit', blurb: 'Put a lump sum down for 6 months or 1 year.', terms: [[6, 6, '6 months'], [12, 15, '1 year']] },
- { k: 'food_basket', name: 'Food basket', blurb: 'Save towards a basket of foodstuff and collect the items, or cash out in full.', terms: [[0, 0, 'Until paid']] },
- { k: 'micro_credit', name: 'Micro credit', blurb: 'A loan to you or your group, over an agreed period, 4% flat.', terms: [[0, 4, 'Agreed period']] },
- { k: 'business_goal', name: 'Business goal', blurb: 'We buy the commodity or property for you; you pay back in instalments.', terms: [[0, 50, 'Instalments']] }
- ];
- const product = PRODUCTS.find((p) => p.k === s.product) || PRODUCTS[0];
- const term = product.terms.find((t) => t[0] === s.term) || product.terms[0];
- const rate = term[1];
- const interest = Math.round(s.amount * rate / 100);
- const payout = s.amount + interest;
  const t = {
  heroTitle: 'Big dreams begin with small small savings',
  heroSub: 'Save wetin you like, anytime you like \u2014 or pick a plan with interest. Our collector go come your shop, record every naira, and you collect everything, no fee. No wahala.',
@@ -83,9 +66,6 @@ class Component extends DCLogic {
  aboutA: 'Helping everyday people',
  aboutAccent: 'save',
  aboutB: 'and grow, small by small',
- calcA: 'See how small small go turn',
- calcAccent: 'big',
- calcB: 'at month end',
  plansTitle: 'A saving plan for every hustle',
  trustA: 'Every naira,',
  trustAccent: 'we write am down',
@@ -130,6 +110,14 @@ class Component extends DCLogic {
  toggleMenu: () => this.setState({ menu: !s.menu }),
  closeMenu: () => this.setState({ menu: false }),
  statsRef: (el) => { this._statsEl = el; },
+ card31Ref: (el) => {
+ if (!el || this._io31) return;
+ if (typeof IntersectionObserver === 'undefined') { el.classList.add('zd-go'); return; }
+ this._io31 = new IntersectionObserver((entries) => {
+ if (entries.some((e) => e.isIntersecting)) { el.classList.add('zd-go'); this._io31.disconnect(); }
+ }, { threshold: 0.3 });
+ this._io31.observe(el);
+ },
  st: { a: String(Math.round(8 * s.sp)), b: Math.round(500 * s.sp) + '+', c: String(Math.round(15 * s.sp)) },
  tCur: tq[s.ti],
  tPrev: tq[(s.ti + tn - 1) % tn],
@@ -139,21 +127,6 @@ class Component extends DCLogic {
  nextT: () => { this.setState({ ti: (s.ti + 1) % tn }); this.playTestiAnim(1); this.startTestiAutoplay(tn); },
  tDots: tq.map((_, i) => ({ on: i === s.ti, off: i !== s.ti, pick: () => { this.setState({ ti: i }); this.playTestiAnim(i > s.ti ? 1 : -1); this.startTestiAutoplay(tn); } })),
  t,
- daily: s.amount,
- dailyLabel: fmt(s.amount),
- monthsLabel: term[0] ? 'after ' + term[2].toLowerCase() : (product.k === 'target_savings' ? 'once your target is reached' : 'whenever you take it out'),
- progressPct: Math.round((rate / 15) * 100) + '%',
- onDaily: (e) => this.setState({ amount: Number(e.target.value) }),
- dailyOpts: [10000, 50000, 200000, 500000].map((v) => ({ label: fmt(v), on: s.amount === v, off: s.amount !== v, pick: () => this.setState({ amount: v }) })),
- productOpts: PRODUCTS.map((p) => ({ label: p.name, on: s.product === p.k, off: s.product !== p.k, pick: () => this.setState({ product: p.k, term: p.terms[0][0] }) })),
- productBlurb: product.blurb,
- hasTerms: product.terms.length > 1,
- monthOpts: product.terms.map(([mo, , label]) => ({ label, on: s.term === mo, off: s.term !== mo, pick: () => this.setState({ term: mo }) })),
- rateLabel: rate > 0 ? rate + '% flat' : 'no interest',
- totalLabel: fmt(s.amount),
- feeLabel: fmt(interest),
- payoutLabel: fmt(payout),
- bars: Array.from({ length: 3 }, (_, i) => ({ h: Math.round(18 + 82 * (i + 1) / 3) + '%', c: i === 2 ? '#E3B93C' : 'rgba(255,255,255,0.22)' })),
  // Not wired into the current markup, but kept honest: a future plan-cards section
  // should read from here, not from invented 'Monthly saver'/'Quarter plan' tenors.
  plans: planData.map(([id, alt, title, desc, rateTag]) => ({ src: img(id), alt, title, desc, rateTag })),
@@ -173,11 +146,11 @@ export default createView(Component, (v) => (
 <div className="zd-h201eb07"><section className="zd-hero2" id="top"><img className="zd-hero2-photo" src="/assets/img/pepper-seller.jpg" alt="A trader behind her stall of tomatoes and peppers in a Lagos market" fetchPriority="high" />
 <div className="zd-hero2-shade" aria-hidden="true"></div>
 <header className="zd-hero2-bar"><a className="zd-lockup" href="#top" aria-label="Business Growers: daily savings partner"><img className="zd-lockup-img" src="/assets/img/logo-lady.png" alt="" /><span className="zd-lockup-tag">{"Daily savings partner"}<i aria-hidden="true"></i></span></a>
-<nav aria-label="Main" className="zd-only-wide zd-hero2-nav"><a href="#top">{"Home"}</a><a href="/about">{"About Us"}</a><a href="#markets">{"Who can save"}</a><a href="#calculator">{"How it works"}</a><a href="#faq">{"FAQ"}</a></nav>
+<nav aria-label="Main" className="zd-only-wide zd-hero2-nav"><a href="#top">{"Home"}</a><a href="/about">{"About Us"}</a><a href="#markets">{"Who can save"}</a><a href="#card">{"How it works"}</a><a href="#faq">{"FAQ"}</a></nav>
 <a className="zd-only-wide zd-hero2-login" href="/collector/login">{"Login"}</a>
 {T(v.menuClosed) ? (<><button type="button" className="zd-only-narrow zd-hero2-burger" onClick={E(v.toggleMenu)} aria-label="Open menu" aria-expanded={A(v.menuExpanded)}><span className="zd-icon-menu" aria-hidden="true"></span></button></>) : null}
 {T(v.menuOpen) ? (<><button type="button" className="zd-only-narrow zd-hero2-burger" onClick={E(v.closeMenu)} aria-label="Close menu"><span className="zd-icon-close" aria-hidden="true"></span></button>
-<div className="zd-only-narrow zd-hero2-menu"><a href="#top" onClick={E(v.closeMenu)}>{"Home"}</a><a href="/about" onClick={E(v.closeMenu)}>{"About Us"}</a><a href="#markets" onClick={E(v.closeMenu)}>{"Who can save"}</a><a href="#calculator" onClick={E(v.closeMenu)}>{"How it works"}</a><a href="#faq" onClick={E(v.closeMenu)}>{"FAQ"}</a><a href="/contact" onClick={E(v.closeMenu)}>{"Contact"}</a><a href="/collector/login" onClick={E(v.closeMenu)}>{"Login"}</a></div></>) : null}</header>
+<div className="zd-only-narrow zd-hero2-menu"><a href="#top" onClick={E(v.closeMenu)}>{"Home"}</a><a href="/about" onClick={E(v.closeMenu)}>{"About Us"}</a><a href="#markets" onClick={E(v.closeMenu)}>{"Who can save"}</a><a href="#card" onClick={E(v.closeMenu)}>{"How it works"}</a><a href="#faq" onClick={E(v.closeMenu)}>{"FAQ"}</a><a href="/contact" onClick={E(v.closeMenu)}>{"Contact"}</a><a href="/collector/login" onClick={E(v.closeMenu)}>{"Login"}</a></div></>) : null}</header>
 <div className="zd-hero2-copy"><h1 className="zd-hero2-title"><span className="zd-hero2-l1">{"Your Trusted"}<span className="zd-hero2-rule" aria-hidden="true"></span></span>{"Daily Savings"}<span className="zd-hero2-gold">{"Partner"}</span></h1>
 <p className="zd-hero2-sub">{"Our marketer comes to your stall, records every payment on the spot, and you check your balance any time."}</p>
 <div className="zd-hero2-ctas"><a className="zd-btn-gold" href="#contact">{"Open an Account"}</a><a className="zd-btn-gold zd-btn-round" href="#contact" aria-label="Open an account"><span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div></div></section>
@@ -249,42 +222,20 @@ export default createView(Component, (v) => (
 <span className="zd-h034702f">{"Students"}</span></div>
 <a className="zd-h05bc5a7 zd-markets-cta" href="#contact">{"Na you? Start saving"}
 <span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div></section>
-<section className="zd-hdb3d8a2" id="calculator"><div className="zd-rail zd-h882ddde"><span className="zd-hfe30c73"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Plan your savings"}</span>
-<h2 className="zd-h0e6a23f">{`${S(v.t?.calcA)} `}
-<span className="zd-ink-green">{`${S(v.t?.calcAccent)}`}</span>
-{` ${S(v.t?.calcB)}`}</h2>
-<p className="zd-hfcae8ae">{"Pick which one fit you, how much you want put, and for how long. No fee dey anywhere — we go show you exactly wetin you go collect."}</p>
-<div className="zd-ha37ef1d"><div className="zd-hd735d7b"><div className="zd-hbb54950"><span className="zd-hd17bb26">{"Which one fit you?"}</span>
-<div className="zd-hdc519df">{L(v.productOpts).map((_o, $index) => (<Fragment key={$index}>{T(_o?.on) ? (<><button className="zd-h2c80634" type="button" onClick={E(_o?.pick)}>{`${S(_o?.label)}`}</button></>) : null}
-{" "}
-{T(_o?.off) ? (<><button className="zd-h207db80" type="button" onClick={E(_o?.pick)}>{`${S(_o?.label)}`}</button></>) : null}</Fragment>))}</div>
-<span className="zd-hbe2acbf">{`${S(v.productBlurb)}`}</span></div>
-<div className="zd-hbb54950"><label className="zd-hd17bb26" htmlFor="daily-m">{"How much you wan put?"}</label>
-<div className="zd-h10a3564"><span className="zd-h22820c3">{`${S(v.dailyLabel)}`}</span>
-<span className="zd-ha5e900e">{"no minimum, no maximum"}</span></div>
-<input className="zd-hacd05d0" id="daily-m" type="range" min="1000" max="2000000" step="1000" value={V(v.daily)} onChange={E(v.onDaily)} />
-<div className="zd-hdc519df">{L(v.dailyOpts).map((_o, $index) => (<Fragment key={$index}>{T(_o?.on) ? (<><button className="zd-h2c80634" type="button" onClick={E(_o?.pick)}>{`${S(_o?.label)}`}</button></>) : null}
-{" "}
-{T(_o?.off) ? (<><button className="zd-h207db80" type="button" onClick={E(_o?.pick)}>{`${S(_o?.label)}`}</button></>) : null}</Fragment>))}</div></div>
-{T(v.hasTerms) ? (<><div className="zd-hbb54950"><span className="zd-hd17bb26">{"For how long?"}</span>
-<div className="zd-hdc519df">{L(v.monthOpts).map((_m, $index) => (<Fragment key={$index}>{T(_m?.on) ? (<><button className="zd-h2c80634" type="button" onClick={E(_m?.pick)}>{`${S(_m?.label)}`}</button></>) : null}
-{" "}
-{T(_m?.off) ? (<><button className="zd-h207db80" type="button" onClick={E(_m?.pick)}>{`${S(_m?.label)}`}</button></>) : null}</Fragment>))}</div>
-<span className="zd-hbe2acbf">{"Need am before the term done? No wahala — 48 hours notice and you go collect your money, no interest, no penalty."}</span></div></>) : null}</div>
-<div className="zd-haa47ea8"><div className="zd-col-6"><span className="zd-h4ae421e">{"You go collect"}</span>
-<span className="zd-h3a9d2bf">{`${S(v.payoutLabel)}`}</span>
-<span className="zd-hde6c552">{`${S(v.monthsLabel)}`}</span></div>
-<div className="zd-hf548411" aria-hidden="true">{L(v.bars).map((_b, $index) => (<Fragment key={$index}><div style={css(`flex: 1; height: ${S(_b?.h)}; background: ${S(_b?.c)}; border-radius: 5px 5px 2px 2px`)}></div></Fragment>))}</div>
-<div className="zd-hc4f8304"><div className="zd-h92efceb"><span className="zd-hf9c8054">{"You put in"}</span>
-<span className="zd-fw-600">{`${S(v.totalLabel)}`}</span></div>
-<div className="zd-h92efceb"><span className="zd-hf9c8054">{`Interest at ${S(v.rateLabel)}`}</span>
-<span className="zd-fw-600">{`+${S(v.feeLabel)}`}</span></div>
-<div className="zd-h92efceb"><span className="zd-hf9c8054">{"Charges"}</span>
-<span className="zd-fw-600">{"₦0"}</span></div></div>
-<a className="zd-h88a2107" href="#contact">{"Start this plan"}</a>
-{" "}
-<span className="zd-h347d617">{"No fees anywhere. The only thing we charge for is the SMS alert."}</span></div></div></div></section>
+<section className="zd-c31" id="card"><div className="zd-c31-glow zd-c31-g1" aria-hidden="true"></div><div className="zd-c31-glow zd-c31-g2" aria-hidden="true"></div>
+<div className="zd-c31-wrap"><div className="zd-c31-eyebrow">{"How your card works"}</div>
+<h2 className="zd-c31-title">{"One card. 31 days. "}<em>{"You collect 30 days back."}</em></h2>
+<p className="zd-c31-lead">{"Pick any daily amount from ₦200 and up. Pay our collector each day. On day 31 we give you back 30 days of your money. The co-op keeps one day's amount, once."}</p>
+<div className="zd-c31-stage"><div className="zd-c31-cardwrap" ref={R(v.card31Ref)}><div className="zd-c31-card" role="img" aria-label="A 31-day savings card: 30 days are yours and day 31 is the co-op's">
+<div className="zd-c31-ch"><div><small>{"Business Growers"}</small><b>{"31-day savings card"}</b></div><span className="zd-c31-chip">{"₦300 / day"}</span></div>
+<div className="zd-c31-coins"><div className="zd-c31-coin" style={{ "--i": 1 }}>{"1"}</div><div className="zd-c31-coin" style={{ "--i": 2 }}>{"2"}</div><div className="zd-c31-coin" style={{ "--i": 3 }}>{"3"}</div><div className="zd-c31-coin" style={{ "--i": 4 }}>{"4"}</div><div className="zd-c31-coin" style={{ "--i": 5 }}>{"5"}</div><div className="zd-c31-coin" style={{ "--i": 6 }}>{"6"}</div><div className="zd-c31-coin" style={{ "--i": 7 }}>{"7"}</div><div className="zd-c31-coin" style={{ "--i": 8 }}>{"8"}</div><div className="zd-c31-coin" style={{ "--i": 9 }}>{"9"}</div><div className="zd-c31-coin" style={{ "--i": 10 }}>{"10"}</div><div className="zd-c31-coin" style={{ "--i": 11 }}>{"11"}</div><div className="zd-c31-coin" style={{ "--i": 12 }}>{"12"}</div><div className="zd-c31-coin" style={{ "--i": 13 }}>{"13"}</div><div className="zd-c31-coin" style={{ "--i": 14 }}>{"14"}</div><div className="zd-c31-coin" style={{ "--i": 15 }}>{"15"}</div><div className="zd-c31-coin" style={{ "--i": 16 }}>{"16"}</div><div className="zd-c31-coin" style={{ "--i": 17 }}>{"17"}</div><div className="zd-c31-coin" style={{ "--i": 18 }}>{"18"}</div><div className="zd-c31-coin" style={{ "--i": 19 }}>{"19"}</div><div className="zd-c31-coin" style={{ "--i": 20 }}>{"20"}</div><div className="zd-c31-coin" style={{ "--i": 21 }}>{"21"}</div><div className="zd-c31-coin" style={{ "--i": 22 }}>{"22"}</div><div className="zd-c31-coin" style={{ "--i": 23 }}>{"23"}</div><div className="zd-c31-coin" style={{ "--i": 24 }}>{"24"}</div><div className="zd-c31-coin" style={{ "--i": 25 }}>{"25"}</div><div className="zd-c31-coin" style={{ "--i": 26 }}>{"26"}</div><div className="zd-c31-coin" style={{ "--i": 27 }}>{"27"}</div><div className="zd-c31-coin" style={{ "--i": 28 }}>{"28"}</div><div className="zd-c31-coin" style={{ "--i": 29 }}>{"29"}</div><div className="zd-c31-coin" style={{ "--i": 30 }}>{"30"}</div><div className="zd-c31-coin zd-c31-last" style={{ "--i": 31 }}>{"Co-op"}</div></div>
+<div className="zd-c31-cf"><div><span>{"You put in"}</span><b>{"₦9,300"}</b></div><div className="zd-c31-right"><span>{"You collect"}</span><b>{"₦9,000"}</b></div></div></div></div>
+<div className="zd-c31-nums"><div className="zd-c31-big zd-c31-hot"><small>{"You collect on day 31"}</small><strong>{"₦9,000"}</strong><p>{"30 days of your own money, paid back in full."}</p></div>
+<div className="zd-c31-two"><div className="zd-c31-big"><small>{"You pay each day"}</small><strong>{"₦300"}</strong></div><div className="zd-c31-big zd-c31-stay"><small>{"Co-op keeps, once"}</small><strong>{"₦300"}</strong></div></div>
+<div className="zd-c31-big"><p className="zd-c31-early"><b>{"Need it early? "}</b>{"Collect any time. The co-op still keeps the same one day (₦300 here) and nothing more."}</p></div></div></div>
+<div className="zd-c31-split"><div className="zd-c31-track" aria-hidden="true"><i></i></div><div className="zd-c31-tl"><span><b>{"30 days"}</b>{" come back to you"}</span><span><b>{"1 day"}</b>{" stays with the co-op"}</span></div></div>
+<div className="zd-c31-steps"><div className="zd-c31-step"><h4>{"Pick your daily amount"}</h4><p>{"From ₦200 and up. Choose what fits your market day."}</p></div><div className="zd-c31-step"><h4>{"Pay our collector daily"}</h4><p>{"He comes to your stall, takes your money and records it on the spot."}</p></div><div className="zd-c31-step"><h4>{"Collect at day 31"}</h4><p>{"You get 30 days back. One day's amount stays with the co-op."}</p></div></div>
+<div className="zd-c31-cta"><a className="zd-btn-gold" href="#contact">{"Open a card"}<span className="zd-icon-arrow-up-right zd-c31-arrow" aria-hidden="true"></span></a><span>{"Small small, e go gather."}</span></div></div></section>
 <section className="zd-rail zd-h3c53431"><span className="zd-hfe30c73"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
 {"Testimonials"}</span>
 <h2 className="zd-h0e6a23f">{`${S(v.t?.testiA)} `}
@@ -355,8 +306,8 @@ export default createView(Component, (v) => (
 <a className="zd-foot-social-ic" href="/contact" aria-label="Instagram"><span className="zd-icon-instagram"></span></a></div></div>
 <div className="zd-foot-cols"><div className="zd-hbb54950"><span className="zd-foot-heading"><img className="zd-icon-img" src="/assets/img/icons/save-coin.svg" width="15" height="15" alt="" aria-hidden="true" />
 <span className="zd-h16fd329">{"Save with us"}</span></span>
-<a className="zd-he97f566" href="#calculator">{"Daily savings"}</a>
-<a className="zd-he97f566" href="#calculator">{"Savings calculator"}</a>
+<a className="zd-he97f566" href="#card">{"Daily savings"}</a>
+<a className="zd-he97f566" href="#card">{"How your card works"}</a>
 <a className="zd-he97f566" href="#markets">{"Who can save"}</a>
 <a className="zd-he97f566" href="/about">{"Why savers trust us"}</a></div>
 <div className="zd-hbb54950"><span className="zd-foot-heading"><img className="zd-icon-img" src="/assets/img/icons/company-house.svg" width="15" height="15" alt="" aria-hidden="true" />

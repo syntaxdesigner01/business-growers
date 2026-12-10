@@ -971,3 +971,62 @@ body{margin:0;background:#FFFFFF} a{color:#0D0D0D}a:hover{color:#9A7410} input[t
 @media (max-width: 899px) {
   .zd-hero2-shade { background: linear-gradient(180deg, rgba(10,5,3,.55) 0%, rgba(10,5,3,.1) 30%, rgba(10,5,3,.55) 60%, rgba(10,5,3,.85) 100%); }
 }
+
+/* ---- "How your card works": the 31-day card section (phone base, desktop diff below) ---- */
+.zd-c31 { position: relative; overflow: hidden; background: var(--brand-black); color: #fff; padding: clamp(56px, 8vw, 112px) clamp(18px, 4.5vw, 64px); }
+.zd-c31-glow { position: absolute; border-radius: 50%; filter: blur(90px); pointer-events: none; }
+.zd-c31-g1 { width: 520px; height: 520px; background: rgba(227,185,60,.22); right: -120px; top: -120px; }
+.zd-c31-g2 { width: 420px; height: 420px; background: rgba(227,185,60,.10); left: -140px; bottom: -160px; }
+.zd-c31-wrap { position: relative; max-width: 1240px; margin: 0 auto; }
+.zd-c31-eyebrow { font-family: 'Caveat', cursive; font-weight: 700; font-size: 26px; color: var(--brand-gold); }
+.zd-c31-title { margin: 4px 0 0; font-size: clamp(36px, 5.6vw, 72px); line-height: 1; letter-spacing: -.03em; font-weight: 500; max-width: 860px; }
+.zd-c31-title em { font-style: normal; color: var(--brand-gold); }
+.zd-c31-lead { margin: 20px 0 0; max-width: 560px; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.6; color: rgba(255,255,255,.78); }
+.zd-c31-stage { display: grid; grid-template-columns: 1fr; gap: clamp(36px, 5vw, 64px); align-items: center; margin-top: clamp(40px, 6vw, 72px); }
+.zd-c31-cardwrap { perspective: 1400px; }
+.zd-c31-card { position: relative; border-radius: 28px; padding: clamp(18px, 2.6vw, 30px); background: linear-gradient(135deg, #F3D77A 0%, #E3B93C 45%, #B8901A 100%); color: var(--brand-ink); transform: rotateX(6deg) rotateY(-8deg) rotateZ(-1.5deg); box-shadow: 0 50px 80px -30px rgba(227,185,60,.45), 0 30px 60px -20px rgba(0,0,0,.8); transition: transform .5s; }
+.zd-c31-card:hover { transform: none; }
+.zd-c31-card::before { content: ""; position: absolute; inset: 0; border-radius: 28px; background: radial-gradient(circle at 20% 0%, rgba(255,255,255,.45), transparent 45%); pointer-events: none; }
+.zd-c31-ch { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.zd-c31-ch b { display: block; font-size: clamp(18px, 2vw, 24px); font-weight: 600; letter-spacing: -.01em; }
+.zd-c31-ch small { font-size: 13px; opacity: .75; }
+.zd-c31-chip { background: var(--brand-black); color: var(--brand-gold); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.zd-c31-coins { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(5px, .9vw, 10px); margin-top: clamp(16px, 2.4vw, 26px); }
+.zd-c31-coin { aspect-ratio: 1; border-radius: 50%; background: rgba(26,18,5,.12); border: 1.5px dashed rgba(26,18,5,.35); display: flex; align-items: center; justify-content: center; font-size: clamp(9px, 1vw, 13px); font-weight: 600; color: rgba(26,18,5,.55); opacity: .4; animation: zd-c31-fill .5s forwards; animation-delay: calc(var(--i) * 70ms + .3s); animation-play-state: paused; }
+.zd-go .zd-c31-coin { animation-play-state: running; }
+.zd-c31-coin.zd-c31-last { background: var(--brand-black); border: 1.5px solid var(--brand-black); color: var(--brand-gold); opacity: 1; animation: none; box-shadow: 0 0 0 3px rgba(255,255,255,.55); }
+@keyframes zd-c31-fill { to { opacity: 1; background: var(--brand-ink); border: 1.5px solid var(--brand-ink); color: var(--brand-gold); } }
+.zd-c31-cf { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: clamp(16px, 2.4vw, 26px); font-size: 14px; }
+.zd-c31-cf span { display: block; opacity: .75; }
+.zd-c31-cf b { font-size: clamp(22px, 2.6vw, 32px); font-weight: 600; letter-spacing: -.02em; }
+.zd-c31-right { text-align: right; }
+.zd-c31-nums { display: grid; gap: 14px; }
+.zd-c31-big { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 24px; padding: clamp(20px, 2.4vw, 30px); }
+.zd-c31-hot { background: var(--brand-gold); color: var(--brand-ink); border-color: var(--brand-gold); }
+.zd-c31-big small { display: block; font-size: 15px; opacity: .78; }
+.zd-c31-big strong { display: block; font-size: clamp(44px, 6vw, 80px); font-weight: 500; letter-spacing: -.04em; line-height: 1.05; margin-top: 4px; }
+.zd-c31-big p { margin: 6px 0 0; font-size: 15px; opacity: .78; line-height: 1.5; }
+.zd-c31-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.zd-c31-two .zd-c31-big strong { font-size: clamp(30px, 3.6vw, 46px); }
+.zd-c31-stay strong { color: var(--brand-gold); }
+.zd-c31-big p.zd-c31-early { margin: 0; opacity: 1; color: rgba(255,255,255,.88); }
+.zd-c31-early b { color: var(--brand-gold); font-weight: 600; }
+.zd-c31-split { margin-top: clamp(40px, 6vw, 64px); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 24px; padding: clamp(18px, 2.4vw, 28px); }
+.zd-c31-track { display: flex; height: 22px; border-radius: 999px; overflow: hidden; background: #222; }
+.zd-c31-track i { display: block; background: linear-gradient(90deg, #B8901A, #E3B93C); width: 96.77%; }
+.zd-c31-tl { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 15px; color: rgba(255,255,255,.8); }
+.zd-c31-tl b { color: var(--brand-gold); font-weight: 600; }
+.zd-c31-steps { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 20px; counter-reset: zd-s; }
+.zd-c31-step { padding: 24px; border-radius: 22px; background: #fff; color: var(--brand-black); counter-increment: zd-s; }
+.zd-c31-step::before { content: counter(zd-s, decimal-leading-zero); font-size: 15px; font-weight: 600; color: #9A7410; letter-spacing: .06em; }
+.zd-c31-step h4 { margin: 10px 0 6px; font-size: 21px; font-weight: 600; letter-spacing: -.01em; }
+.zd-c31-step p { margin: 0; font-size: 15.5px; line-height: 1.55; color: #475569; }
+.zd-c31-cta { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.zd-c31-cta > span { color: rgba(255,255,255,.7); font-size: 15px; }
+.zd-c31-cta .zd-btn-gold { min-height: 56px; padding: 0 38px; font-size: 18px; gap: 10px; }
+.zd-c31-arrow { width: 16px; height: 16px; background: var(--brand-ink); }
+@media (prefers-reduced-motion: reduce) { .zd-c31-coin { animation: none; opacity: 1; background: var(--brand-ink); border-color: var(--brand-ink); color: var(--brand-gold); } .zd-c31-card { transition: none; } }
+@media (min-width: 900px) {
+  .zd-c31-stage { grid-template-columns: 1.1fr 1fr; }
+  .zd-c31-steps { grid-template-columns: repeat(3, 1fr); }
+}
