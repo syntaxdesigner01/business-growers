@@ -526,7 +526,9 @@ body{margin:0;background:#FFFFFF} a{color:#0D0D0D}a:hover{color:#9A7410} input[t
 
 .zd-haaae4e1 {
   padding: 0 clamp(16px, 2.2vw, 24px);
-  margin-top: 24px;
+  margin: 0 auto;
+  padding-top: clamp(40px, 6vw, 72px);
+  padding-bottom: clamp(40px, 6vw, 72px);
   position: relative;
   z-index: 2;
 }

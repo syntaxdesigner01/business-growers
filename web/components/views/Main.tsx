@@ -181,16 +181,6 @@ export default createView(Component, (v) => (
 <div className="zd-hero2-copy"><h1 className="zd-hero2-title"><span className="zd-hero2-l1">{"Your Trusted"}<span className="zd-hero2-rule" aria-hidden="true"></span></span>{"Daily Savings"}<span className="zd-hero2-gold">{"Partner"}</span></h1>
 <p className="zd-hero2-sub">{"Our marketer comes to your stall, records every payment on the spot, and you check your balance any time."}</p>
 <div className="zd-hero2-ctas"><a className="zd-btn-gold" href="#contact">{"Open an Account"}</a><a className="zd-btn-gold zd-btn-round" href="#contact" aria-label="Open an account"><span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div></div></section>
-<section className="zd-rail zd-haaae4e1"><div className="zd-hf07eac3"><div className="zd-h353539e"><h2 className="zd-h6e9a138">{"Example account"}</h2>
-<div className="zd-col-6"><div className="zd-h3aaa098">{"60%"}</div>
-<div className="zd-he2b3ea0"><div className="zd-h1a90206"></div></div></div>
-<div className="zd-h38d71a4"><div className="zd-col"><span className="zd-h645e823">{"Saved so far"}</span>
-<span className="zd-h3b95e11">{"₦9,000"}</span></div>
-<div className="zd-he937496"><span className="zd-h645e823">{"Target"}</span>
-<span className="zd-h3b95e11">{"₦15,000"}</span></div></div></div>
-<div className="zd-h50eab0a"><span className="zd-h40464a7">{"Flat interest, no fees"}</span>
-<h2 className="zd-hab820a7">{"Collect it all — nothing deducted"}</h2>
-<p className="zd-h29f021c">{"Your money stays safe until you need it. Pick a term and earn flat interest, or save at will with no term at all. Need it early? 48 hours notice and you still collect everything you put in."}</p></div></div></section>
 <section className="zd-rail zd-h222b190"><div className="zd-hc3ddf19" ref={R(v.statsRef)}><div className="zd-hc8db986"><span className="zd-he2df17f"><img className="zd-icon-img" src="/assets/img/icons/stat-icon-savings.svg" width="22" height="22" alt="" aria-hidden="true" /></span>
 <span className="zd-h9cc65b8">{`${S(v.st?.a)}`}</span>
 <span className="zd-had879a1">{"Products to choose from"}</span></div>
@@ -323,6 +313,16 @@ export default createView(Component, (v) => (
 <div className="zd-h4caa5b0">{L(v.tDots).map((_d, $index) => (<Fragment key={$index}>{T(_d?.on) ? (<><button type="button" className="zd-h19415bc zd-testi-dot" onClick={E(_d?.pick)} aria-label="Go to testimonial"></button></>) : null}
 {" "}
 {T(_d?.off) ? (<><button type="button" className="zd-h92f8e9d zd-testi-dot" onClick={E(_d?.pick)} aria-label="Go to testimonial"></button></>) : null}</Fragment>))}</div></section>
+<section className="zd-rail zd-haaae4e1"><div className="zd-hf07eac3"><div className="zd-h353539e"><h2 className="zd-h6e9a138">{"Example account"}</h2>
+<div className="zd-col-6"><div className="zd-h3aaa098">{"60%"}</div>
+<div className="zd-he2b3ea0"><div className="zd-h1a90206"></div></div></div>
+<div className="zd-h38d71a4"><div className="zd-col"><span className="zd-h645e823">{"Saved so far"}</span>
+<span className="zd-h3b95e11">{"₦9,000"}</span></div>
+<div className="zd-he937496"><span className="zd-h645e823">{"Target"}</span>
+<span className="zd-h3b95e11">{"₦15,000"}</span></div></div></div>
+<div className="zd-h50eab0a"><span className="zd-h40464a7">{"Flat interest, no fees"}</span>
+<h2 className="zd-hab820a7">{"Collect it all — nothing deducted"}</h2>
+<p className="zd-h29f021c">{"Your money stays safe until you need it. Pick a term and earn flat interest, or save at will with no term at all. Need it early? 48 hours notice and you still collect everything you put in."}</p></div></div></section>
 <section className="zd-hdb3d8a2" id="faq"><div className="zd-rail zd-h882ddde"><div className="zd-h574e02e"><span className="zd-hfe30c73"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
 {"Have questions?"}</span>
 <h2 className="zd-h0e6a23f">{`${S(v.t?.faqA)} `}
