@@ -1,334 +1,206 @@
-// @ts-nocheck
-/* eslint-disable */
-"use client";
-// Generated from views/Main.html by scripts/convert-view.mjs. This file is the source from now on.
-import { Fragment } from "react";
-import { A, B, C, DCLogic, E, L, NOOP, R, S, T, V, createView, css } from "@/lib/client/dc";
-import { ZD } from "@/lib/client/zd-api";
-import "@/lib/client/zd-charts";
+/* eslint-disable @next/next/no-img-element */
+import type { CSSProperties } from "react";
+import { SiteBar } from "@/components/site/SiteBar";
+import { SiteCta } from "@/components/site/SiteCta";
+import { SiteFooter } from "@/components/site/SiteFooter";
+import { CountUp, Reveal } from "@/components/site/Motion";
 
-class Component extends DCLogic {
- constructor(props) {
- super(props);
- this.state = { menu: false, open: 0, faqCat: 'all', ti: 0, sp: 0 };
- }
- componentDidMount() {
- const start = () => {
- if (this._ran) return;
- this._ran = true;
- const t0 = performance.now();
- const tick = (now) => {
- const k = Math.min(1, (now - t0) / 1600);
- this.setState({ sp: 1 - Math.pow(1 - k, 3) });
- if (k < 1) this._raf = requestAnimationFrame(tick);
- };
- this._raf = requestAnimationFrame(tick);
- };
- if (this._statsEl && typeof IntersectionObserver !== 'undefined') {
- this._io = new IntersectionObserver((entries) => {
- if (entries.some((e) => e.isIntersecting)) { start(); this._io.disconnect(); }
- }, { threshold: 0.3 });
- this._io.observe(this._statsEl);
- } else {
- start();
- }
- this.startTestiAutoplay(3);
- }
- componentWillUnmount() {
- if (this._raf) cancelAnimationFrame(this._raf);
- if (this._io) this._io.disconnect();
- if (this._io31) this._io31.disconnect();
- if (this._testiTimer) clearInterval(this._testiTimer);
- }
- startTestiAutoplay(count) {
- if (this._testiTimer) clearInterval(this._testiTimer);
- this._testiTimer = setInterval(() => {
- this.setState((s) => ({ ti: (s.ti + 1) % count }));
- this.playTestiAnim(1);
- }, 5000);
- }
- playTestiAnim(dir) {
- if (!this._tCard || typeof this._tCard.animate !== 'function') return;
- const dx = dir > 0 ? 40 : -40;
- this._tCard.animate([
- { transform: 'translateX(' + dx + 'px)', opacity: 0.45 },
- { transform: 'translateX(0)', opacity: 1 }
- ], { duration: 420, easing: 'cubic-bezier(.22,.61,.36,1)' });
- }
- renderVals() {
- const s = this.state;
- const fmt = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
- const t = {
- heroTitle: 'Big dreams begin with small small savings',
- heroSub: 'Save wetin you like, anytime you like \u2014 or pick a plan with interest. Our collector go come your shop, record every naira, and you collect everything, no fee. No wahala.',
- cta1: 'START SAVING',
- cta3: 'Plan your savings',
- aboutA: 'Helping everyday people',
- aboutAccent: 'save',
- aboutB: 'and grow, small by small',
- plansTitle: 'A saving plan for every hustle',
- trustA: 'Every naira,',
- trustAccent: 'we write am down',
- testiA: 'Wetin our savers',
- testiAccent: 'dey talk',
- faqA: 'Questions wey people',
- faqAccent: 'dey ask',
- faqSub: 'Everything you need to know before you start saving with Business Growers.',
- marketsA: 'Markets our collectors',
- marketsAccent: 'dey visit',
- ctaTitle: 'Oya, start saving tomorrow morning'
- };
- // The eight real products, each paired with one of the four market photos already in
- // the design (a photo per product would need four more images than the canvas has).
- const planData = [
- ['1734255620882-77378ba420bb', 'Watermelon seller with a wheelbarrow', 'Individual savings', 'Save any amount, any time. No agreed period, no interest.', 'No interest', 0],
- ['1687422808289-e721259c9eb4', 'Tailor working at a sewing machine', 'Fixed savings', '6 months at 2%, or 1 year at 4% \u2014 flat.', '2\u20134%', 1],
- ['1688240817677-d28b8e232dd4', 'Carpenter shaping wood', 'Fixed deposit', 'Put a lump sum down for 6 months at 6%, or 1 year at 15%.', '6\u201315%', 2],
- ['1647616927583-1d44a79a38a5', 'Family of three smiling together', 'Group savings', 'Save together as one account. At will, or 6mo·2% / 1yr·4%.', 'Up to 4%', 3]
- ];
- const img = (id) => 'https://images.unsplash.com/photo-' + id + '?auto=format&fit=crop&w=700&q=75';
- const faqData = [
- ['start', 'What is the smallest amount I can save?', 'Save wetin you like, anytime you like. There is no agreed daily amount and no fixed day — you choose how much and when, and it can be different every time you pay.'],
- ['start', 'How do I join Business Growers?', 'Call or WhatsApp us, visit our office, or tell any Business Growers collector you see for your market. We go register you, and the office go help you open whichever of our eight products fit your need.'],
- ['start', 'Which product is for me?', 'Individual savings if you just want to keep money small small, no interest, withdraw anytime. Fixed savings or fixed deposit if you want a term and interest (6 months or 1 year). Target savings if you have an amount in mind, no deadline. Group savings if your union or group wants to save together. Food basket if you want foodstuff at the end. Micro credit or business goal if you need a loan.'],
- ['withdraw', 'When can I collect my money?', 'Individual, target and group savings, and food baskets, you fit collect any time. Fixed savings and fixed deposit pay out at the end of the agreed term — 6 months or 1 year — with the interest added, no deduction.'],
- ['withdraw', 'Can I withdraw before the term done?', 'Yes. Give us 48 hours notice through your collector or the office. If you take it before a fixed term is done, you go collect everything you put in, just without the interest — no penalty on top.'],
- ['withdraw', 'Can I roll it over instead of collecting?', 'Yes, no wahala. At the end of the term, tell us to roll it over into a new one. No fee for rolling over.'],
- ['fees', 'How much does it cost?', 'Nothing. There is no joining fee, no monthly fee, no cash-out fee and nothing is ever taken off your payout. The only thing we charge for is the SMS alert that tells you we received your money.'],
- ['fees', 'How do I know my money is safe?', 'Every payment is recorded by your collector the moment you pay, you get a confirmation, and our office checks all collections every day. You fit visit the office any time to see your records.']
- ];
- const tq = [
- { name: '[Saver’s name]', place: '[Market]', quote: '[Real quote from a trader — what they saved for and how the daily collector helped.]' },
- { name: '[Saver’s name]', place: '[Area]', quote: '[Real quote from an artisan saver — can be in Pidgin.]' },
- { name: '[Saver’s name]', place: '[Area]', quote: '[Real quote from a family saver — e.g. school fees or rent covered at month end.]' }
- ];
- const tn = tq.length;
- return {
- menuOpen: s.menu,
- menuClosed: !s.menu,
- menuExpanded: s.menu ? 'true' : 'false',
- toggleMenu: () => this.setState({ menu: !s.menu }),
- closeMenu: () => this.setState({ menu: false }),
- statsRef: (el) => { this._statsEl = el; },
- card31Ref: (el) => {
- if (!el || this._io31) return;
- if (typeof IntersectionObserver === 'undefined') { el.classList.add('zd-go'); return; }
- this._io31 = new IntersectionObserver((entries) => {
- if (entries.some((e) => e.isIntersecting)) { el.classList.add('zd-go'); this._io31.disconnect(); }
- }, { threshold: 0.3 });
- this._io31.observe(el);
- },
- st: { a: String(Math.round(8 * s.sp)), b: Math.round(500 * s.sp) + '+', c: String(Math.round(15 * s.sp)) },
- tCur: tq[s.ti],
- tPrev: tq[(s.ti + tn - 1) % tn],
- tNext: tq[(s.ti + 1) % tn],
- tRef: (el) => { this._tCard = el; },
- prevT: () => { this.setState({ ti: (s.ti + tn - 1) % tn }); this.playTestiAnim(-1); this.startTestiAutoplay(tn); },
- nextT: () => { this.setState({ ti: (s.ti + 1) % tn }); this.playTestiAnim(1); this.startTestiAutoplay(tn); },
- tDots: tq.map((_, i) => ({ on: i === s.ti, off: i !== s.ti, pick: () => { this.setState({ ti: i }); this.playTestiAnim(i > s.ti ? 1 : -1); this.startTestiAutoplay(tn); } })),
- t,
- // Not wired into the current markup, but kept honest: a future plan-cards section
- // should read from here, not from invented 'Monthly saver'/'Quarter plan' tenors.
- plans: planData.map(([id, alt, title, desc, rateTag]) => ({ src: img(id), alt, title, desc, rateTag })),
- testis: [
- { initials: 'AB', trade: '[Trade · Market]', quote: '[Real quote from a saver — what they saved for and how the daily collector helped.]' },
- { initials: 'CD', trade: '[Artisan · Area]', quote: '[Real quote from an artisan saver — can be in Pidgin.]' },
- { initials: 'EF', trade: '[Occupation · Area]', quote: '[Real quote from a family saver — e.g. school fees or rent covered at month end.]' }
- ],
- faqTabs: [['all', 'All questions'], ['start', 'Getting started'], ['withdraw', 'Collecting your money'], ['fees', 'Charges & safety']].map(([k, label]) => ({ label, on: s.faqCat === k, off: s.faqCat !== k, pick: () => this.setState({ faqCat: k, open: faqData.findIndex((f) => k === 'all' || f[0] === k) }) })),
- faqs: faqData.map(([cat, q, a], i) => ({ cat, q, a, i })).filter((f) => s.faqCat === 'all' || f.cat === s.faqCat).map((f, n) => ({ q: f.q, a: f.a, num: String(n + 1).padStart(2, '0'), open: s.open === f.i, closed: s.open !== f.i, toggle: () => this.setState({ open: s.open === f.i ? -1 : f.i }) }))
- };
- }
+const IMG = "/assets/img/site";
+const stroke = { fill: "none", stroke: "#E3B93C", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+const FAQ = [
+  ["What is the smallest amount I can save?", "₦200 a day. You can pick any amount from ₦200 and up, and keep the same amount for the whole card."],
+  ["How does the 31-day card work?", "You pay your amount each day for 31 days. On day 31 you collect 30 days of your money. The co-op keeps one day's amount, once."],
+  ["How do I join Business Growers?", "Call or WhatsApp us, visit our office, or tell any Business Growers collector you see in your market. We open your card for you."],
+  ["Can I collect my money before day 31?", "Yes. You can collect any time. The co-op still keeps the same one day's amount, and nothing more."],
+  ["Who comes to collect my money?", "Our collector walks your market every day, takes your payment and records it on the spot, so you always know your balance."],
+  ["How do I know my money is safe?", "Every payment is recorded the moment you pay and checked by our office the same day."],
+];
+
+const COINS = Array.from({ length: 31 }, (_, i) => i + 1);
+
+/** Home page. A server component: the only browser code is the menu, the count-up and the card reveal. */
+export default function Main() {
+  return (
+    <div className="bg-site">
+      <section className="bg-hero" id="top">
+        <img className="bg-bg" src={`${IMG}/hero.jpg`} alt="A trader behind her stall of tomatoes and peppers in a Lagos market" />
+        <div className="bg-shade"></div>
+        <SiteBar active="home" />
+        <div className="bg-hcopy">
+          <h1>
+            <span className="bg-l1">
+              Your Trusted<span className="bg-rule" aria-hidden="true"></span>
+            </span>
+            Daily Savings<span className="bg-gold">Partner</span>
+          </h1>
+          <p>Our marketer comes to your stall, records every payment on the spot, and you check your balance any time.</p>
+          <div className="bg-row">
+            <a className="bg-btn" href="/contact#form">Open an Account</a>
+            <a className="bg-btn bg-round" href="/contact#form" aria-label="Open an account">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 13 13 5M6 5h7v7" />
+              </svg>
+            </a>
+          </div>
+          <div className="bg-hbadges">
+            <span><b>₦200</b> smallest daily amount</span>
+            <span><b>31</b> days on one card</span>
+            <span><b>15</b> markets</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-band" id="numbers">
+        <div className="bg-in">
+          <div className="bg-hand">Business Growers in numbers</div>
+          <div className="bg-stats">
+            <div className="bg-st">
+              <span className="bg-ic">
+                <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg>
+              </span>
+              <CountUp className="bg-n" to={500} suffix="+" />
+              <span className="bg-l">Active savers</span>
+              <span className="bg-s">Traders, riders and artisans</span>
+            </div>
+            <div className="bg-st">
+              <span className="bg-ic">
+                <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><path d="M3 9l1.5-5h15L21 9" /><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /><path d="M5 12v8h14v-8" /></svg>
+              </span>
+              <CountUp className="bg-n" to={15} />
+              <span className="bg-l">Markets we visit</span>
+              <span className="bg-s">Our collectors come to your stall</span>
+            </div>
+            <div className="bg-st">
+              <span className="bg-ic">
+                <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9 8v8M15 8v8M7 10.5h10M7 13.5h10" /></svg>
+              </span>
+              <CountUp className="bg-n" to={200} prefix="₦" />
+              <span className="bg-l">Smallest daily amount</span>
+              <span className="bg-s">Pick what fits your market day</span>
+            </div>
+            <div className="bg-st">
+              <span className="bg-ic">
+                <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18M9 15l2 2 4-4" /></svg>
+              </span>
+              <CountUp className="bg-n" to={31} />
+              <span className="bg-l">Days on one card</span>
+              <span className="bg-s">30 days come back to you</span>
+            </div>
+          </div>
+        </div>
+        <img className="bg-pano" src={`${IMG}/illo.png`} alt="A busy Lagos market street: traders at umbrella stalls, a bike rider, a seamstress and a collector with a card machine" />
+      </section>
+
+      <section className="bg-sec bg-who" id="who">
+        <div className="bg-wrap">
+          <div className="bg-whohead">
+            <div>
+              <div className="bg-eyebrow">Who can save</div>
+              <h2>If you dey hustle every day, <em>you fit save.</em></h2>
+            </div>
+            <p className="bg-lead">Business Growers is for anyone who earns daily. Save from ₦200, and our collector comes to where you work.</p>
+          </div>
+          <div className="bg-cards3">
+            <a className="bg-pc" href="/contact#form">
+              <img src={`${IMG}/p1.jpg`} alt="A trader with tomatoes and peppers at her stall" />
+              <span className="bg-tag">Market traders</span>
+              <h3>Pepper, tomato &amp; provisions</h3>
+              <p>If you sell for market, you fit save. Our collector goes to your stall every day.</p>
+            </a>
+            <a className="bg-pc" href="/contact#form">
+              <img src={`${IMG}/p2.jpg`} alt="A woman grilling food at a roadside stall" />
+              <span className="bg-tag">Food sellers</span>
+              <h3>Suya, roadside food &amp; snacks</h3>
+              <p>Turn today&apos;s sales into stock money for tomorrow. Small small, e go gather.</p>
+            </a>
+            <a className="bg-pc" href="/contact#form">
+              <img src={`${IMG}/p3.jpg`} alt="A man pushing a loaded wheelbarrow" />
+              <span className="bg-tag">Daily earners</span>
+              <h3>Truck pushers, riders &amp; labourers</h3>
+              <p>Okada, keke, wheelbarrow, loading work: if you earn daily, you fit save daily.</p>
+            </a>
+          </div>
+          <div className="bg-also">
+            <b>Also for:</b>
+            {["Tailors", "Hairdressers", "Mechanics", "Carpenters", "Shop owners", "Families", "Students"].map((c) => (
+              <span className="bg-chip" key={c}>{c}</span>
+            ))}
+            <a className="bg-btn bg-dark bg-also-btn" href="/contact#form">No you? Start saving</a>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-sec bg-dark bg-glowwrap" id="card">
+        <div className="bg-glow bg-g1"></div>
+        <div className="bg-glow bg-g2"></div>
+        <div className="bg-wrap bg-rel">
+          <div className="bg-eyebrow">How your card works</div>
+          <h2>One card. 31 days. <em>You collect 30 days back.</em></h2>
+          <p className="bg-lead">Pick any daily amount from ₦200 and up. Pay our collector each day. On day 31 we give you back 30 days of your money. The co-op keeps one day&apos;s amount, once.</p>
+          <div className="bg-stage">
+            <Reveal className="bg-cardwrap" id="cw">
+              <div className="bg-card" role="img" aria-label="A 31-day savings card">
+                <div className="bg-ch">
+                  <div><small>Business Growers</small><b>31-day savings card</b></div>
+                  <span className="bg-chp">₦300 / day</span>
+                </div>
+                <div className="bg-coins">
+                  {COINS.map((n) =>
+                    n === 31 ? (
+                      <div className="bg-c bg-last" style={{ "--i": 31 } as CSSProperties} key={n}>Co-op</div>
+                    ) : (
+                      <div className="bg-c" style={{ "--i": n } as CSSProperties} key={n}>{n}</div>
+                    ),
+                  )}
+                </div>
+                <div className="bg-cf">
+                  <div><span>You put in</span><b>₦9,300</b></div>
+                  <div className="bg-tr"><span>You collect</span><b>₦9,000</b></div>
+                </div>
+              </div>
+            </Reveal>
+            <div className="bg-nums">
+              <div className="bg-big bg-hot"><small>You collect on day 31</small><strong>₦9,000</strong><p>30 days of your own money, paid back in full.</p></div>
+              <div className="bg-two">
+                <div className="bg-big"><small>You pay each day</small><strong>₦300</strong></div>
+                <div className="bg-big bg-stay"><small>Co-op keeps, once</small><strong>₦300</strong></div>
+              </div>
+              <div className="bg-big"><p className="bg-early"><b>Need it early?</b> Collect any time. The co-op still keeps the same one day (₦300 here) and nothing more.</p></div>
+            </div>
+          </div>
+          <div className="bg-steps">
+            <div className="bg-step"><h4>Pick your daily amount</h4><p>From ₦200 and up. Choose what fits your market day.</p></div>
+            <div className="bg-step"><h4>Pay our collector daily</h4><p>He comes to your stall, takes your money and records it on the spot.</p></div>
+            <div className="bg-step"><h4>Collect at day 31</h4><p>You get 30 days back. One day&apos;s amount stays with the co-op.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-sec bg-faq" id="faq">
+        <div className="bg-wrap">
+          <div className="bg-eyebrow">Have questions?</div>
+          <h2>Questions wey people <em>dey ask</em></h2>
+          <div className="bg-faqgrid">
+            <div className="bg-help">
+              <h3>Still get question?</h3>
+              <p>Chat with us, we dey reply fast.</p>
+              <a className="bg-btn" href="/contact">WhatsApp [number]</a>
+            </div>
+            <div>
+              {FAQ.map(([q, a], i) => (
+                <details key={q} open={i === 0}>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <SiteCta id="cta" />
+      <SiteFooter />
+    </div>
+  );
 }
-
-export default createView(Component, (v) => (
-<>
-<div className="zd-h201eb07"><section className="zd-hero2" id="top"><img className="zd-hero2-photo" src="/assets/img/pepper-seller.jpg" alt="A trader behind her stall of tomatoes and peppers in a Lagos market" fetchPriority="high" />
-<div className="zd-hero2-shade" aria-hidden="true"></div>
-<header className="zd-hero2-bar"><a className="zd-lockup" href="#top" aria-label="Business Growers: daily savings partner"><img className="zd-lockup-img" src="/assets/img/logo-lady.png" alt="" /><span className="zd-lockup-tag">{"Daily savings partner"}<i aria-hidden="true"></i></span></a>
-<nav aria-label="Main" className="zd-only-wide zd-hero2-nav"><a href="#top">{"Home"}</a><a href="/about">{"About Us"}</a><a href="#markets">{"Who can save"}</a><a href="#card">{"How it works"}</a><a href="#faq">{"FAQ"}</a></nav>
-<a className="zd-only-wide zd-hero2-login" href="/collector/login">{"Login"}</a>
-{T(v.menuClosed) ? (<><button type="button" className="zd-only-narrow zd-hero2-burger" onClick={E(v.toggleMenu)} aria-label="Open menu" aria-expanded={A(v.menuExpanded)}><span className="zd-icon-menu" aria-hidden="true"></span></button></>) : null}
-{T(v.menuOpen) ? (<><button type="button" className="zd-only-narrow zd-hero2-burger" onClick={E(v.closeMenu)} aria-label="Close menu"><span className="zd-icon-close" aria-hidden="true"></span></button>
-<div className="zd-only-narrow zd-hero2-menu"><a href="#top" onClick={E(v.closeMenu)}>{"Home"}</a><a href="/about" onClick={E(v.closeMenu)}>{"About Us"}</a><a href="#markets" onClick={E(v.closeMenu)}>{"Who can save"}</a><a href="#card" onClick={E(v.closeMenu)}>{"How it works"}</a><a href="#faq" onClick={E(v.closeMenu)}>{"FAQ"}</a><a href="/contact" onClick={E(v.closeMenu)}>{"Contact"}</a><a href="/collector/login" onClick={E(v.closeMenu)}>{"Login"}</a></div></>) : null}</header>
-<div className="zd-hero2-copy"><h1 className="zd-hero2-title"><span className="zd-hero2-l1">{"Your Trusted"}<span className="zd-hero2-rule" aria-hidden="true"></span></span>{"Daily Savings"}<span className="zd-hero2-gold">{"Partner"}</span></h1>
-<p className="zd-hero2-sub">{"Our marketer comes to your stall, records every payment on the spot, and you check your balance any time."}</p>
-<div className="zd-hero2-ctas"><a className="zd-btn-gold" href="#contact">{"Open an Account"}</a><a className="zd-btn-gold zd-btn-round" href="#contact" aria-label="Open an account"><span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div></div></section>
-<section className="zd-rail zd-h222b190"><div className="zd-hc3ddf19" ref={R(v.statsRef)}><div className="zd-hc8db986"><span className="zd-he2df17f"><img className="zd-icon-img" src="/assets/img/icons/stat-icon-savings.svg" width="22" height="22" alt="" aria-hidden="true" /></span>
-<span className="zd-h9cc65b8">{`${S(v.st?.a)}`}</span>
-<span className="zd-had879a1">{"Products to choose from"}</span></div>
-<div className="zd-hc8db986"><span className="zd-he2df17f"><img className="zd-icon-img" src="/assets/img/icons/stat-icon-users.svg" width="22" height="22" alt="" aria-hidden="true" /></span>
-<span className="zd-h9cc65b8">{`${S(v.st?.b)}`}</span>
-<span className="zd-had879a1">{"Active savers"}</span></div>
-<div className="zd-hc8db986"><span className="zd-he2df17f"><img className="zd-icon-img" src="/assets/img/icons/stat-icon-market.svg" width="22" height="22" alt="" aria-hidden="true" /></span>
-<span className="zd-h9cc65b8">{`${S(v.st?.c)}`}</span>
-<span className="zd-had879a1">{"Markets we visit"}</span></div>
-<div className="zd-hc8db986"><span className="zd-he2df17f"><img className="zd-icon-img" src="/assets/img/icons/stat-calendar.svg" width="22" height="22" alt="" aria-hidden="true" /></span>
-<span className="zd-h9cc65b8">{"48 hours"}</span>
-<span className="zd-had879a1">{"Notice for early withdrawal"}</span></div></div></section>
-<section className="zd-rail zd-h882ddde" id="about"><div className="zd-hc97e43b"><img className="zd-only-wide zd-about-squiggle" src="/assets/img/icons/about-squiggle.svg" width="140" height="24" alt="" aria-hidden="true" />
-{" "}
-<img className="zd-h46fc0f5" src="/assets/img/market-woman-stall.jpg" alt="Market woman arranging pepper and tomatoes at her stall under a POS umbrella" />
-{" "}
-<img className="zd-h52ba73a" src="/assets/img/fruit-seller-naira.jpg" alt="Fruit seller counting naira notes at his stall" /></div>
-<div className="zd-about-copy"><span className="zd-hfe30c73"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"About Business Growers"}</span>
-<h2 className="zd-h0e6a23f">{`${S(v.t?.aboutA)} `}
-<span className="zd-ink-green">{`${S(v.t?.aboutAccent)}`}</span>
-{` ${S(v.t?.aboutB)}`}</h2>
-<p className="zd-hfcae8ae">{"Business Growers is a daily contribution service for people who earn every day. Our collectors visit your market or shop, record your savings on the spot, and our office keeps every naira safe until you collect."}</p>
-<div className="zd-h04430df">{"“Small money wey you save every day, na him go move your business forward.”"}</div>
-<div className="zd-h20f0bce"><span className="zd-row-c-10"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Save any amount, any time"}</span>
-<span className="zd-row-c-10"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Collector comes to you"}</span>
-<span className="zd-row-c-10"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Every payment recorded"}</span>
-<span className="zd-row-c-10"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Pay by transfer or at the office"}</span>
-<span className="zd-row-c-10"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"No fees, ever"}</span>
-<span className="zd-row-c-10"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"48 hours notice to withdraw early"}</span></div>
-<a className="zd-h5456a1d" href="/about">{"About Us"}
-<span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div></section>
-<section className="zd-rail zd-hadc3f4c" id="markets"><span className="zd-hfe30c73"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Who can save money"}</span>
-<div className="zd-markets-head"><h2 className="zd-h0e6a23f">{"If you dey hustle every day, "}
-<span className="zd-ink-green">{"you fit save"}</span></h2>
-<p className="zd-hfcae8ae zd-markets-sub">{"Business Growers is for anyone who earns daily. Save any amount, and our collector comes to where you work."}</p></div>
-<div className="zd-cards"><div className="zd-markets-card"><div className="zd-markets-photo"><img className="zd-markets-img" src="/assets/img/pepper-seller.jpg" alt="Market woman behind baskets of fresh pepper and tomatoes" />
-{" "}
-<span className="zd-markets-pill">{"Market traders"}</span></div>
-<div className="zd-markets-body"><h3 className="zd-markets-title">{"Pepper, tomato & provisions"}</h3>
-<p className="zd-markets-desc">{"If you dey sell for market, you fit save. Our collector go meet you for your stall every day."}</p></div></div>
-<div className="zd-markets-card"><div className="zd-markets-photo"><img className="zd-markets-img" src="/assets/img/food-seller-grill.jpg" alt="Food seller turning grilled meat at a roadside stall" />
-{" "}
-<span className="zd-markets-pill">{"Food sellers"}</span></div>
-<div className="zd-markets-body"><h3 className="zd-markets-title">{"Suya, roadside food & snacks"}</h3>
-<p className="zd-markets-desc">{"Turn today’s sales into stock money for tomorrow. Small small, e go gather."}</p></div></div>
-<div className="zd-markets-card"><div className="zd-markets-photo"><img className="zd-markets-img" src="/assets/img/wheelbarrow.jpg" alt="Young man pushing a loaded wheelbarrow past parked cars" />
-{" "}
-<span className="zd-markets-pill">{"Daily earners"}</span></div>
-<div className="zd-markets-body"><h3 className="zd-markets-title">{"Truck pushers, riders & labourers"}</h3>
-<p className="zd-markets-desc">{"Okada, keke, wheelbarrow, loading work: if you earn daily, you fit save daily."}</p></div></div></div>
-<div className="zd-markets-foot"><span className="zd-hee7a269">{"Also for:"}</span>
-<div className="zd-h9a317d9"><span className="zd-h034702f">{"Tailors"}</span>
-<span className="zd-h034702f">{"Hairdressers"}</span>
-<span className="zd-h034702f">{"Mechanics"}</span>
-<span className="zd-h034702f">{"Carpenters"}</span>
-<span className="zd-h034702f">{"Shop owners"}</span>
-<span className="zd-h034702f">{"Families"}</span>
-<span className="zd-h034702f">{"Students"}</span></div>
-<a className="zd-h05bc5a7 zd-markets-cta" href="#contact">{"Na you? Start saving"}
-<span className="zd-icon-arrow-up-right" aria-hidden="true"></span></a></div></section>
-<section className="zd-c31" id="card"><div className="zd-c31-glow zd-c31-g1" aria-hidden="true"></div><div className="zd-c31-glow zd-c31-g2" aria-hidden="true"></div>
-<div className="zd-c31-wrap"><div className="zd-c31-eyebrow">{"How your card works"}</div>
-<h2 className="zd-c31-title">{"One card. 31 days. "}<em>{"You collect 30 days back."}</em></h2>
-<p className="zd-c31-lead">{"Pick any daily amount from ₦200 and up. Pay our collector each day. On day 31 we give you back 30 days of your money. The co-op keeps one day's amount, once."}</p>
-<div className="zd-c31-stage"><div className="zd-c31-cardwrap" ref={R(v.card31Ref)}><div className="zd-c31-card" role="img" aria-label="A 31-day savings card: 30 days are yours and day 31 is the co-op's">
-<div className="zd-c31-ch"><div><small>{"Business Growers"}</small><b>{"31-day savings card"}</b></div><span className="zd-c31-chip">{"₦300 / day"}</span></div>
-<div className="zd-c31-coins"><div className="zd-c31-coin" style={{ "--i": 1 }}>{"1"}</div><div className="zd-c31-coin" style={{ "--i": 2 }}>{"2"}</div><div className="zd-c31-coin" style={{ "--i": 3 }}>{"3"}</div><div className="zd-c31-coin" style={{ "--i": 4 }}>{"4"}</div><div className="zd-c31-coin" style={{ "--i": 5 }}>{"5"}</div><div className="zd-c31-coin" style={{ "--i": 6 }}>{"6"}</div><div className="zd-c31-coin" style={{ "--i": 7 }}>{"7"}</div><div className="zd-c31-coin" style={{ "--i": 8 }}>{"8"}</div><div className="zd-c31-coin" style={{ "--i": 9 }}>{"9"}</div><div className="zd-c31-coin" style={{ "--i": 10 }}>{"10"}</div><div className="zd-c31-coin" style={{ "--i": 11 }}>{"11"}</div><div className="zd-c31-coin" style={{ "--i": 12 }}>{"12"}</div><div className="zd-c31-coin" style={{ "--i": 13 }}>{"13"}</div><div className="zd-c31-coin" style={{ "--i": 14 }}>{"14"}</div><div className="zd-c31-coin" style={{ "--i": 15 }}>{"15"}</div><div className="zd-c31-coin" style={{ "--i": 16 }}>{"16"}</div><div className="zd-c31-coin" style={{ "--i": 17 }}>{"17"}</div><div className="zd-c31-coin" style={{ "--i": 18 }}>{"18"}</div><div className="zd-c31-coin" style={{ "--i": 19 }}>{"19"}</div><div className="zd-c31-coin" style={{ "--i": 20 }}>{"20"}</div><div className="zd-c31-coin" style={{ "--i": 21 }}>{"21"}</div><div className="zd-c31-coin" style={{ "--i": 22 }}>{"22"}</div><div className="zd-c31-coin" style={{ "--i": 23 }}>{"23"}</div><div className="zd-c31-coin" style={{ "--i": 24 }}>{"24"}</div><div className="zd-c31-coin" style={{ "--i": 25 }}>{"25"}</div><div className="zd-c31-coin" style={{ "--i": 26 }}>{"26"}</div><div className="zd-c31-coin" style={{ "--i": 27 }}>{"27"}</div><div className="zd-c31-coin" style={{ "--i": 28 }}>{"28"}</div><div className="zd-c31-coin" style={{ "--i": 29 }}>{"29"}</div><div className="zd-c31-coin" style={{ "--i": 30 }}>{"30"}</div><div className="zd-c31-coin zd-c31-last" style={{ "--i": 31 }}>{"Co-op"}</div></div>
-<div className="zd-c31-cf"><div><span>{"You put in"}</span><b>{"₦9,300"}</b></div><div className="zd-c31-right"><span>{"You collect"}</span><b>{"₦9,000"}</b></div></div></div></div>
-<div className="zd-c31-nums"><div className="zd-c31-big zd-c31-hot"><small>{"You collect on day 31"}</small><strong>{"₦9,000"}</strong><p>{"30 days of your own money, paid back in full."}</p></div>
-<div className="zd-c31-two"><div className="zd-c31-big"><small>{"You pay each day"}</small><strong>{"₦300"}</strong></div><div className="zd-c31-big zd-c31-stay"><small>{"Co-op keeps, once"}</small><strong>{"₦300"}</strong></div></div>
-<div className="zd-c31-big"><p className="zd-c31-early"><b>{"Need it early? "}</b>{"Collect any time. The co-op still keeps the same one day (₦300 here) and nothing more."}</p></div></div></div>
-<div className="zd-c31-split"><div className="zd-c31-track" aria-hidden="true"><i></i></div><div className="zd-c31-tl"><span><b>{"30 days"}</b>{" come back to you"}</span><span><b>{"1 day"}</b>{" stays with the co-op"}</span></div></div>
-<div className="zd-c31-steps"><div className="zd-c31-step"><h4>{"Pick your daily amount"}</h4><p>{"From ₦200 and up. Choose what fits your market day."}</p></div><div className="zd-c31-step"><h4>{"Pay our collector daily"}</h4><p>{"He comes to your stall, takes your money and records it on the spot."}</p></div><div className="zd-c31-step"><h4>{"Collect at day 31"}</h4><p>{"You get 30 days back. One day's amount stays with the co-op."}</p></div></div>
-<div className="zd-c31-cta"><a className="zd-btn-gold" href="#contact">{"Open a card"}<span className="zd-icon-arrow-up-right zd-c31-arrow" aria-hidden="true"></span></a><span>{"Small small, e go gather."}</span></div></div></section>
-<section className="zd-rail zd-h3c53431"><span className="zd-hfe30c73"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Testimonials"}</span>
-<h2 className="zd-h0e6a23f">{`${S(v.t?.testiA)} `}
-<span className="zd-ink-green">{`${S(v.t?.testiAccent)}`}</span></h2>
-<div className="zd-testi-row"><button className="zd-he276713 zd-testi-arrow" type="button" onClick={E(v.prevT)} aria-label="Previous testimonial"><span className="zd-icon-chevron-left" aria-hidden="true"></span></button>
-<div className="zd-testi-track"><figure className="zd-testi-card zd-testi-side" aria-hidden="true"><blockquote className="zd-h39387e9">{`“${S(v.tPrev?.quote)}”`}</blockquote>
-{" "}
-<figcaption className="zd-h2031001">{`${S(v.tPrev?.name)} · `}
-<span className="zd-hc29afbe">{`${S(v.tPrev?.place)}`}</span></figcaption></figure>
-<figure className="zd-h550c4ea zd-testi-card" ref={R(v.tRef)}><div className="zd-hab4f71f" role="img" aria-label="5 out of 5 stars"><img className="zd-icon-img" src="/assets/img/icons/star-filled.svg" width="20" height="20" alt="" aria-hidden="true" />
-<img className="zd-icon-img" src="/assets/img/icons/star-filled.svg" width="20" height="20" alt="" aria-hidden="true" />
-<img className="zd-icon-img" src="/assets/img/icons/star-filled.svg" width="20" height="20" alt="" aria-hidden="true" />
-<img className="zd-icon-img" src="/assets/img/icons/star-filled.svg" width="20" height="20" alt="" aria-hidden="true" />
-<img className="zd-icon-img" src="/assets/img/icons/star-filled.svg" width="20" height="20" alt="" aria-hidden="true" /></div>
-<blockquote className="zd-h39387e9">{`“${S(v.tCur?.quote)}”`}</blockquote>
-{" "}
-<figcaption className="zd-h2031001">{`${S(v.tCur?.name)} · `}
-<span className="zd-hc29afbe">{`${S(v.tCur?.place)}`}</span></figcaption>
-{" "}
-<span className="zd-h93b681b" aria-hidden="true">{"”"}</span></figure>
-<figure className="zd-testi-card zd-testi-side" aria-hidden="true"><blockquote className="zd-h39387e9">{`“${S(v.tNext?.quote)}”`}</blockquote>
-{" "}
-<figcaption className="zd-h2031001">{`${S(v.tNext?.name)} · `}
-<span className="zd-hc29afbe">{`${S(v.tNext?.place)}`}</span></figcaption></figure></div>
-<button className="zd-he276713 zd-testi-arrow" type="button" onClick={E(v.nextT)} aria-label="Next testimonial"><span className="zd-icon-chevron-right" aria-hidden="true"></span></button></div>
-<div className="zd-h4caa5b0">{L(v.tDots).map((_d, $index) => (<Fragment key={$index}>{T(_d?.on) ? (<><button type="button" className="zd-h19415bc zd-testi-dot" onClick={E(_d?.pick)} aria-label="Go to testimonial"></button></>) : null}
-{" "}
-{T(_d?.off) ? (<><button type="button" className="zd-h92f8e9d zd-testi-dot" onClick={E(_d?.pick)} aria-label="Go to testimonial"></button></>) : null}</Fragment>))}</div></section>
-<section className="zd-rail zd-haaae4e1"><div className="zd-hf07eac3"><div className="zd-h353539e"><h2 className="zd-h6e9a138">{"Example account"}</h2>
-<div className="zd-col-6"><div className="zd-h3aaa098">{"60%"}</div>
-<div className="zd-he2b3ea0"><div className="zd-h1a90206"></div></div></div>
-<div className="zd-h38d71a4"><div className="zd-col"><span className="zd-h645e823">{"Saved so far"}</span>
-<span className="zd-h3b95e11">{"₦9,000"}</span></div>
-<div className="zd-he937496"><span className="zd-h645e823">{"Target"}</span>
-<span className="zd-h3b95e11">{"₦15,000"}</span></div></div></div>
-<div className="zd-h50eab0a"><span className="zd-h40464a7">{"Flat interest, no fees"}</span>
-<h2 className="zd-hab820a7">{"Collect it all — nothing deducted"}</h2>
-<p className="zd-h29f021c">{"Your money stays safe until you need it. Pick a term and earn flat interest, or save at will with no term at all. Need it early? 48 hours notice and you still collect everything you put in."}</p></div></div></section>
-<section className="zd-hdb3d8a2" id="faq"><div className="zd-rail zd-h882ddde"><div className="zd-h574e02e"><span className="zd-hfe30c73"><img className="zd-icon-img" src="/assets/img/icons/checkmark-circle.svg" width="18" height="18" alt="" aria-hidden="true" />
-{"Have questions?"}</span>
-<h2 className="zd-h0e6a23f">{`${S(v.t?.faqA)} `}
-<span className="zd-ink-green">{`${S(v.t?.faqAccent)}`}</span></h2>
-<p className="zd-hfcae8ae">{`${S(v.t?.faqSub)}`}</p></div>
-<div className="zd-h07c36c9" role="group" aria-label="Question topics">{L(v.faqTabs).map((_c, $index) => (<Fragment key={$index}>{T(_c?.on) ? (<><button className="zd-h0da9d8b" type="button" onClick={E(_c?.pick)}>{`${S(_c?.label)}`}</button></>) : null}
-{" "}
-{T(_c?.off) ? (<><button className="zd-he69b0ad" type="button" onClick={E(_c?.pick)}>{`${S(_c?.label)}`}</button></>) : null}</Fragment>))}</div>
-<div className="zd-h20487c5">{L(v.faqs).map((_f, $index) => (<Fragment key={$index}>{T(_f?.open) ? (<><div className="zd-h4ea6ced"><button className="zd-he628f8c" type="button" onClick={E(_f?.toggle)} aria-expanded="true"><span className="zd-hd1dd591">{`${S(_f?.num)}`}</span>
-<span className="zd-hb078505">{`${S(_f?.q)}`}</span>
-<span className="zd-h5357dcf"><img className="zd-icon-img" src="/assets/img/icons/minus-icon.svg" width="14" height="14" alt="" aria-hidden="true" /></span></button>
-<p className="zd-hc35fde2">{`${S(_f?.a)}`}</p></div></>) : null}
-{" "}
-{T(_f?.closed) ? (<><div className="zd-h4988a53"><button className="zd-he628f8c" type="button" onClick={E(_f?.toggle)} aria-expanded="false"><span className="zd-hb26dfc6">{`${S(_f?.num)}`}</span>
-<span className="zd-h6973d1d">{`${S(_f?.q)}`}</span>
-<span className="zd-h33b1651"><img className="zd-icon-img" src="/assets/img/icons/plus-icon.svg" width="14" height="14" alt="" aria-hidden="true" /></span></button></div></>) : null}</Fragment>))}</div>
-<div className="zd-h03a41ce"><img className="zd-h0798272" src="/assets/img/mother-daughter-shop.jpg" alt="Mother sitting at her shop front with her daughter's arms around her" />
-{" "}
-<img className="zd-h6684560" src="/assets/img/tailor.jpg" alt="Tailor cutting thread with scissors at his worktable" /></div>
-<div className="zd-hcb045a5"><div className="zd-row-c-12"><span className="zd-hb06e8b7"><img className="zd-icon-img" src="/assets/img/icons/whatsapp-solid.svg" width="20" height="20" alt="" aria-hidden="true" /></span>
-<span className="zd-col"><span className="zd-h2b24b94">{"Still get question?"}</span>
-<span className="zd-hb23f95a">{"Chat with us, we dey reply fast."}</span></span></div>
-<a className="zd-h676a773" href="#contact">{"WhatsApp [number]"}</a></div></div></section>
-<footer className="zd-h4366ed0" id="contact"><div className="zd-rail zd-footin"><div className="zd-foot-top"><div className="zd-h3e7f6ac"><div className="zd-row-c-12"><img className="zd-hc7276ad" src="/assets/img/logo-lady.png" alt="Business Growers logo" />
-<span className="zd-col"><span className="zd-h41a888d">{"Business Growers"}</span>
-<span className="zd-hd0e0766">{"Thrift & Credit Co-operative Society"}</span></span></div>
-<p className="zd-h5b43569">{"Helping traders, artisans and families save small small every day, and collect am complete for month end."}</p>
-<div className="zd-foot-social"><a className="zd-foot-social-ic" href="#faq" aria-label="Message us"><span className="zd-icon-whatsapp"></span></a>
-<a className="zd-foot-social-ic" href="/contact" aria-label="Find our office"><span className="zd-icon-pin-location"></span></a>
-<a className="zd-foot-social-ic" href="/contact" aria-label="Instagram"><span className="zd-icon-instagram"></span></a></div></div>
-<div className="zd-foot-cols"><div className="zd-hbb54950"><span className="zd-foot-heading"><img className="zd-icon-img" src="/assets/img/icons/save-coin.svg" width="15" height="15" alt="" aria-hidden="true" />
-<span className="zd-h16fd329">{"Save with us"}</span></span>
-<a className="zd-he97f566" href="#card">{"Daily savings"}</a>
-<a className="zd-he97f566" href="#card">{"How your card works"}</a>
-<a className="zd-he97f566" href="#markets">{"Who can save"}</a>
-<a className="zd-he97f566" href="/about">{"Why savers trust us"}</a></div>
-<div className="zd-hbb54950"><span className="zd-foot-heading"><img className="zd-icon-img" src="/assets/img/icons/company-house.svg" width="15" height="15" alt="" aria-hidden="true" />
-<span className="zd-h16fd329">{"Company"}</span></span>
-<a className="zd-he97f566" href="/about">{"About us"}</a>
-<a className="zd-he97f566" href="/contact">{"Our office"}</a>
-<a className="zd-he97f566" href="#faq">{"FAQ"}</a>
-<a className="zd-he97f566" href="/about">{"Testimonials"}</a></div>
-<div className="zd-h93ccd7b zd-foot-contact-col"><span className="zd-foot-heading"><img className="zd-icon-img" src="/assets/img/icons/message-bubble.svg" width="15" height="15" alt="" aria-hidden="true" />
-<span className="zd-hdd521c4">{"Get in touch"}</span></span>
-<span>{"[Office address], Lagos"}</span>
-<span>{"[Phone number]"}</span>
-<span>{"[WhatsApp number]"}</span>
-<span>{"[Email address]"}</span></div></div></div>
-<div className="zd-hc9f994f"><span className="zd-foot-bottom-left"><span>{"© 2026 Business Growers. All rights reserved."}</span>
-<span className="zd-row-c-8"><span className="zd-h960857a"></span>
-{"Collectors dey market, Mon – Sat"}</span></span>
-{" "}
-<span><a className="zd-h619dc8d" href="/privacy">{"Privacy Policy"}</a>
-{" · "}
-<a className="zd-h619dc8d" href="/privacy">{"Terms of Savings"}</a>
-{" · [Registration details]"}</span></div></div></footer></div>
-</>
-));
