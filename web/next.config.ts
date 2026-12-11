@@ -22,6 +22,9 @@ const DESIGN_FILES: Record<string, string> = {
 const nextConfig: NextConfig = {
   // Cache Components is deliberately off: nearly every screen is live data behind a sign-in.
   poweredByHeader: false,
+  // Lets a phone on the same Wi-Fi open the dev server (http://<this PC's address>:3000). Without this the
+  // page loads but its scripts are blocked, so the menu, forms and counters are dead. Dev only.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
   // The screens were written for a browser that renders once and then patches. Strict mode's
   // second dev-only mount would double every data load for no benefit.
   reactStrictMode: false,
