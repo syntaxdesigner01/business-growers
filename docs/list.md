@@ -9,12 +9,12 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 
 ## Phase 0 — Git
 - ✅ Repo on branch `main`, commits at intervals, no co-author line.
-- ✅ Rule: no `.env`, key file or uploaded photo is ever committed (staff/customer photo folders are in `web/.gitignore`).
+- ✅ Rule: no `.env`, key file or uploaded photo is ever committed (staff/customer photo folders are in `.gitignore`).
 
 ## Phase 1 — Scaffold
 - ✅ Next.js 16 + React 19 + strict TypeScript, vitest, zod, eslint.
 - ✅ App renamed Business Growers; `BG-` codes.
-- ✅ `.env.example` and `web/.env.local` (git-ignored).
+- ✅ `.env.example` and `.env.local` (git-ignored).
 
 ## Phase 2 — Custom staff login
 - ✅ Email + password for the office, phone + PIN for collectors, sessions, CSRF, roles and permissions, reset flows. No Firebase Auth.
@@ -34,7 +34,6 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ✅ Photos stored as private `authenticated` assets in the `business-growers/` folder; only the public id is stored.
 - ✅ Served only through `/api/photos/:kind/:id` to signed-in office staff (staff photos: super admin only); magic-byte check, 2 MB limit.
 - ✅ Live round-trip test (`photos.live.test.ts`) and emulator test.
-- ⬜ The old PHP-era photo copy under `web/public/assets/img/staff/` is an uploaded file that is git-ignored; delete it when no longer needed.
 
 ## Phase 5 — Screens (React port)
 - ✅ All 8 views converted to React (`components/views/*`), CSS kept unchanged, per-page stylesheets.
@@ -61,8 +60,8 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 ## Phase 6 — Deploy, remove PHP, update docs
 - ✅ PHP app removed from the tree (`app/`, `views/`, `public/`, `database/`, `docker/`, Dockerfile, root compose, cPanel deploy workflow, the one-off view converter). It is in git history before the "Remove the PHP app" commit.
 - ✅ `.github/workflows/ci.yml`: typecheck, lint and unit tests on every push.
-- ✅ Docs rewritten for the new stack: `CLAUDE.md`, `README.md`, `project_guide.md` (including Vercel and Firebase steps), `design_architecture.md` §1, `context.md` status, `mobile_responsiveness.md`, `web/README.md`.
-- ⬜ Vercel project: import the repo, Root Directory `web`, set the environment variables (steps are in `project_guide.md`). Needs your Vercel account.
+- ✅ Docs rewritten for the new stack: `CLAUDE.md`, `README.md`, `project_guide.md` (including Vercel and Firebase steps), `design_architecture.md` §1, `context.md` status, `mobile_responsiveness.md`, `README.md`.
+- ⬜ Vercel project: import the repo, Root Directory left empty (the app is the repo root), set the environment variables (steps are in `project_guide.md`). Needs your Vercel account.
 - ⬜ Domain and HTTPS.
 - ⬜ Production hardening: change the seeded demo passwords and PINs, no `APP_DEBUG`, secure cookies confirmed on the live site.
 - ✅ Docs commands rechecked: emulator, seed, build, start, smoke, flows and guards all ran. Not rerun: `npm run dev` for a full session, `firebase:*` and Vercel steps (need your accounts).

@@ -4,7 +4,7 @@ import { db } from "@/lib/server/db";
 import { addMonths, today } from "@/lib/server/time";
 import { seed } from "@/scripts/seed-data";
 
-// The money rules of context.md, driven through the API against the emulator.
+// The money rules of docs/context.md, driven through the API against the emulator.
 // Needs `npm run emulator`. Seeded once; every test opens the accounts it needs.
 vi.mock("@/lib/server/mail/mailer", () => ({ isMailConfigured: () => false, sendMail: vi.fn(async () => false) }));
 vi.mock("@/lib/server/mail/defer", () => ({ defer: (task: () => Promise<void>) => void task() }));

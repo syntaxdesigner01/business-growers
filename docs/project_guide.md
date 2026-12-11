@@ -15,32 +15,33 @@ How to run, change, check and deploy this project. Read `context.md` for the bus
 
 ```
 business-growers/
-├── web/                      the whole application
-│   ├── app/                  routes: pages, /api/[...path], /health, login/logout/session
-│   ├── components/
-│   │   ├── views/*.tsx       the 8 screens (generated from the old design files, now edited by hand)
-│   │   ├── screens.tsx       client-only wrappers for the signed-in screens and sign-in forms
-│   │   └── PageStyles.tsx    links a view's stylesheet
-│   ├── lib/
-│   │   ├── client/           dc.tsx (runtime), zd-api.ts (window.ZD + offline queue), zd-charts.ts, geo.ts
-│   │   └── server/           api/ (routes), services/ (business rules), repositories/ (reads), data/
-│   │                         (store, tx), auth/, mail/, photos/, ids, interest, audit, env, pages.ts (guards)
-│   ├── public/assets/        css/ (app.css, base.css, pages/<View>.css) and img/
-│   ├── scripts/              seed.ts + seed-data.ts + seed-fixture.json, firebase.mjs, smoke.mjs
-│   ├── tests/                unit tests, and *.emulator.test.ts that need the emulator
-│   ├── emulator/ + docker-compose.yml   Firestore emulator
-│   ├── firestore.rules, firestore.indexes.json, firebase.json
-│   └── .env.example
-├── context.md, design_architecture.md, project_guide.md, mobile_responsiveness.md
-├── list.md                   done / not done / not verified
-├── CLAUDE.md, README.md
+├── app/                      routes: pages, /api/[...path], /health, login/logout/session
+├── components/
+│   ├── views/*.tsx           the 8 screens (generated from the old design files, now edited by hand)
+│   ├── site/                 the black, gold and white marketing pieces shared by Home, About, Contact and Privacy
+│   ├── screens.tsx           client-only wrappers for the signed-in screens and sign-in forms
+│   └── PageStyles.tsx        links a view's stylesheet
+├── lib/
+│   ├── client/               dc.tsx (runtime), zd-api.ts (window.ZD + offline queue), zd-charts.ts, geo.ts
+│   └── server/               api/ (routes), services/ (business rules), repositories/ (reads), data/
+│                             (store, tx), auth/, mail/, photos/, ids, interest, audit, env, pages.ts (guards)
+├── public/assets/            css/ (app.css, base.css, site.css, pages/<View>.css) and img/
+├── scripts/                  seed.ts + seed-data.ts + seed-fixture.json, firebase.mjs, smoke.mjs
+├── tests/                    unit tests, and *.emulator.test.ts that need the emulator
+├── emulator/ + docker-compose.yml   Firestore emulator
+├── firestore.rules, firestore.indexes.json, firebase.json
+├── .env.example
+├── docs/                     every Markdown note except the README
+│   ├── context.md, design_architecture.md, project_guide.md, mobile_responsiveness.md
+│   ├── list.md               done / not done / not verified
+│   └── CLAUDE.md, AGENTS.md  instructions for Claude Code and other coding agents
+├── README.md
 └── .github/workflows/ci.yml  typecheck, lint and unit tests on push
 ```
 
 ## Run it
 
 ```bash
-cd web
 npm install
 cp .env.example .env.local        # set SESSION_SECRET (32+ random characters)
 npm run emulator                  # needs Docker Desktop
@@ -66,7 +67,7 @@ Signed-out visits to `/admin` or `/collector` redirect to the right login with `
 
 ## Common tasks
 
-**Change a screen.** Edit `web/components/views/<Name>.tsx`. Put logic in `renderVals()`; the template only reads. Styles go in `public/assets/css/pages/<Name>.css`.
+**Change a screen.** Edit `components/views/<Name>.tsx`. Put logic in `renderVals()`; the template only reads. Styles go in `public/assets/css/pages/<Name>.css`.
 
 **Add an API endpoint.** Add it to `lib/server/api/routes.ts`: check the role, validate with zod, call a service. The service owns the rule, runs in a transaction (`data/tx.ts`) and writes an audit row.
 
@@ -90,7 +91,6 @@ Signed-out visits to `/admin` or `/collector` redirect to the right login with `
 ## Checks before you hand work back
 
 ```bash
-cd web
 npm run typecheck
 npm run lint
 npm test                    # unit tests
@@ -117,7 +117,7 @@ node scripts/smoke.mjs      # every route at 390px and 1440px against a running 
 
 ## Deploying to Vercel
 
-1. Import the git repo in Vercel and set **Root Directory** to `web`. Framework: Next.js (detected).
+1. Import the git repo in Vercel and leave **Root Directory** empty (the app is the repo root). Framework: Next.js (detected).
 2. Environment variables (Project → Settings → Environment Variables), the same names as `.env.example`:
    - `SESSION_SECRET` (32+ random characters), `APP_URL` (the public address)
    - `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` — and **no** `FIRESTORE_EMULATOR_HOST`

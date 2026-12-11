@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /**
- * The request form. It does not send anything yet (no SMS/email provider is chosen, see list.md):
+ * The request form. It does not send anything yet (no SMS/email provider is chosen, see docs/list.md):
  * it shows the thank-you card exactly as the approved design does.
  */
 export function ContactForm() {

@@ -8,7 +8,7 @@ How the screens are built and styled, so new work looks and behaves the same. Bu
 app/admin/page.tsx  ──►  components/views/Admin.tsx  ──►  logic class + template, rendered by lib/client/dc.tsx
 ```
 
-Each screen is one file in `web/components/views/`. It has two parts, kept from the old design-component format so the screens did not have to be rewritten:
+Each screen is one file in `components/views/`. It has two parts, kept from the old design-component format so the screens did not have to be rewritten:
 
 ```tsx
 class Component extends DCLogic {                 // the logic
@@ -51,7 +51,7 @@ regenerating the stylesheet from the views (see the migration note below) reprod
 Don't hand-edit a `zd-h*` rule's selector; if the content needs to change, change the view's markup
 and the right class follows.
 
-`web/lib/client/`: `dc.tsx` is the render runtime. `zd-api.ts` is `window.ZD` — HTTP calls, formatters (`ZD.money`, `ZD.date`,
+`lib/client/`: `dc.tsx` is the render runtime. `zd-api.ts` is `window.ZD` — HTTP calls, formatters (`ZD.money`, `ZD.date`,
 `ZD.initials`, …), and the collector's offline queue; every view loads it. `zd-charts.ts` is
 `window.ZD.charts` — the hand-built SVG chart shapes (`bars`, `donut`, `rings`) that don't depend on
 component state. A chart builder that *does* need state (a hover index held in `this.state`, a reset

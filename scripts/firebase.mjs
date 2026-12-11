@@ -44,7 +44,7 @@ function connect(keyPath) {
     `FIREBASE_PRIVATE_KEY='${key.private_key.replace(/\r?\n/g, "\\n")}'`,
   ];
   writeFileSync(ENV_FILE, lines.join("\n") + "\n", { mode: 0o600 });
-  console.log(`Saved to web/.env.firebase.local for project ${PROJECT}.`);
+  console.log(`Saved to .env.firebase.local for project ${PROJECT}.`);
   console.log("Now delete the downloaded key file, then run: npm run firebase:check");
 }
 

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // A real round trip against your Cloudinary account: upload, read back through a signed address,
-// remove. Skipped unless the three CLOUDINARY_ settings are in web/.env.local.
+// remove. Skipped unless the three CLOUDINARY_ settings are in .env.local.
 // Run it with: npx vitest run photos.live
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const ready = Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET);

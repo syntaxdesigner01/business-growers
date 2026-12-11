@@ -4848,7 +4848,7 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
    Responsive: the Admin console down to 390px
    =========================================================================
    The phone layout is the base, exactly as every other page in this project
-   (design_architecture.md §5). Everything below, up to the single
+   (docs/design_architecture.md §5). Everything below, up to the single
    @media (min-width: 900px) block at the very end, is the phone truth; that
    one block is the desktop diff and restores the console as it has always
    looked. Nothing here is computed in renderVals(): the only state-driven
