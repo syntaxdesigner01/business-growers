@@ -97,3 +97,25 @@ button.bg-burger{cursor:pointer;color:#fff}
 /* small helpers that replace one-off inline styles */
 .bg-cta .bg-lead{color:rgba(255,255,255,.85)}
 .bg-rel{position:relative}
+
+/* stats band, cards, chips (Home and About) */
+.bg-band{background:linear-gradient(90deg,#F0CF68 0%,#E3B83A 55%,#DCAC2A 100%);color:var(--ink);overflow:hidden}
+.bg-band .bg-in{max-width:1280px;margin:0 auto;padding:clamp(36px,5vw,64px) clamp(18px,4vw,48px) 0}
+.bg-hand{font-family:'Caveat',cursive;font-weight:700;font-size:clamp(24px,2.4vw,32px);display:flex;align-items:center;gap:14px}
+.bg-hand:after{content:'';flex:0 1 160px;height:2px;background:var(--ink);opacity:.6}
+.bg-stats{display:grid;grid-template-columns:1fr 1fr;margin-top:clamp(20px,3vw,36px)}
+@media(min-width:900px){.bg-stats{grid-template-columns:repeat(4,1fr)}}
+.bg-st{padding:18px clamp(12px,2vw,28px) clamp(24px,3vw,40px);display:flex;flex-direction:column;border-top:2px solid rgba(26,18,5,.18)}
+@media(min-width:900px){.bg-st{border-top:0;border-left:2px solid rgba(26,18,5,.18)}.bg-st:first-child{border-left:0;padding-left:0}}
+@media(max-width:899px){.bg-st:nth-child(even){border-left:2px solid rgba(26,18,5,.18)}.bg-st:nth-child(-n+2){border-top:0}}
+.bg-st .bg-n{margin-top:clamp(10px,2vw,22px);font-size:clamp(52px,8.4vw,128px);font-weight:600;letter-spacing:-.055em;line-height:.9;color:var(--black)}
+.bg-st .bg-l{margin-top:12px;font-size:clamp(17px,1.7vw,22px);font-weight:700}
+.bg-st .bg-s{margin-top:3px;font-size:15px;opacity:.78;line-height:1.4}
+.bg-pano{width:100%;height:clamp(150px,15vw,214px);object-fit:cover;object-position:center bottom;margin-top:clamp(6px,1.5vw,16px);-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 22%);mask-image:linear-gradient(180deg,transparent 0,#000 22%)}
+.bg-cards3{display:grid;grid-template-columns:1fr;gap:16px;margin-top:clamp(28px,4vw,48px)}
+@media(min-width:760px){.bg-cards3{grid-template-columns:repeat(3,1fr);gap:20px}}
+.bg-also{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:28px}
+.bg-also b{font-weight:600;margin-right:6px}
+.bg-chip{padding:9px 18px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:15px;font-weight:500}
+.bg-glowwrap{position:relative;overflow:hidden}
+.bg-also .bg-also-btn{margin-left:auto}
