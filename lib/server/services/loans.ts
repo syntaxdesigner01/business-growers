@@ -1,19 +1,19 @@
 import "server-only";
 import { HttpError } from "../api/errors";
-import { STATES } from "../config";
+import { businessGoalRate, microCreditRate, STATES } from "../config";
 import * as refs from "../data/refs";
-import type { KycRecord, Loan, Product } from "../data/types";
+import type { KycRecord, Loan, LoanKind } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
 import { reference } from "../ids";
 import { flat } from "../interest";
 import { isDate, now } from "../time";
 import { isId, mustExist, requiredText, text, whole } from "../validate";
-import { findProduct } from "./accounts";
 
-// Credit: the two products where money goes out to a member.
-//  - Micro credit: a loan to a saver or a group, 4% flat over the agreed period.
+// Credit: the two ways money goes out to a member.
+//  - Micro credit: a loan to a saver, 4% flat over the agreed period.
 //  - Business goal: the co-op buys the commodity and the member repays it at 50%.
-// The rate is never typed in. It comes from the product.
+// The rate is never typed into the form. It comes from settings, and is copied onto the loan
+// when it is created, so changing the setting never re-prices a loan that is already running.
 
 const { byId } = refs;
 
@@ -96,25 +96,20 @@ function readKyc(input: Readonly<Record<string, unknown>>): KycRecord {
   return result;
 }
 
-/** The flat rate the client agreed for this product. */
-function rateFor(product: Product): number {
-  const term = [...product.terms].sort((a, b) => a.sortOrder - b.sortOrder)[0];
-  if (!term) throw HttpError.badRequest(`${product.name} has no rate set up.`);
-  return term.ratePct;
+const KINDS: Record<LoanKind, string> = { micro_credit: "Micro credit", business_goal: "Business goal" };
+
+/** Which of the two this is. Anything else is not something the co-op lends on. */
+function kindOf(value: unknown): LoanKind {
+  const kind = String(value ?? "");
+  if (!Object.hasOwn(KINDS, kind)) throw HttpError.badRequest("Choose micro credit or business goal.");
+  return kind as LoanKind;
 }
 
-/** A loan goes to one active saver or one active group, never both. */
-async function checkBorrower(tx: Tx, product: Product, customerId: number | null, groupId: number | null) {
-  if ((customerId === null) === (groupId === null)) {
-    throw HttpError.badRequest("A loan goes to one saver or one group, not both.");
-  }
-  if (groupId !== null) {
-    if (product.holder === "individual") throw HttpError.badRequest(`${product.name} is for one saver, not a group.`);
-    const group = isId(groupId) ? await tx.get(byId(refs.groups, groupId)) : null;
-    if (!group) throw HttpError.notFound("That group does not exist.");
-    if (group.status !== "active") throw HttpError.badRequest("Only an active group can borrow.");
-    return group.name;
-  }
+/** The rate in force today. Read before the transaction: settings are not part of it. */
+const rateFor = (kind: LoanKind) => (kind === "business_goal" ? businessGoalRate() : microCreditRate());
+
+/** A loan goes to one active saver. */
+async function checkBorrower(tx: Tx, customerId: number) {
   const customer = isId(customerId) ? await tx.get(byId(refs.customers, customerId)) : null;
   if (!customer) throw HttpError.notFound("That saver does not exist.");
   if (customer.status !== "active") throw HttpError.badRequest("Only an active saver can apply for a loan.");
@@ -122,9 +117,8 @@ async function checkBorrower(tx: Tx, product: Product, customerId: number | null
 }
 
 export interface NewLoan {
-  product: string | number;
-  customerId: number | null;
-  groupId: number | null;
+  kind: unknown;
+  customerId: number;
   amount: number;
   termMonths: number;
   purpose: string | null;
@@ -137,21 +131,19 @@ export interface NewLoan {
 export async function createLoan(data: NewLoan, actorId: number) {
   const kyc = readKyc(data.kyc);
   if (data.termMonths > 255) throw HttpError.badRequest("That term is too long.");
+  const kind = kindOf(data.kind);
+  const rate = await rateFor(kind);
 
   return transaction(async (tx) => {
-    const product = await findProduct(tx, data.product);
-    if (product.family !== "credit") throw HttpError.badRequest(`${product.name} is not a credit product.`);
-    const borrower = await checkBorrower(tx, product, data.customerId, data.groupId);
-    const rate = rateFor(product);
+    const borrower = await checkBorrower(tx, data.customerId);
 
     const id = await tx.next("loans");
     const ref = reference("LN");
     tx.create(byId(refs.loans, id), {
       id,
       reference: ref,
-      productId: product.id,
+      kind,
       customerId: data.customerId,
-      groupId: data.groupId,
       amount: data.amount,
       interestRate: rate,
       termMonths: data.termMonths,
@@ -171,7 +163,7 @@ export async function createLoan(data: NewLoan, actorId: number) {
     });
     tx.audit(actorId, "loan.create", `loan:${id}`, {
       reference: ref,
-      product: product.code,
+      kind,
       borrower: requiredText(borrower),
       amount: data.amount,
       rate,
@@ -197,7 +189,7 @@ export async function saveLoanKyc(id: number, input: Readonly<Record<string, unk
   });
 }
 
-/** There is no rate to set here — it came from the product when the loan was raised. */
+/** There is no rate to set here — it was fixed when the loan was raised. */
 export async function approveLoan(id: number, actorId: number) {
   await transaction(async (tx) => {
     const loan = await lock(tx, id);

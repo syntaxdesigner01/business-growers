@@ -184,19 +184,22 @@ export function pinReset(name: string, pin: string): Mail {
 }
 
 /** The welcome note for a saver. It lists what they have opened — there is no daily amount to quote. */
-export function customerApproved(name: string, accounts: string[]): Mail {
-  const line = accounts.length === 0
-    ? "Your collector can start recording your savings straight away."
-    : `You have opened: ${accounts.join(", ")}.`;
+export function customerApproved(name: string, cards: { cardNo: string; dailyAmount: number }[]): Mail {
+  const line = cards.length === 0
+    ? "Your collector can open your card and start marking it straight away."
+    : `Your card ${cards.map((card) => `${card.cardNo} at ${naira(card.dailyAmount)} a day`).join(", ")} is ready.`;
   return {
     subject: "You're signed up — Business Growers",
     text:
       `Good news, ${name}! You are now signed up with Business Growers.\n\n${line}\n\n` +
-      `Save what you like, when you like. No fees — we only charge for the SMS alert.\n\nSmall small, e go gather.`,
+      `Pay your collector each day. On day 31 you collect 30 days of your money back.\n\nSmall small, e go gather.`,
     html: shell(
       "You’re all set",
-      `Good news, ${name}! You are signed up, and your collector can start recording your savings.`,
-      factsTable([...accounts.map((account): [string, string] => ["Account", account]), ["Charges", "None, apart from the SMS alert"]]),
+      `Good news, ${name}! You are signed up, and your collector can start marking your card.`,
+      factsTable([
+        ...cards.map((card): [string, string] => [card.cardNo, `${naira(card.dailyAmount)} a day · 31 days`]),
+        ["You collect", "30 days back on day 31"],
+      ]),
       appUrl("/"),
       "Visit our website",
     ),

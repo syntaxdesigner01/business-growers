@@ -8,6 +8,10 @@ import { post } from "./savings";
 
 // Offline sync for the collector app. The device makes each posting's reference, so sending the
 // same batch twice is safe: one already on the server is reported as a duplicate.
+//
+// A queued entry says which card and how many days. An older build's queue said an amount
+// instead; those are refused by name rather than guessed at, because guessing would mark the
+// wrong number of boxes.
 
 /** A device clock ahead of the server would post into the future, so that is clamped to now. */
 export function takenAt(value: unknown): string {
@@ -24,17 +28,19 @@ export async function syncPostings(queued: Record<string, unknown>[], collectorI
   for (const item of queued) {
     const reference = typeof item.reference === "string" && item.reference !== "" ? item.reference : null;
     try {
+      if (item.days === undefined && item.amount !== undefined) {
+        throw HttpError.badRequest("This was saved by an older version of the app. Update it and collect again.");
+      }
       const result = await post(
         {
-          accountId: Math.trunc(Number(item.account_id) || 0),
+          cardId: Math.trunc(Number(item.card_id) || 0),
           collectorId,
-          amount: Math.trunc(Number(item.amount) || 0),
+          days: Math.trunc(Number(item.days) || 0),
           method: item.method === "transfer" ? "transfer" : "cash",
           channel: "collector",
           postedAt: takenAt(item.posted_at),
           note: typeof item.note === "string" ? item.note : null,
           reference,
-          customerId: null,
         },
         collectorId,
       );
@@ -68,7 +74,9 @@ export async function snapshot(store: Store, collectorId: number, date: string) 
       target: collector.dailyTarget,
       market: market?.name ?? null,
     },
-    // No saver has a daily amount to add up, so the target is the collector's own.
+    // Still the collector's own figure. Every card has a daily amount now, so a round has a
+    // real target — the sum of the daily amounts on the round — but that comes from roundFor,
+    // which is rewritten with the rest of the repositories.
     round: {
       target: collector.dailyTarget,
       collected: await totalFor(date, collectorId),

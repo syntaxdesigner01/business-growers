@@ -3,14 +3,14 @@ import { HttpError } from "../api/errors";
 import type { Actor } from "../auth/types";
 import { normalisePhone } from "../config";
 import * as refs from "../data/refs";
-import type { Customer, KycRecord } from "../data/types";
+import type { Card, Customer, KycRecord } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
 import { code } from "../ids";
 import { queueEmail } from "../mail/queue";
 import { customerApproved } from "../mail/templates";
 import { now } from "../time";
 import { isId, mustExist, requiredText, text, whole } from "../validate";
-import { openWithin, type OpenAccount } from "./accounts";
+import { openWithin, type OpenCard } from "./cards";
 
 // Onboarding savers. A collector can only *request* a saver — the request sits as `pending`
 // until the office verifies it.
@@ -27,17 +27,10 @@ async function lock(tx: Tx, id: number): Promise<Customer> {
  * The welcome note, at the one moment a saver becomes active. Most savers have no email, so
  * it usually stays queued.
  */
-async function welcome(tx: Tx, customer: Customer, opened: { productId: number; termMonths: number }[], actorId: number) {
-  const named = await Promise.all(
-    opened.map(async (account) => {
-      const product = (await tx.get(byId(refs.products, account.productId)))!;
-      const term = product.terms.find((t) => t.termMonths === account.termMonths);
-      return { order: product.sortOrder, name: term ? `${product.name} · ${term.label}` : product.name };
-    }),
-  );
-  named.sort((a, b) => a.order - b.order);
+function welcome(tx: Tx, customer: Customer, opened: Card[], actorId: number) {
+  const cards = opened.map((card) => ({ cardNo: card.cardNo, dailyAmount: card.dailyAmount }));
   queueEmail(tx, { audience: `customer:${customer.id}`, to: customer.email, actorId }, () =>
-    customerApproved(customer.fullName, named.map((n) => n.name)),
+    customerApproved(customer.fullName, cards),
   );
 }
 
@@ -49,10 +42,10 @@ export interface NewCustomer {
   stall: string | null;
   trade: string | null;
   collectorId: number | null;
-  account: OpenAccount | null;
+  card: Omit<OpenCard, "customerId"> | null;
 }
 
-/** An account is optional: the office may open one in the same breath, or later. */
+/** A card is optional: the office may open one in the same breath, or later. */
 export async function createCustomer(data: NewCustomer, actor: Actor) {
   const byCollector = actor.role === "collector";
   const phone = normalisePhone(data.phone);
@@ -89,8 +82,8 @@ export async function createCustomer(data: NewCustomer, actor: Actor) {
     };
     tx.create(byId(refs.customers, id), customer);
 
-    const opened = !byCollector && data.account
-      ? [await openWithin(tx, { ...data.account, customerId: id, collectorId }, actor.id)]
+    const opened = !byCollector && data.card
+      ? [await openWithin(tx, { ...data.card, customerId: id, collectorId }, actor.id)]
       : [];
 
     tx.audit(actor.id, byCollector ? "customer.request" : "customer.create", `customer:${id}`, {
@@ -98,7 +91,7 @@ export async function createCustomer(data: NewCustomer, actor: Actor) {
       name: customer.fullName,
     });
     // A collector's request is welcomed when the office verifies it, not now.
-    if (!byCollector) await welcome(tx, customer, opened, actor.id);
+    if (!byCollector) welcome(tx, customer, opened, actor.id);
 
     return { id, code: customer.code, status: customer.status };
   });
@@ -108,12 +101,12 @@ export async function verifyCustomer(id: number, actorId: number): Promise<void>
   await transaction(async (tx) => {
     const customer = await lock(tx, id);
     if (customer.status !== "pending") throw HttpError.conflict("That saver has already been verified.");
-    const open = (await tx.query(refs.accounts().where("customerId", "==", id)))
-      .filter((account) => account.status === "active" || account.status === "matured");
+    const open = (await tx.query(refs.cards().where("customerId", "==", id)))
+      .filter((card) => card.status === "active");
     const stamp = now();
     tx.update(byId(refs.customers, id), { status: "active", approvedBy: actorId, approvedAt: stamp, updatedAt: stamp });
     tx.audit(actorId, "customer.verify", `customer:${id}`, { code: customer.code });
-    await welcome(tx, customer, open, actorId);
+    welcome(tx, customer, open, actorId);
   });
 }
 

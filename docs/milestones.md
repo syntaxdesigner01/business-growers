@@ -107,14 +107,29 @@ now returns the day whether it is still owed or already kept.
 - **`reopen` refuses a declined request.** The day has gone back, so the saver asks again
   rather than the office resurrecting a stale figure.
 
-### [ ] M5 — Loans, customers, sync
-- [ ] `services/loans.ts` — `kind` instead of `productId`, rate from settings, snapshotted
-- [ ] `services/customers.ts` — onboarding opens a first card
-- [ ] `services/sync.ts` — `card_id` + `days`, rejecting entries without days
-- [ ] `tests/loans.emulator.test.ts`
+### [x] M5 — Loans, customers, sync
+- [x] `services/loans.ts` — `kind` instead of `productId`, rate from settings, snapshotted;
+      group borrowers gone
+- [x] `services/customers.ts` — onboarding opens a first card
+- [x] `services/sync.ts` — `card_id` + `days`, refusing an older app's queue by name
+- [x] `mail/templates.ts` — `customerApproved` welcomes a card, not a list of products
+- [x] `tests/loans.emulator.test.ts`
 
 **Done when:** a loan takes its rate from settings and changing that setting afterwards does
 not re-price it.
+**Status: done.** 9 loan + 26 earlier emulator tests, 74 unit tests, lint clean.
+
+*Decided here:*
+- **A stale offline queue is refused by name, not guessed at.** An entry carrying `amount`
+  but no `days` returns "saved by an older version of the app" rather than being converted —
+  guessing would mark the wrong number of boxes. The localStorage key still needs bumping in
+  phase 2 so those entries are dropped rather than retried forever.
+- **The rate is read before the transaction**, since settings are not part of it, and copied
+  onto the loan — the same guarantee the product catalogue used to give.
+
+*Deferred to M6:* the collector round still shows the collector's own `dailyTarget`. The real
+target — the daily amounts of the cards on the round — needs `roundFor`, which is rewritten
+with the repositories.
 
 ### [ ] M6 — The API surface
 - [ ] `repositories/cards.ts` (replacing `repositories/accounts.ts`), `postings`, `money`,
