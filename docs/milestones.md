@@ -237,7 +237,7 @@ rendered it nowhere — a failed collection looked like nothing at all. It shows
 `const postings`, which shadows the collection ref the same function calls three lines above —
 a temporal dead zone error that surfaced only as a failed request, never as a stack trace.
 
-### [ ] M10 — The brand migration
+### [x] M10 — The brand migration
 - [ ] Console palette as custom properties in `Admin.css` / `Collector.css`, mapped to the
       landing page's gold/black/cream (`site.css`, `base.css` `:root`)
 - [ ] The ~10 green/navy hexes replaced with `var(--…)`; the TSX colour maps
@@ -247,6 +247,21 @@ a temporal dead zone error that surfaced only as a failed request, never as a st
 
 **Done when:** grep finds none of the old hexes in `Admin.css` or `Collector.css`, and the
 console reads as the same brand as the landing page. Fonts do not change.
+**Status: done.** No colour with a green bias remains in either stylesheet or either view —
+checked by channel (green above red and blue), not against a list, which is what caught the
+near-neutral tints a list would have missed. 74 unit, 102 emulator tests, smoke all clear.
+
+*Done rule-aware, not as a find-and-replace.* A green behind white text is a primary surface:
+those 37 rules became **gold with ink text**, because gold is light and white on it does not
+carry. A blind hex swap would have produced white-on-gold everywhere.
+
+*Fixed while looking at it:* the card dialogs had borrowed `zd-h029b413` — which is the **danger
+alert** style, red on pink. The box strip was rendering as an error panel. There is now a plain
+`.zd-dialog`, and the modal scrim's navy went to ink.
+
+*Decided here:* a selected chip or pill is **ink with cream text**, not gold with white. Deep
+gold behind white is 4.3:1, which fails AA at 14px. Recorded in `design_architecture.md`, whose
+green token table is now marked as history with a was/is mapping beside it.
 
 ### [ ] M11 — The logo
 - [ ] Sidebar and collector point at `/assets/img/site/logo.png`
