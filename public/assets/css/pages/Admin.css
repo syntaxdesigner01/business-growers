@@ -2262,8 +2262,9 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 }
 
 .zd-h83366e4 {
-  width: 28px;
+  width: 32px;
   height: 28px;
+  object-fit: contain;
 }
 
 .zd-h8402103 {

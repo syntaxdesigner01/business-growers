@@ -263,11 +263,18 @@ alert** style, red on pink. The box strip was rendering as an error panel. There
 gold behind white is 4.3:1, which fails AA at 14px. Recorded in `design_architecture.md`, whose
 green token table is now marked as history with a was/is mapping beside it.
 
-### [ ] M11 — The logo
+### [x] M11 — The logo
 - [ ] Sidebar and collector point at `/assets/img/site/logo.png`
 - [ ] A correctly sized asset rather than the 80–104px site lock-up squashed into a 38px box
 
 **Done when:** the console header matches the landing page's mark.
+**Status: done.** The sidebar, the collector's side nav and phone header, and the email preview
+all load `/assets/img/site/logo.png`. Every box that holds a mark gained `object-fit: contain`
+and a little width, so the 410×360 lock-up is never stretched.
+
+*Pre-existing bug fixed here:* both sign-in pages had been holding the same 410×360 image in a
+**40×40 square** since they were written. Squashed all along, on the two pages a new saver and
+every staff member sees first.
 
 ### [ ] M12 — A door each: super admin, staff, collector
 

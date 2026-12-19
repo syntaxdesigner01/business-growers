@@ -211,8 +211,11 @@
 }
 
 .zd-h2351638 {
-  width: 38px;
+  /* The mark is 410x360, so the box fits it rather than stretching it to a square. */
+  width: 44px;
   height: 38px;
+  object-fit: contain;
+  object-position: left center;
   display: block;
 }
 
@@ -1272,8 +1275,10 @@
 }
 
 .zd-hf80103e {
-  width: 40px;
+  /* Was a 40px square holding a 410x360 image: squashed since the day it was written. */
+  width: 46px;
   height: 40px;
+  object-fit: contain;
   display: block;
 }
 

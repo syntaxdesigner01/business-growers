@@ -338,7 +338,7 @@ class Component extends DCLogic {
 
 export default createView(Component, (v) => (
 <>
-<div className="zd-shell zd-h3ac6f1f"><aside className="zd-only-wide zd-sidenav zd-heb44b0b"><div className="zd-h358cda1"><img className="zd-h2351638" src="/assets/img/logo.png" alt="Business Growers logo" />
+<div className="zd-shell zd-h3ac6f1f"><aside className="zd-only-wide zd-sidenav zd-heb44b0b"><div className="zd-h358cda1"><img className="zd-h2351638" src="/assets/img/site/logo.png" alt="Business Growers logo" />
 <span className="zd-col"><span className="zd-h2ddde6b">{"Business Growers"}</span>
 <span className="zd-ha7449c0">{"Collector"}</span></span></div>
 <button className="zd-h6541bea" type="button" onClick={E(v.openCollect)}>{"Collect money"}
@@ -360,7 +360,7 @@ export default createView(Component, (v) => (
 <div className="zd-shell-main">{" "}
 {T(v.isToday) ? (<><div className="zd-col"><div className="zd-h54c0ef1"><img className="zd-h178a115" src="/assets/img/market-woman-stall.jpg" alt="" />
 <div className="zd-h04d2177"></div>
-<div className="zd-h5f88678"><div className="zd-row-c-10"><img className="zd-h847b8a7" src="/assets/img/logo.png" alt="Business Growers logo" />
+<div className="zd-h5f88678"><div className="zd-row-c-10"><img className="zd-h847b8a7" src="/assets/img/site/logo.png" alt="Business Growers logo" />
 <span className="zd-h45375d0">{"Business Growers"}</span>
 <button className="zd-h13803c5" type="button" onClick={E(v.goTab?.payouts)} aria-label="Things to deliver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"></path></svg>
 {T(v.hasPay) ? (<><span className="zd-h0f68737"></span></>) : null}</button>

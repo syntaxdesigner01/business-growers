@@ -1567,7 +1567,7 @@ class Component extends DCLogic {
 export default createView(Component, (v) => (
 <>
 <div className="zd-h7914f75">{T(v.navOpen) ? (<><div className="zd-only-narrow zd-adm-scrim" onClick={E(v.closeNav)}></div></>) : null}
-<aside className={A(v.navCls)}><div className="zd-h358cda1"><img className="zd-h2351638" src="/assets/img/logo.png" alt="Business Growers logo" />
+<aside className={A(v.navCls)}><div className="zd-h358cda1"><img className="zd-h2351638" src="/assets/img/site/logo.png" alt="Business Growers logo" />
 {" "}
 <span className="zd-h2ddde6b">{"Business Growers"}</span></div>
 <label className="zd-hfa11101"><span className="zd-hbd1f1da"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
@@ -2935,7 +2935,7 @@ export default createView(Component, (v) => (
 <span><span className="zd-ink-muted">{"To"}</span>
 {" grace.nwankwo@example.com"}</span>
 <span className="zd-h4ef4ebf">{`${S(v.cmPreviewSubj)}`}</span></div>
-<div className="zd-hf947062"><img className="zd-h83366e4" src="/assets/img/logo.png" alt="" />
+<div className="zd-hf947062"><img className="zd-h83366e4" src="/assets/img/site/logo.png" alt="" />
 <span className="zd-hbf2286c">{"Business Growers"}</span></div>
 <div className="zd-hf50f446">{`${S(v.cmPreview)}`}</div>
 <div className="zd-h14060a0">{"Small small, e go gather."}</div></div></>) : null}</aside></div>
