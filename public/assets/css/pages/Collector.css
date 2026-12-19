@@ -2093,3 +2093,28 @@ input:focus,select:focus{outline:2px solid #3DB54A;outline-offset:1px} a{color:#
 .zd-toast button {
   pointer-events: auto;
 }
+
+/* The days stepper: a collector marks boxes, not naira. Big targets for a thumb in a market. */
+.zd-days-step { display: flex; align-items: center; gap: 10px; }
+.zd-days-btn {
+  flex: none; width: 48px; height: 48px; border-radius: 12px;
+  border: 1px solid #DDE3EA; background: #FFFFFF; color: #0B1F3A;
+  font: inherit; font-size: 22px; font-weight: 700; cursor: pointer;
+}
+.zd-days-btn:active { background: #F4F7F5; }
+.zd-days-input { flex: 1; text-align: center; font-size: 20px; font-weight: 700; }
+.zd-days-total { font-size: 15px; font-weight: 600; color: #0E5E3F; }
+.zd-days-bad { font-size: 13px; font-weight: 600; color: #B42318; }
+
+/* Anything that went wrong, said where the collector will see it. Every failure already set
+   this message; until now nothing rendered it, so a failed collection looked like nothing. */
+.zd-col-error {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; background: #FDECEA; color: #B42318;
+  font-size: 14px; font-weight: 600;
+}
+.zd-col-error span { flex: 1; }
+.zd-col-error-x {
+  flex: none; border: 0; background: transparent; color: inherit;
+  font: inherit; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px;
+}

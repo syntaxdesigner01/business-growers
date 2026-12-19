@@ -165,9 +165,10 @@ function withSession(method: string, path: string, body?: unknown, params?: Reco
 // reference generated on the device, then pushed to POST /api/sync later. The server keys on
 // that reference, so sending a batch twice is harmless.
 
-// A fresh store name for the account-based posting shape, so an old queued row (customer_id and
-// days_covered, no account_id) is never resurrected to fail at sync with a confusing error.
-const DB_NAME = "zion-delight-v2";
+// A fresh store name every time the queued shape changes, so a row written by an older build is
+// never resurrected to fail at sync. v3 carries {card_id, days}; v2 carried {account_id, amount},
+// which the server now refuses by name rather than guessing how many boxes it meant.
+const DB_NAME = "zion-delight-v3";
 const STORE = "postings";
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -206,7 +207,7 @@ function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequ
     .catch(() => null);
 }
 
-const LOCAL_KEY = "zd-queue-v2";
+const LOCAL_KEY = "zd-queue-v3";
 
 function localRows(): Json[] {
   try {
