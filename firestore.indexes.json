@@ -1,41 +1,245 @@
 {
   "indexes": [
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "postedAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "collectorId", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "customerId", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "accountId", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "productId", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "postedDay", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "accountId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "customerId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" },
-      { "fieldPath": "postedAt", "order": "DESCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "postedDay", "order": "ASCENDING" },
-      { "fieldPath": "amount", "order": "ASCENDING" } ] },
-    { "collectionGroup": "postings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "collectorId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" },
-      { "fieldPath": "postedDay", "order": "ASCENDING" }, { "fieldPath": "amount", "order": "ASCENDING" } ] },
-    { "collectionGroup": "messages", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "channel", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
-    { "collectionGroup": "messages", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "createdAt", "order": "ASCENDING" }, { "fieldPath": "units", "order": "ASCENDING" } ] }
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "id",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "id",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "collectorId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "id",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "customerId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "id",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cardId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "id",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "postedDay",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "id",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cardId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "customerId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedDay",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "amount",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "collectorId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedDay",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "amount",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "channel",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "units",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "commissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "takenAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "cardId",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "postings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cardId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postedAt",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "id",
+          "order": "ASCENDING"
+        }
+      ]
+    }
   ],
   "fieldOverrides": []
 }

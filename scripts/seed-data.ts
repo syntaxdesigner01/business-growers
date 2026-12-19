@@ -1,316 +1,460 @@
-// The demo database. seed-fixture.json is an export of the PHP app's own MySQL after loading
-// database/schema.sql and database/seed.sql, so both start from exactly the same records,
-// including the password and PIN hashes. Dates are moved forward so the history always
-// ends today, as seed.sql's CURDATE() arithmetic did.
-import { readFileSync } from "node:fs";
+// The demo database, generated rather than transcribed. It builds a co-op mid-life: savers on
+// cards at different daily amounts and different points in their 31 days, one card a single box
+// from rolling, one that has already rolled, a saver holding three at once, money waiting on
+// approval and a reversal on the record.
+//
+// The staff password and PIN hashes are the ones the README documents, kept here so the
+// documented sign-ins keep working. Everything else is made up here.
 import type { Firestore } from "firebase-admin/firestore";
 
-type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const CYCLE_DAYS = 31;
+const MIN_DAILY = 200;
 
-function fixture(): Record<string, Row[]> & { captured_on: string } {
-  return JSON.parse(readFileSync(new URL("./seed-fixture.json", import.meta.url), "utf8"));
-}
+// bcrypt of "super12345", "admin12345" and PIN "1234" — see README.md.
+const SUPER_HASH = "$2y$12$eNf4LTGqR86CwrlP9V0YAOKEsWPJ/UoNLElNnTCRW1x/5v7KRCKv6";
+const ADMIN_HASH = "$2y$12$Oe/6lza7D3RiY1FWGD5NsutbUYWbLt2tEh/cKpo9zxbUKbr3cXW2O";
+const PIN_HASH = "$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u";
 
 const lagosToday = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
+const at = (date: string, time = "09:15:00") => `${date} ${time}`;
+const back = (from: string, days: number) =>
+  new Date(Date.parse(`${from}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 
 /** The key format of uniques/ — the same as unique() in lib/server/data/refs.ts. */
 const uniqueKey = (kind: string, value: string) => `${kind}:${encodeURIComponent(value.trim().toLowerCase())}`;
+const code = (kind: string, n: number) => `BG-${kind}-${String(n).padStart(4, "0")}`;
+const reference = (prefix: string, date: string, n: number) =>
+  `${prefix}-${date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}-DEMO${String(n).padStart(4, "0")}`;
 
-const highest = (rows: Row[], column = "id") =>
-  rows.reduce((max, row) => Math.max(max, Number(String(row[column]).replace(/^\D+-\D+-/, ""))), 0);
+const MARKETS = [
+  { id: 1, name: "Balogun Market", lga: "Lagos Island" },
+  { id: 2, name: "Oyingbo Market", lga: "Lagos Mainland" },
+  { id: 3, name: "Mile 12 Market", lga: "Kosofe" },
+  { id: 4, name: "Ojuwoye Market", lga: "Mushin" },
+  { id: 5, name: "Ladipo Market", lga: "Mushin" },
+  { id: 6, name: "Idumota Market", lga: "Lagos Island" },
+];
+
+const STAFF = [
+  { id: 1, role: "super_admin", name: "Admin Super", email: "superadmin", phone: "08030000001", market: null, target: 0 },
+  { id: 2, role: "admin", name: "Oluwaseun Adeyemi", email: "admin", phone: "08030000002", market: null, target: 0 },
+  { id: 3, role: "collector", name: "Ifunanya Q. Ezieke", email: "ifunanya", phone: "08030000003", market: 1, target: 110_000 },
+  { id: 4, role: "collector", name: "NiceZ Brad", email: "nicez", phone: "08030000004", market: 2, target: 80_000 },
+  { id: 5, role: "collector", name: "Tunde Adewale", email: "tunde", phone: "08030000005", market: 3, target: 90_000 },
+  { id: 6, role: "collector", name: "Chioma Okafor", email: "chioma", phone: "08030000006", market: 4, target: 60_000 },
+  { id: 7, role: "collector", name: "Musa Bello", email: "musa", phone: "08030000007", market: 5, target: 75_000 },
+  { id: 8, role: "admin", name: "Kemi Nnamdi", email: "kemi", phone: "08030000008", market: null, target: 0 },
+];
+
+const PERMISSIONS: Record<string, Record<string, boolean>> = {
+  super_admin: {
+    approve_loans: true, approve_postings: true, approve_withdrawals: true, confirm_remittance: true,
+    edit_settings: true, manage_staff: true, open_cards: true, send_messages: true, verify_savers: true,
+  },
+  admin: {
+    approve_loans: false, approve_postings: true, approve_withdrawals: true, confirm_remittance: true,
+    edit_settings: false, manage_staff: false, open_cards: true, send_messages: true, verify_savers: true,
+  },
+  collector: { hand_in_cash: true, open_cards: false, post_collections: true, request_new_saver: true },
+};
+
+const SAVERS = [
+  { name: "Adaeze Okonkwo", trade: "Tomatoes", stall: "A07", market: 2, collector: 4 },
+  { name: "Ngozi Eze", trade: "Pepper", stall: "B12", market: 1, collector: 3 },
+  { name: "Fatima Yusuf", trade: "Rice", stall: "C03", market: 1, collector: 3 },
+  { name: "Emeka Nwosu", trade: "Plantain", stall: "D21", market: 1, collector: 3 },
+  { name: "Bisi Adebayo", trade: "Tailoring", stall: "E09", market: 1, collector: 3 },
+  { name: "Chinedu Obi", trade: "Yam", stall: "F14", market: 1, collector: 3 },
+  { name: "Halima Sani", trade: "Fish", stall: "G02", market: 2, collector: 4 },
+  { name: "Tope Ogunleye", trade: "Fabric", stall: "H18", market: 2, collector: 4 },
+  { name: "Uche Nnaji", trade: "Phone repairs", stall: "J05", market: 2, collector: 4 },
+  { name: "Aisha Lawal", trade: "Groundnut", stall: "K11", market: 3, collector: 5 },
+  { name: "Segun Falade", trade: "Palm oil", stall: "L07", market: 3, collector: 5 },
+  { name: "Grace Umeh", trade: "Vegetables", stall: "M20", market: 3, collector: 5 },
+  { name: "Ibrahim Danjuma", trade: "Meat", stall: "N04", market: 4, collector: 6 },
+  { name: "Blessing Agu", trade: "Provisions", stall: "P16", market: 4, collector: 6 },
+  { name: "Yemi Shodipo", trade: "Shoes", stall: "Q08", market: 5, collector: 7 },
+  { name: "Zainab Bello", trade: "Spices", stall: "R13", market: 5, collector: 7 },
+  { name: "Obinna Eze", trade: "Electronics", stall: "S01", market: 5, collector: 7 },
+  { name: "Folake Ajayi", trade: "Bread", stall: "T19", market: 2, collector: 4 },
+  // Waiting on the office — the Onboarding screen needs something to verify.
+  { name: "Kelechi Oduya", trade: "Cassava", stall: "U06", market: 1, collector: 3, pending: true },
+  { name: "Maryam Idris", trade: "Beans", stall: "V10", market: 3, collector: 5, pending: true },
+];
+
+/**
+ * Each card the demo needs. `daysPaid` is what has been approved; a card at CYCLE_DAYS - 1 is
+ * the one to use by hand for watching a roll happen.
+ */
+const CARDS: { saver: number; daily: number; daysPaid: number; note?: string; rolled?: boolean }[] = [
+  { saver: 1, daily: 1000, daysPaid: 30, note: "One box from rolling — approve one more to watch it roll." },
+  { saver: 1, daily: 200, daysPaid: 0, note: "Opened today, nothing on it yet." },
+  { saver: 2, daily: 500, daysPaid: 18 },
+  { saver: 3, daily: 1000, daysPaid: 7 },
+  { saver: 4, daily: 5000, daysPaid: 24 },
+  { saver: 5, daily: 200, daysPaid: 3 },
+  { saver: 6, daily: 1000, daysPaid: 12 },
+  { saver: 7, daily: 500, daysPaid: 29 },
+  { saver: 8, daily: 2000, daysPaid: 15 },
+  { saver: 9, daily: 1000, daysPaid: 1 },
+  { saver: 10, daily: 500, daysPaid: 22 },
+  { saver: 11, daily: 1000, daysPaid: 9 },
+  { saver: 12, daily: 200, daysPaid: 31, rolled: true, note: "Finished and rolled — the co-op kept one day." },
+  { saver: 13, daily: 5000, daysPaid: 6 },
+  { saver: 14, daily: 1000, daysPaid: 27 },
+  { saver: 15, daily: 500, daysPaid: 14 },
+  { saver: 16, daily: 1000, daysPaid: 4 },
+  { saver: 17, daily: 2000, daysPaid: 20 },
+  { saver: 18, daily: 1000, daysPaid: 11 },
+  // One saver running three at once, each counting on its own.
+  { saver: 2, daily: 1000, daysPaid: 5 },
+  { saver: 2, daily: 5000, daysPaid: 25 },
+];
 
 export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> {
-  const data = fixture();
-  const shift = Math.round((Date.parse(asOf) - Date.parse(data.captured_on)) / 86_400_000);
-  const date = (value: string | null): string | null => {
-    if (value === null) return null;
-    const moved = new Date(Date.parse(`${value.slice(0, 10)}T00:00:00Z`) + shift * 86_400_000);
-    return moved.toISOString().slice(0, 10) + value.slice(10);
-  };
-
   const writes: [string, string, object][] = [];
   const put = (collection: string, id: string | number, document: object) =>
     writes.push([collection, String(id), document]);
+  const stamp = at(asOf, "08:00:00");
 
-  for (const m of data.markets) {
-    put("markets", m.id, { id: m.id, name: m.name, lga: m.lga, state: m.state });
-    put("uniques", uniqueKey("market-name", m.name), { marketId: m.id });
+  for (const market of MARKETS) {
+    put("markets", market.id, { id: market.id, name: market.name, lga: market.lga, state: "Lagos" });
+    put("uniques", uniqueKey("market-name", market.name), { marketId: market.id });
   }
 
-  for (const s of data.staff) {
-    put("staff", s.id, {
-      id: s.id,
-      staffCode: s.staff_code,
-      fullName: s.full_name,
-      phone: s.phone,
-      email: s.email,
-      role: s.role,
-      marketId: s.market_id,
-      dailyTarget: s.daily_target,
-      status: s.status,
-      passwordHash: s.password_hash,
-      pinHash: s.pin_hash,
-      lastLoginAt: date(s.last_login_at),
-      createdAt: date(s.created_at),
-      deletedAt: date(s.deleted_at),
+  for (const person of STAFF) {
+    const email = `${person.email}@businessgrowers.local`;
+    put("staff", person.id, {
+      id: person.id,
+      staffCode: code("S", person.id),
+      fullName: person.name,
+      phone: person.phone,
+      email,
+      role: person.role,
+      marketId: person.market,
+      dailyTarget: person.target,
+      status: "active",
+      passwordHash: person.role === "collector" ? null : person.id === 1 ? SUPER_HASH : ADMIN_HASH,
+      pinHash: person.role === "collector" ? PIN_HASH : null,
+      lastLoginAt: null,
+      createdAt: stamp,
+      deletedAt: null,
     });
-    put("uniques", uniqueKey("staff-email", s.email), { staffId: s.id });
-    put("uniques", uniqueKey("staff-phone", s.phone), { staffId: s.id });
-  }
-
-  const latest = (rows: Row[]) =>
-    rows.filter((p) => p.status !== "reversed").map((p) => date(p.posted_at)!).sort().at(-1) ?? null;
-
-  for (const c of data.customers) {
-    put("customers", c.id, {
-      id: c.id,
-      code: c.customer_code,
-      fullName: c.full_name,
-      phone: c.phone,
-      email: c.email,
-      marketId: c.market_id,
-      stall: c.stall,
-      trade: c.trade,
-      collectorId: c.collector_id,
-      status: c.status,
-      requestedBy: c.requested_by,
-      approvedBy: c.approved_by,
-      approvedAt: date(c.approved_at),
-      createdAt: date(c.created_at),
-      updatedAt: date(c.updated_at),
-      lastPostedAt: latest(data.postings.filter((p) => p.customer_id === c.id)),
+    put("uniques", uniqueKey("staff-email", email), { staffId: person.id });
+    put("uniques", uniqueKey("staff-phone", person.phone), { staffId: person.id });
+    put("staff_kyc", person.id, {
+      staff_id: person.id, nin: null, state_of_origin: "Lagos", lga_of_origin: null,
+      state_of_residence: "Lagos", home_address: null, photo_path: null,
     });
   }
 
-  for (const g of data.saving_groups) {
-    put("saving_groups", g.id, {
-      id: g.id,
-      code: g.group_code,
-      name: g.name,
-      kind: g.kind,
-      marketId: g.market_id,
-      contactName: g.contact_name,
-      contactPhone: g.contact_phone,
-      collectorId: g.collector_id,
-      status: g.status,
-      approvedBy: g.approved_by,
-      approvedAt: date(g.approved_at),
-      createdAt: date(g.created_at),
-      members: Object.fromEntries(
-        data.group_members
-          .filter((m) => m.group_id === g.id)
-          .map((m) => [
-            String(m.customer_id),
-            { role: m.role, joinedOn: date(m.joined_on), leftOn: date(m.left_on), addedBy: m.added_by },
-          ]),
-      ),
+  for (const [role, allowed] of Object.entries(PERMISSIONS)) put("role_permissions", role, allowed);
+
+  SAVERS.forEach((saver, index) => {
+    const id = index + 1;
+    const phone = `0803100${String(1000 + id).slice(-4)}`;
+    put("customers", id, {
+      id,
+      code: code("C", id),
+      fullName: saver.name,
+      phone,
+      email: null,
+      marketId: saver.market,
+      stall: saver.stall,
+      trade: saver.trade,
+      collectorId: saver.collector,
+      status: saver.pending ? "pending" : "active",
+      requestedBy: saver.pending ? saver.collector : null,
+      approvedBy: saver.pending ? null : 2,
+      approvedAt: saver.pending ? null : stamp,
+      createdAt: stamp,
+      updatedAt: stamp,
+      lastPostedAt: null,
     });
-    put("uniques", uniqueKey("group-name", g.name), { groupId: g.id });
+    put("uniques", uniqueKey("customer-phone", phone), { customerId: id });
+  });
+
+  // ---- cards, and the postings that filled them ----
+  let cardId = 0;
+  let cardNo = 0;
+  let postingNo = 0;
+  const lastPaid = new Map<number, string>();
+
+  for (const plan of CARDS) {
+    cardId += 1;
+    cardNo += 1;
+    const id = cardId;
+    const saver = SAVERS[plan.saver - 1];
+    const openedOn = back(asOf, Math.max(plan.daysPaid, 1) + 2);
+    const complete = plan.daysPaid >= CYCLE_DAYS;
+
+    // One posting per week of saving, so a card's history looks collected, not generated.
+    let filled = 0;
+    while (filled < plan.daysPaid) {
+      const days = Math.min(plan.daysPaid - filled, filled === 0 ? 1 : 5);
+      postingNo += 1;
+      const postedDay = back(asOf, Math.max(0, plan.daysPaid - filled - 1));
+      const postedAt = at(postedDay, "10:30:00");
+      put("postings", reference("SAV", postedDay, postingNo), {
+        id: Date.now() * 1000 + postingNo,
+        reference: reference("SAV", postedDay, postingNo),
+        cardId: id,
+        customerId: plan.saver,
+        collectorId: saver.collector,
+        days,
+        dailyAmount: plan.daily,
+        amount: days * plan.daily,
+        method: "cash",
+        channel: "collector",
+        postedAt,
+        postedDay,
+        syncedAt: postedAt,
+        status: "approved",
+        approvedBy: 2,
+        note: null,
+      });
+      lastPaid.set(id, postedAt);
+      if ((lastPaid.get(-plan.saver) ?? "") < postedAt) lastPaid.set(-plan.saver, postedAt);
+      filled += days;
+    }
+
+    put("cards", id, {
+      id,
+      cardNo: code("K", cardNo),
+      customerId: plan.saver,
+      dailyAmount: plan.daily,
+      cycleDays: CYCLE_DAYS,
+      daysPaid: plan.daysPaid,
+      withdrawnAmount: 0,
+      commissionAmount: complete ? plan.daily : 0,
+      commissionTakenAt: complete ? at(asOf, "07:00:00") : null,
+      status: complete ? "completed" : "active",
+      openedOn,
+      completedOn: complete ? asOf : null,
+      rolledFromCardId: null,
+      rolledToCardId: null,
+      collectorId: saver.collector,
+      note: plan.note ?? null,
+      createdBy: 2,
+      closedAt: null,
+      closedBy: null,
+      createdAt: at(openedOn, "08:30:00"),
+      updatedAt: stamp,
+      lastPaidAt: lastPaid.get(id) ?? null,
+    });
+
+    if (complete) {
+      put("commissions", id, {
+        cardId: id,
+        customerId: plan.saver,
+        collectorId: saver.collector,
+        dailyAmount: plan.daily,
+        daysPaid: plan.daysPaid,
+        amount: plan.daily,
+        reason: "cycle_complete",
+        withdrawalId: null,
+        takenAt: at(asOf, "07:00:00"),
+        takenBy: null,
+      });
+      // The card it rolled into, empty and ready.
+      cardId += 1;
+      cardNo += 1;
+      put("cards", cardId, {
+        id: cardId,
+        cardNo: code("K", cardNo),
+        customerId: plan.saver,
+        dailyAmount: plan.daily,
+        cycleDays: CYCLE_DAYS,
+        daysPaid: 0,
+        withdrawnAmount: 0,
+        commissionAmount: 0,
+        commissionTakenAt: null,
+        status: "active",
+        openedOn: asOf,
+        completedOn: null,
+        rolledFromCardId: id,
+        rolledToCardId: null,
+        collectorId: saver.collector,
+        note: null,
+        createdBy: null,
+        closedAt: null,
+        closedBy: null,
+        createdAt: at(asOf, "07:00:00"),
+        updatedAt: at(asOf, "07:00:00"),
+        lastPaidAt: null,
+      });
+      writes.find(([c, key]) => c === "cards" && key === String(id))![2] = {
+        ...(writes.find(([c, key]) => c === "cards" && key === String(id))![2] as object),
+        rolledToCardId: cardId,
+      };
+    }
   }
 
-  for (const p of data.products) {
-    put("products", p.id, {
-      id: p.id,
-      code: p.code,
-      name: p.name,
-      family: p.family,
-      holder: p.holder,
-      requiresTerm: Boolean(p.requires_term),
-      hasTarget: Boolean(p.has_target),
-      withdrawAtWill: Boolean(p.withdraw_at_will),
-      allowRollover: Boolean(p.allow_rollover),
-      blurb: p.blurb,
-      sortOrder: p.sort_order,
-      active: Boolean(p.active),
-      terms: data.product_terms
-        .filter((t) => t.product_id === p.id)
-        .sort((a, b) => a.sort_order - b.sort_order)
-        .map((t) => ({ termMonths: t.term_months, ratePct: t.rate_pct, label: t.label, sortOrder: t.sort_order })),
-    });
-  }
+  SAVERS.forEach((_, index) => {
+    const id = index + 1;
+    const seen = lastPaid.get(-id);
+    if (!seen) return;
+    const row = writes.find(([c, key]) => c === "customers" && key === String(id))!;
+    row[2] = { ...(row[2] as object), lastPostedAt: seen };
+  });
 
-  for (const p of data.packages) {
-    put("packages", p.id, {
-      id: p.id,
-      name: p.name,
-      dailyAmount: p.daily_amount,
-      daysTotal: p.days_total,
-      active: Boolean(p.active),
-      items: data.package_items
-        .filter((i) => i.package_id === p.id)
-        .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
-        .map((i) => ({ id: i.id, item: i.item, quantity: i.quantity })),
+  // Waiting on the office: today's round, not yet approved.
+  const today = asOf;
+  [3, 6, 9].forEach((cardIndex, n) => {
+    postingNo += 1;
+    const card = CARDS[cardIndex - 1];
+    const saver = SAVERS[card.saver - 1];
+    put("postings", reference("SAV", today, postingNo), {
+      id: Date.now() * 1000 + postingNo,
+      reference: reference("SAV", today, postingNo),
+      cardId: cardIndex,
+      customerId: card.saver,
+      collectorId: saver.collector,
+      days: n + 1,
+      dailyAmount: card.daily,
+      amount: (n + 1) * card.daily,
+      method: "cash",
+      channel: "collector",
+      postedAt: at(today, "11:00:00"),
+      postedDay: today,
+      syncedAt: at(today, "11:05:00"),
+      status: "pending",
+      approvedBy: null,
+      note: null,
     });
-  }
+  });
 
-  const productOf = new Map<number, number>();
-  for (const a of data.accounts) {
-    productOf.set(a.id, a.product_id);
-    put("accounts", a.id, {
-      id: a.id,
-      accountNo: a.account_no,
-      productId: a.product_id,
-      customerId: a.customer_id,
-      groupId: a.group_id,
-      packageId: a.package_id,
-      termMonths: a.term_months,
-      ratePct: a.rate_pct,
-      targetAmount: a.target_amount,
-      principal: a.principal,
-      balance: a.balance,
-      interestPaid: a.interest_paid,
-      openedOn: date(a.opened_on),
-      maturesOn: date(a.matures_on),
-      status: a.status,
-      rolledFromAccountId: a.rolled_from_account_id,
-      collectorId: a.collector_id,
-      note: a.note,
-      createdBy: a.created_by,
-      closedAt: date(a.closed_at),
-      closedBy: a.closed_by,
-      createdAt: date(a.created_at),
-      updatedAt: date(a.updated_at),
-      lastPaidAt: latest(data.postings.filter((p) => p.account_id === a.id)),
-    });
-  }
+  // One that was taken back, so the ledger has a reversal on it.
+  postingNo += 1;
+  const reversedDay = back(asOf, 4);
+  put("postings", reference("SAV", reversedDay, postingNo), {
+    id: Date.now() * 1000 + postingNo,
+    reference: reference("SAV", reversedDay, postingNo),
+    cardId: 3,
+    customerId: CARDS[2].saver,
+    collectorId: SAVERS[CARDS[2].saver - 1].collector,
+    days: 2,
+    dailyAmount: CARDS[2].daily,
+    amount: 2 * CARDS[2].daily,
+    method: "cash",
+    channel: "collector",
+    postedAt: at(reversedDay, "12:00:00"),
+    postedDay: reversedDay,
+    syncedAt: at(reversedDay, "12:00:00"),
+    status: "reversed",
+    approvedBy: 2,
+    note: "Counted twice on the round.",
+  });
 
-  for (const p of data.postings) {
-    const postedAt = date(p.posted_at)!;
-    put("postings", p.reference, {
-      id: p.id,
-      reference: p.reference,
-      accountId: p.account_id,
-      productId: productOf.get(p.account_id),
-      customerId: p.customer_id,
-      groupId: p.group_id,
-      collectorId: p.collector_id,
-      amount: p.amount,
-      method: p.method,
-      channel: p.channel,
-      postedAt,
-      postedDay: postedAt.slice(0, 10),
-      syncedAt: date(p.synced_at),
-      status: p.status,
-      approvedBy: p.approved_by,
-      note: p.note,
-    });
-  }
-
-  for (const w of data.withdrawals) {
-    put("withdrawals", w.id, {
-      id: w.id,
-      reference: w.reference,
-      accountId: w.account_id,
-      customerId: w.customer_id,
-      groupId: w.group_id,
-      kind: w.kind,
-      amount: w.amount,
-      interestAmount: w.interest_amount,
-      method: w.method,
-      bankName: w.bank_name,
-      bankAccountNo: w.account_no,
-      requestedBy: w.requested_by,
-      status: w.status,
-      noticeAt: date(w.notice_at),
-      payableFrom: date(w.payable_from),
-      decidedBy: w.decided_by,
-      decidedAt: date(w.decided_at),
-      createdAt: date(w.created_at),
-    });
-  }
-
-  for (const l of data.loans) {
-    const kyc = data.loan_kyc.find((k) => k.loan_id === l.id);
+  // ---- loans ----
+  const loans = [
+    { id: 1, kind: "micro_credit", customer: 2, amount: 150_000, rate: 4, term: 6, status: "active" },
+    { id: 2, kind: "business_goal", customer: 8, amount: 400_000, rate: 50, term: 12, status: "pending" },
+  ];
+  for (const l of loans) {
     put("loans", l.id, {
       id: l.id,
-      reference: l.reference,
-      productId: l.product_id,
-      customerId: l.customer_id,
-      groupId: l.group_id,
+      reference: reference("LN", asOf, l.id),
+      kind: l.kind,
+      customerId: l.customer,
       amount: l.amount,
-      interestRate: l.interest_rate,
-      termMonths: l.term_months,
-      purpose: l.purpose,
-      itemDescription: l.item_description,
-      itemCost: l.item_cost,
+      interestRate: l.rate,
+      termMonths: l.term,
+      purpose: l.kind === "micro_credit" ? "More stock before the festive season" : null,
+      itemDescription: l.kind === "business_goal" ? "Deep freezer" : null,
+      itemCost: l.kind === "business_goal" ? 400_000 : null,
       status: l.status,
-      balance: l.balance,
-      createdBy: l.created_by,
-      decidedBy: l.decided_by,
-      decidedAt: date(l.decided_at),
-      disbursedAt: date(l.disbursed_at),
-      createdAt: date(l.created_at),
-      kyc: kyc ? { ...kyc, consent_at: date(kyc.consent_at) } : null,
-      repayments: data.loan_repayments
-        .filter((r) => r.loan_id === l.id)
-        .map((r) => ({ id: r.id, amount: r.amount, collectorId: r.collector_id, paidAt: date(r.paid_at) })),
+      balance: l.status === "active" ? l.amount + Math.round((l.amount * l.rate) / 100) : 0,
+      createdBy: 2,
+      decidedBy: l.status === "active" ? 1 : null,
+      decidedAt: l.status === "active" ? stamp : null,
+      disbursedAt: l.status === "active" ? stamp : null,
+      createdAt: stamp,
+      kyc: {
+        loan_id: l.id, date_of_birth: "1986-04-12", gender: "female",
+        home_address: "14 Apapa Road, Ebute Metta", state_of_residence: "Lagos",
+        next_of_kin_name: "Chinedu Okonkwo", next_of_kin_phone: "08035551200",
+        id_type: "nin", id_number: "12345678901", bvn: null,
+        business_name: `${SAVERS[l.customer - 1].trade} stall`,
+        business_address: `Stall ${SAVERS[l.customer - 1].stall}`,
+        monthly_income: 180_000, guarantor_name: "Ngozi Okafor", guarantor_phone: "08061110144",
+        guarantor_address: "Stall B12, Balogun Market", guarantor_relation: "Sister",
+        consent_given: 1, consent_at: stamp,
+      },
+      repayments: l.status === "active"
+        ? [{ id: 1, amount: 26_000, collectorId: 4, paidAt: at(back(asOf, 7), "14:00:00") }]
+        : [],
     });
   }
 
-  for (const r of data.remittances) {
-    const roundDate = date(r.round_date)!;
-    put("remittances", `${r.collector_id}_${roundDate}`, {
-      id: r.id,
-      reference: r.reference,
-      collectorId: r.collector_id,
-      marketId: r.market_id,
-      roundDate,
-      expected: r.expected,
-      handedIn: r.handed_in,
-      method: r.method,
-      status: r.status,
-      confirmedBy: r.confirmed_by,
-      confirmedAt: date(r.confirmed_at),
-      note: r.note,
-    });
-  }
+  // ---- remittances: yesterday handed in, today still open ----
+  const yesterday = back(asOf, 1);
+  put("remittances", `3_${yesterday}`, {
+    id: 1,
+    reference: reference("REM", yesterday, 1),
+    collectorId: 3,
+    marketId: 1,
+    roundDate: yesterday,
+    expected: 42_000,
+    handedIn: 42_000,
+    method: "cash",
+    status: "confirmed",
+    confirmedBy: 2,
+    confirmedAt: at(yesterday, "17:30:00"),
+    note: null,
+  });
+  put("remittances", `4_${yesterday}`, {
+    id: 2,
+    reference: reference("REM", yesterday, 2),
+    collectorId: 4,
+    marketId: 2,
+    roundDate: yesterday,
+    expected: 38_000,
+    handedIn: 36_000,
+    method: "cash",
+    status: "short",
+    confirmedBy: 2,
+    confirmedAt: at(yesterday, "17:45:00"),
+    note: "₦2,000 short — collector checking.",
+  });
 
-  for (const m of data.messages) {
-    put("messages", m.id, {
-      id: m.id,
-      channel: m.channel,
-      audience: m.audience,
-      body: m.body,
-      sentBy: m.sent_by,
-      status: m.status,
-      units: m.units,
-      createdAt: date(m.created_at),
-    });
-  }
-
-  for (const role of ["super_admin", "admin", "collector"]) {
-    put("role_permissions", role, Object.fromEntries(
-      data.role_permissions.filter((p) => p.role === role).map((p) => [p.permission, Boolean(p.allowed)]),
-    ));
-  }
-  for (const s of data.settings) put("settings", s.key, { value: s.value });
+  put("settings", "company_name", { value: "Business Growers Thrift & Credit Co-op" });
+  put("settings", "currency", { value: "NGN" });
+  put("settings", "cycle_days", { value: String(CYCLE_DAYS) });
+  put("settings", "min_daily_amount", { value: String(MIN_DAILY) });
+  put("settings", "commission_days_per_cycle", { value: "1" });
+  put("settings", "withdrawal_notice_days", { value: "2" });
+  put("settings", "micro_credit_rate", { value: "4" });
+  put("settings", "business_goal_rate", { value: "50" });
+  put("settings", "sms_unit_cost", { value: "4" });
+  put("settings", "office_address", { value: "[Office address]" });
+  put("settings", "office_email", { value: "[email address]" });
+  put("settings", "office_phone", { value: "[Phone number]" });
 
   const counters: Record<string, number> = {
-    markets: highest(data.markets),
-    staff: highest(data.staff),
-    staff_codes: highest(data.staff, "staff_code"),
-    customers: highest(data.customers),
-    customer_codes: highest(data.customers, "customer_code"),
-    saving_groups: highest(data.saving_groups),
-    group_codes: highest(data.saving_groups, "group_code"),
-    accounts: highest(data.accounts),
-    account_numbers: highest(data.accounts, "account_no"),
-    packages: highest(data.packages),
-    package_items: highest(data.package_items),
-    withdrawals: highest(data.withdrawals),
-    loans: highest(data.loans),
-    loan_repayments: highest(data.loan_repayments),
-    remittances: highest(data.remittances),
+    cards: cardId,
+    card_numbers: cardNo,
+    customers: SAVERS.length,
+    staff: STAFF.length,
+    staff_codes: STAFF.length,
+    loans: loans.length,
+    loan_repayments: 1,
+    withdrawals: 0,
+    remittances: 2,
   };
   for (const [name, last] of Object.entries(counters)) put("counters", name, { last });
 
-  // A Firestore batch holds at most 500 writes.
-  for (let start = 0; start < writes.length; start += 400) {
-    const batch = db.batch();
-    for (const [collection, id, document] of writes.slice(start, start + 400)) {
-      batch.set(db.collection(collection).doc(id), document);
+  let batch = db.batch();
+  let pending = 0;
+  for (const [collection, id, document] of writes) {
+    batch.set(db.collection(collection).doc(id), document);
+    pending += 1;
+    if (pending === 400) {
+      await batch.commit();
+      batch = db.batch();
+      pending = 0;
     }
-    await batch.commit();
   }
-  return `Seeded ${data.staff.length} staff, ${data.customers.length} savers, ${data.accounts.length} accounts and ${data.postings.length} postings.`;
+  if (pending > 0) await batch.commit();
+  return `Seeded ${writes.length} documents: ${SAVERS.length} savers, ${cardId} cards, as at ${asOf}.`;
 }
