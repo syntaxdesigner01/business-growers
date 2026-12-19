@@ -16,7 +16,8 @@ class Component extends DCLogic {
       kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {},
       custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
       staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, vq: {},
-      cardFilter: 'all',
+      cardFilter: 'all', cardSel: null, cardBoxes: null,
+      newCard: { open: false, customerId: null, q: '', listOpen: false, amount: '' }, cardToast: '',
       navOpen: false,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
@@ -26,7 +27,7 @@ class Component extends DCLogic {
   static emptyApi() {
     return { me: null, badges: {}, markets: [], settings: {}, permissions: {},
       dash: null, customers: [], custCounts: {}, postings: [], staff: [], perf: [], withdrawals: [],
-      wCounts: {}, remittances: [], loans: [], loanCounts: {}, messages: [], msgStats: {},
+      wCounts: {}, owedToSavers: 0, remittances: [], loans: [], loanCounts: {}, messages: [], msgStats: {},
       cards: [], cardCounts: {}, cardHeld: 0, commission: { amount: 0, cards: 0 }, completing: [],
       collectors: [], states: [] };
   }
@@ -87,7 +88,7 @@ class Component extends DCLogic {
       { label: 'staff', get: () => ZD.get('/api/staff'),
         patch: (s) => ({ staff: s.staff, perf: s.performance }) },
       { label: 'withdrawals', get: () => ZD.get('/api/withdrawals'),
-        patch: (w) => ({ withdrawals: w.withdrawals, wCounts: w.counts }) },
+        patch: (w) => ({ withdrawals: w.withdrawals, wCounts: w.counts, owedToSavers: w.owed_to_savers }) },
       { label: 'remittances', get: () => ZD.get('/api/remittances'),
         patch: (r) => ({ remittances: r.remittances }) },
       { label: 'loans', get: () => ZD.get('/api/loans'),
@@ -131,6 +132,14 @@ class Component extends DCLogic {
   openCustDetails(id) {
     this.setState({ custDetailsOpen: true, custDetails: null, custEditing: false, custError: '' });
     ZD.get('/api/customers/' + id).then((data) => this.setState({ custDetails: data }));
+  }
+  openCard(id) {
+    // The list carries no per-box detail, so the card being opened is fetched on its own.
+    this.setState({ cardSel: id, cardBoxes: null, rowMenu: null });
+    ZD.get('/api/cards/' + id + '/boxes').then((data) => this.setState({ cardBoxes: data }));
+  }
+  closeCard() {
+    this.setState({ cardSel: null, cardBoxes: null });
   }
   custSave(id) {
     const d = this.state.custDraft || {};
@@ -295,7 +304,7 @@ class Component extends DCLogic {
 
     // ---- chart (series and totals from GET /api/dashboard)
     const dash = s.api.dash;
-    const dashTotals = dash ? dash.totals : { collected: 0, paid_out: 0, held: 0, package_held: 0, loans_out: 0, collected_today: 0 };
+    const dashTotals = dash ? dash.totals : { collected: 0, paid_out: 0, held: 0, commission_month: 0, loans_out: 0, collected_today: 0 };
     const seriesPts = dash && dash.series.points.length ? dash.series.points : [{ label: '', amount: 0 }];
     const chData = seriesPts.map((q) => q.amount);
     const chLabels = seriesPts.map((q) => q.label);
@@ -357,15 +366,15 @@ class Component extends DCLogic {
       const [b, f] = pill(key);
       const pays = (s.api.postings || []).filter((p) => p.customer_id === c.id && p.status !== 'reversed')
         .slice(0, 3).map((p) => ({ d: ZD.date(p.posted_at), a: ng(p.amount) }));
-      // No agreed daily amount any more: a saver is described by what they hold.
-      const nAcct = c.accounts || 0;
+      // A saver is described by the cards they hold and what they put in each day.
+      const nCards = c.cards || 0;
       return { i, id: c.id, code: c.code, ini: ZD.initials(c.name), name: c.name, phone: c.phone,
         market: c.market, col: c.collector || 'Not assigned', stall: c.stall || '', trade: c.trade || '',
         bal: ng(c.balance), balRaw: c.balance,
-        accounts: String(nAcct), products: c.products || 'No account yet',
+        cards: String(nCards), daily: c.daily_amount ? ng(c.daily_amount) + ' a day' : 'No card yet',
         lastPaid: c.last_paid ? ZD.date(c.last_paid) : 'Nothing yet',
         status: statusLabel[c.status] || c.status, key, sBg: b, sFg: f,
-        plan: nAcct ? nAcct + (nAcct === 1 ? ' account' : ' accounts') : 'No account yet',
+        plan: nCards ? nCards + (nCards === 1 ? ' card' : ' cards') : 'No card yet',
         joined: ZD.date(c.joined), joinedRaw: String(c.joined).slice(0, 10), pays,
         isPending: c.status === 'pending', isDeclined: c.status === 'declined',
         verify: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/verify'), c.name + ' is verified and can start saving. They’ll get an email if one is on file.'),
@@ -378,10 +387,12 @@ class Component extends DCLogic {
     const sel = s.sel == null ? null : (custs.find((c) => c.i === s.sel) || null);
 
     // ---- withdrawals (GET /api/withdrawals).
-    // Notice is 48 hours from the moment the saver asks. A request can be approved
-    // straight away, but `pay` stays shut until payable_from passes — the server
-    // enforces that too, this is only what the screen shows.
-    const noticeHours = +(s.api.settings.withdrawal_notice_hours || 48);
+    // Notice is two days from the moment the saver asks. A request can be approved straight
+    // away, but `pay` stays shut until payable_from passes — the server enforces that too,
+    // this is only what the screen shows. A super admin may waive the wait.
+    const noticeDays = +(s.api.settings.withdrawal_notice_days || 2);
+    const noticeHours = noticeDays * 24;
+    const canWaive = (s.api.me || {}).role === 'super_admin';
     const ws = (s.api.withdrawals || []).map((w) => {
       const st = w.status;
       const early = w.early;
@@ -390,40 +401,49 @@ class Component extends DCLogic {
       const payableNow = w.payable_now;
       const hoursLeft = Math.max(0, Math.ceil(msLeft / 3600000));
       const [b, f] = pill(st === 'paid' ? 'approved' : st);
-      const run = (action, note) => () => this.act('wd' + w.id, () => ZD.post('/api/withdrawals/' + w.id + '/' + action), note);
-      const kindLabel = { maturity: 'At maturity', at_will: 'At will', early: 'Early',
-        basket_cash_out: 'Basket cash-out', group_share: 'Group' }[w.kind] || 'At will';
+      const run = (action, note, body) => () => this.act('wd' + w.id, () => ZD.post('/api/withdrawals/' + w.id + '/' + action, body || {}), note);
+      const kindLabel = w.kind === 'partial' ? 'Part of a card' : 'The whole card';
       return { id: w.id, ini: ZD.initials(w.customer), name: w.customer, market: w.market, ref: w.reference,
         amt: ng(w.amount), raw: w.amount, type: kindLabel, date: ZD.date(w.created_at), st, early,
-        account: w.account_no || '—', product: w.product_name || '—',
-        term: w.term_label || 'At will',
-        interest: ng(w.interest), hasInterest: w.interest > 0, noInterest: !(w.interest > 0),
-        payout: ng(w.payout),
-        tBg: early ? '#FFF4E5' : '#E3F4E6', tFg: early ? '#C2410C' : '#0E5E3F',
+        account: w.card_no || '—', product: w.daily_amount ? ng(w.daily_amount) + ' a day' : '—',
+        term: w.days_paid + (w.days_paid === 1 ? ' day paid' : ' days paid'),
+        // The day the co-op kept when the saver asked. Zero if the card had already paid it.
+        interest: ng(w.commission), hasInterest: w.commission > 0, noInterest: !(w.commission > 0),
+        payout: ng(w.amount),
+        partial: w.kind === 'partial',
+        waived: w.notice_waived, waivedBy: w.notice_waived_by || '',
+        tBg: w.kind === 'partial' ? '#FFF4E5' : '#E3F4E6', tFg: w.kind === 'partial' ? '#C2410C' : '#0E5E3F',
         payableNow, waiting: !payableNow,
         payableFrom: payableAt ? ZD.date(w.payable_from) + ', ' + String(w.payable_from).slice(11, 16) : 'Now',
-        noticeLabel: payableNow ? 'Notice served' : 'Payable in ' + hoursLeft + (hoursLeft === 1 ? ' hour' : ' hours'),
-        noticeRight: payableNow ? 'Ready to pay' : 'of ' + noticeHours + ' hours',
+        noticeLabel: w.notice_waived ? 'Notice waived' : payableNow ? 'Notice served' : 'Payable in ' + hoursLeft + (hoursLeft === 1 ? ' hour' : ' hours'),
+        noticeRight: payableNow ? 'Ready to pay' : 'of ' + noticeDays + (noticeDays === 1 ? ' day' : ' days'),
         pct: payableNow ? '100%' : Math.max(2, Math.round((1 - msLeft / (noticeHours * 3600000)) * 100)) + '%',
         barC: payableNow ? '#3DB54A' : '#F2B233',
         pending: st === 'pending', done: st !== 'pending',
         status: st === 'approved' ? 'Approved · payout scheduled' : st === 'paid' ? 'Paid out' : 'Declined',
         sBg: b, sFg: f,
         approve: run('approve', 'Payout approved for ' + w.customer + '.'),
-        decline: run('decline', 'Request declined.'),
+        // Only a super admin may pay before the notice is up; the server checks this again.
+        canWaive: canWaive && !w.payable_now,
+        approveNow: run('approve', 'Approved for ' + w.customer + ', notice waived — payable now.',
+          { waive_notice: true }),
+        decline: run('decline', 'Request declined. The day the co-op kept goes back.'),
         pay: run('pay', ng(w.amount) + ' paid to ' + w.customer + '.'),
         undo: run('reopen', 'Back to pending.'),
         stLabel: st[0].toUpperCase() + st.slice(1),
         ...rowMenu('wd' + w.id, w.customer + ' ' + w.reference, st === 'pending'
           ? [['Approve payout', {}, 'g', 'check', run('approve', 'Payout approved.')],
-             ['Decline request', {}, 'r', 'x', run('decline', 'Request declined.')]]
+             canWaive && ['Approve and waive the notice', {}, 'g', 'check',
+               run('approve', 'Approved, notice waived — payable now.', { waive_notice: true })],
+             ['Decline request', {}, 'r', 'x',
+               run('decline', 'Request declined. The day the co-op kept goes back.')]]
           : st === 'approved'
             ? [w.payable_now
                  ? ['Mark as paid', {}, 'g', 'coin', run('pay', 'Marked as paid.')]
-                 : ['Waiting out the 48 hours', {}, 'n', 'undo'],
+                 : ['Waiting out the ' + noticeDays + '-day notice', {}, 'n', 'undo'],
                ['Set back to pending', {}, 'n', 'undo', run('reopen', 'Back to pending.')]]
             : st === 'declined'
-              ? [['Set back to pending', {}, 'n', 'undo', run('reopen', 'Back to pending.')]]
+              ? [['Declined \u2014 the saver has to ask again', {}, 'n', 'x', null]]
               : [['Already paid out', {}, 'n', 'check', null]]) };
     });
     const pend = ws.filter((w) => w.st === 'pending');
@@ -574,99 +594,99 @@ class Component extends DCLogic {
     // Savers a collector requested. They stay pending until an admin verifies them.
     const vqRaw = custs.filter((c) => c.isPending).map((c) => [c.ini, c.name, 'Customer \u00b7 ' + c.market.replace(' Market', ''), 'Sent in by ' + c.col, c.id]);
 
-    // ---- accounts (GET /api/accounts). Replaces the old savings cycles: a saver may
-    // hold several accounts at once, and each runs on its product's own term — or on no
-    // term at all. Nothing here charges a fee.
-    const accounts = s.api.accounts || [];
-    const products = s.api.products || [];
-    const byProduct = s.api.acctByProduct || {};
-    const maturing = s.api.maturing || [];
+    // ---- cards (GET /api/cards). A card is 31 boxes at one daily amount; a saver may hold
+    // several at once. Rolling is automatic at the last box, so there is no button for it,
+    // and a card closes by being withdrawn in full rather than by a Close action here.
+    const cards = s.api.cards || [];
+    const cardCounts = s.api.cardCounts || {};
+    const completing = s.api.completing || [];
+    const minDaily = Number(s.api.settings.min_daily_amount || 200);
 
-    const acctRows = accounts.map((a) => {
-      const holder = a.holder || '—';
-      const run = (action, note, body) => () =>
-        this.act('ac' + a.id, () => ZD.post('/api/accounts/' + a.id + '/' + action, body || {}), note);
-
-      // Status reads differently per product, so say the true thing rather than the enum.
-      const st = a.status === 'matured'
-        ? (a.target ? 'Target reached' : 'Matured')
-        : a.status === 'active' ? 'Active'
-        : a.status === 'rolled_over' ? 'Rolled over'
-        : a.status === 'cancelled' ? 'Removed' : 'Closed';
-      const [sBg, sFg] = pill(a.status === 'matured' ? 'approved' : a.status === 'active' ? 'active' : 'dormant');
-
-      const term = a.term_label || (a.term_months ? a.term_months + ' months' : 'At will');
-      const matures = a.matures_on
-        ? ZD.date(a.matures_on)
-        : (a.target ? ng(a.balance) + ' of ' + ng(a.target) : '—');
-
-      const open = a.status === 'active' || a.status === 'matured';
+    const cardRows = cards.map((c) => {
+      const st = c.status === 'completed' ? 'Finished \u00b7 waiting to collect'
+        : c.status === 'active' ? 'Running'
+        : c.status === 'cancelled' ? 'Removed' : 'Collected';
+      const [sBg, sFg] = pill(c.status === 'completed' ? 'approved' : c.status === 'active' ? 'active' : 'dormant');
       const acts = [];
-      if (open) {
+      if (c.status === 'active' || c.status === 'completed') {
         acts.push(['Request a payout', { sec: 'tx', sub: 'withdrawals' }, 'n', 'coin']);
-        if (a.can_roll_over && !a.early) {
-          acts.push(['Roll over \u00b7 no fee', {}, 'g', 'undo', run('roll-over', 'Rolled over into a new term. No fee charged.')]);
-        }
-        acts.push([
-          a.early ? 'Close early \u00b7 no interest' : 'Close and pay out',
-          {}, a.early ? 'r' : 'g', a.early ? 'x' : 'check',
-          run('close', a.early
-            ? 'Closed early. The saver collects the balance, with no interest and no fee.'
-            : 'Closed. The saver collects the balance plus interest.', a.early ? { allow_early: true } : {}),
-        ]);
-        if (a.balance === 0) {
-          acts.push(['Remove (nothing saved yet)', {}, 'r', 'x', run('cancel', 'Account removed.')]);
+        acts.push(['See the 31 boxes', {}, 'n', 'check', () => this.openCard(c.id)]);
+        if (c.days_paid === 0) {
+          acts.push(['Remove (nothing marked yet)', {}, 'r', 'x',
+            () => this.act('cd' + c.id, () => ZD.post('/api/cards/' + c.id + '/cancel'), 'Card removed.')]);
         }
       } else {
-        acts.push(['Nothing to do \u2014 this account is closed', {}, 'n', 'check']);
+        acts.push(['Nothing to do \u2014 this card is closed', {}, 'n', 'check']);
       }
-
       return {
-        id: a.id, no: a.account_no, ini: ZD.initials(holder), name: holder,
-        market: a.market || (a.holder_kind === 'group' ? a.holder_code + ' \u00b7 group' : a.holder_code),
-        isGroup: a.holder_kind === 'group',
-        product: a.product_name, prodKey: a.product,
-        term, rate: a.rate_pct > 0 ? a.rate_pct + '% flat' : 'No interest',
-        hasRate: a.rate_pct > 0, noRate: !(a.rate_pct > 0),
-        bal: ng(a.balance), raw: a.balance,
-        interest: ng(a.interest_due), payout: ng(a.payout),
-        // What it would pay out today. Never less than the balance: nothing is deducted.
-        hasInterest: a.interest_due > 0,
-        matures, early: a.early, onTime: !a.early,
-        hasTarget: a.target != null, pct: (a.progress == null ? 0 : a.progress) + '%',
+        id: c.id, no: c.card_no, ini: ZD.initials(c.holder || '\u2014'), name: c.holder || '\u2014',
+        market: c.market || c.holder_code, daily: ng(c.daily_amount),
+        days: c.days_paid + ' of ' + c.cycle_days, daysLeft: String(c.days_left),
+        lastBox: c.days_left === 1, pct: c.progress + '%',
+        paidIn: ng(c.paid_in), commission: ng(c.commission),
+        kept: c.commission_taken, owing: !c.commission_taken && c.days_paid > 0,
+        available: ng(c.available), raw: c.available,
         st, sBg, sFg,
-        lastPaid: a.last_paid ? ZD.date(a.last_paid) : 'Nothing yet',
-        ...rowMenu('ac' + a.id, holder + ' \u00b7 ' + a.product_name, acts),
+        lastPaid: c.last_paid ? ZD.date(c.last_paid) : 'Nothing yet',
+        openIt: () => this.openCard(c.id),
+        ...rowMenu('cd' + c.id, (c.holder || '') + ' \u00b7 ' + c.card_no, acts),
       };
     });
 
-    const acctFiltered = s.acctProd === 'all'
-      ? acctRows
-      : acctRows.filter((r) => r.prodKey === s.acctProd);
+    const cardFilters = [
+      { k: 'all', label: 'All', count: String(cards.length) },
+      { k: 'active', label: 'Running', count: String(cardCounts.active || 0) },
+      { k: 'completed', label: 'Waiting to collect', count: String(cardCounts.completed || 0) },
+      { k: 'closed', label: 'Collected', count: String(cardCounts.closed || 0) },
+    ];
+    const cardFiltered = s.cardFilter === 'all' ? cardRows : cardRows.filter((r) => {
+      const held = cards.find((c) => c.id === r.id);
+      return held && held.status === s.cardFilter;
+    });
+    const cardChips = cardFilters.map((c) => ({ label: c.label, count: c.count,
+      on: s.cardFilter === c.k, off: s.cardFilter !== c.k,
+      pick: () => this.setState({ cardFilter: c.k }) }));
+    const cardOptions = cardFilters.map((c) => ({ v: c.k, label: c.label }));
+    const cardFilterPick = (e) => this.setState({ cardFilter: e.target.value });
 
-    // One chip per product, plus All. Counts come from the API so they match the table.
-    const acctBase = [{ k: 'all', label: 'All', count: String(accounts.length) }]
-      .concat(products.map((pr) => ({ k: pr.code, label: pr.name, count: String(byProduct[pr.code] || 0) })));
-    const acctChips = acctBase.map((c) => ({ label: c.label, count: c.count,
-      on: s.acctProd === c.k, off: s.acctProd !== c.k,
-      pick: () => this.setState({ acctProd: c.k }) }));
-    // Nine products make nine chips, which wrap to five rows on a phone. The
-    // same filter is offered there as a dropdown, off the same array so the
-    // two can never disagree. The counts stay on the chips only — the table
-    // under the dropdown already shows how many there are.
-    const acctOptions = acctBase.map((c) => ({ v: c.k, label: c.label }));
-    const acctProdPick = (e) => this.setState({ acctProd: e.target.value });
-
-    const maturingSoon = maturing.map((a) => ({
-      name: a.holder, no: a.account_no, product: a.product_name,
-      term: a.term_label || (a.term_months + ' months'),
-      when: ZD.date(a.matures_on), bal: ng(a.balance),
-      // What will fall due on the day, not what is payable right now (which is nil
-      // until the term is served).
-      interest: ng(a.interest_at_maturity),
+    const completingSoon = completing.map((c) => ({
+      name: c.holder, no: c.card_no, daily: ng(c.daily_amount),
+      days: c.days_paid + ' of ' + c.cycle_days, left: String(c.days_left),
+      // What the saver collects when the last box is marked: thirty of the thirty-one days.
+      payout: ng(c.payout_at_completion),
     }));
-    const acctHeldRaw = s.api.acctHeld || 0;
-    const interestDueRaw = accounts.reduce((t, a) => t + (a.status === 'active' || a.status === 'matured' ? a.interest_due : 0), 0);
+
+    // ---- the box strip. The list carries no per-box detail, so the card being looked at is
+    // fetched on its own — the same shape as openCustDetails.
+    const boxCard = s.cardBoxes;
+    const boxReady = !!(boxCard && boxCard.id === s.cardSel);
+    const boxes = boxReady ? (boxCard.boxes || []).map((b) => ({
+      n: String(b.box),
+      filled: b.status === 'filled', waiting: b.status === 'pending', empty: b.status === 'empty',
+      bg: b.status === 'filled' ? '#1C8236' : b.status === 'pending' ? '#FFF4E5' : '#FFFFFF',
+      bd: b.status === 'filled' ? '#1C8236' : b.status === 'pending' ? '#C2410C' : '#DDE3EA',
+      fg: b.status === 'filled' ? '#FFFFFF' : b.status === 'pending' ? '#C2410C' : '#94A3B8',
+      title: b.status === 'empty' ? 'Box ' + b.box + ' \u2014 not marked yet'
+        : 'Box ' + b.box + ' \u2014 ' + (b.status === 'filled' ? 'marked' : 'waiting on approval')
+          + ' ' + ZD.date(b.posted_at) + (b.collector ? ' by ' + b.collector : ''),
+    })) : [];
+    const boxPostings = boxReady ? (boxCard.postings || []).map((p) => ({
+      ref: p.reference, days: p.days + (p.days === 1 ? ' day' : ' days'), amount: ng(p.amount),
+      when: ZD.date(p.posted_at), who: p.collector || 'Office',
+      st: p.status === 'approved' ? 'Marked' : p.status === 'pending' ? 'Waiting' : 'Taken back',
+      ...(() => { const [b, f] = pill(p.status === 'approved' ? 'approved' : p.status === 'pending' ? 'pending' : 'dormant'); return { sBg: b, sFg: f }; })(),
+    })) : [];
+
+    // ---- opening a card. One number: what the saver puts in each day.
+    const nc = s.newCard;
+    const ncAmount = String(nc.amount || '').replace(/\D/g, '');
+    const ncNum = ncAmount ? Number(ncAmount) : 0;
+    const ncSaver = custs.find((c) => c.id === nc.customerId) || null;
+    const ncQ = (nc.q || '').trim().toLowerCase();
+    const ncMatches = custs.filter((c) => !c.isPending
+      && (!ncQ || (c.name + ' ' + c.code + ' ' + c.market).toLowerCase().includes(ncQ))).slice(0, 40);
+    const ncOk = !!ncSaver && ncNum >= minDaily;
+
 
     // ---- loans (GET /api/loans). Only existing savers can apply; approval is the super admin's call.
     const loansAll = s.api.loans || [];
@@ -941,8 +961,8 @@ class Component extends DCLogic {
           segs: [['Collectors', Math.max(1, staffAll.filter((x) => x.isCol).length), '#0E5E3F'], ['Admins', Math.max(0.01, staffAll.filter((x) => !x.isCol).length), '#8FD49A']], facts: [[String(staffAll.filter((x) => !x.leave && !x.susp).length), 'on duty today'], [ZD.shortMoney(dashTotals.collected_today), 'collected today'], [(collectors.reduce((a, c) => a + c.expRaw, 0) ? Math.round(collectors.reduce((a, c) => a + c.gotRaw, 0) / collectors.reduce((a, c) => a + c.expRaw, 0) * 100) : 0) + '%', 'of today’s target']], quick: ['+ Add staff', (() => this.setState({ sec: 'people', sub: 'onboarding', ob: { step: 1, type: 'staff', pkg: 'none', mk: {} } }))] }),
         H({ title: 'Onboarding', desc: 'Add a new customer or staff member in three steps.', stat: vqRaw.filter(([, n]) => !s.vq[n]).length + '', statLabel: 'waiting for verification', key: 'onboarding', cta: 'Start onboarding', icon: 'plus', tone: 'amber',
           segs: [['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#F2B233'], ['Active', Math.max(1, s.api.custCounts.active || 0), '#CBD5E1']], facts: [[String(custs.length), 'savers in total'], ['Generated', 'customer IDs'], ['2 min', 'average to add']] }),
-        H({ title: 'Accounts', desc: 'Every account a saver or a group holds, on any of the eight products.', stat: ZD.shortMoney(acctHeldRaw), statLabel: 'held across all products', trend: maturingSoon.length + ' maturing in 30 days', key: 'savings', cta: 'Open accounts', icon: 'wallet', tone: 'teal',
-          segs: (products.slice(0, 3).map((pr, i) => [pr.name, Math.max(0.01, byProduct[pr.code] || 0), ['#0F766E', '#1F8A3B', '#8FD49A'][i]])), facts: [[String(accounts.length), 'open accounts'], [String(maturingSoon.length), 'maturing in 30 days'], [ng(interestDueRaw), 'interest to credit']] })
+        H({ title: 'Cards', desc: 'Every card a saver is running \u2014 31 boxes at one daily amount.', stat: ZD.shortMoney(s.api.cardHeld || 0), statLabel: 'held for savers', trend: completingSoon.length + ' finishing soon', key: 'savings', cta: 'Open cards', icon: 'wallet', tone: 'teal',
+          segs: [['Running', Math.max(1, cardCounts.active || 0), '#1F8A3B'], ['Waiting to collect', Math.max(0.01, cardCounts.completed || 0), '#F2B233'], ['Collected', Math.max(0.01, cardCounts.closed || 0), '#CBD5E1']], facts: [[String(cards.length), 'cards in all'], [String(completingSoon.length), 'finishing soon'], [ng((s.api.commission || {}).amount || 0), 'the co-op has kept']] })
       ],
       tx: [
         H({ title: 'Posting ledger', desc: 'Every daily contribution posted by collectors.', stat: String(lAll.filter((r) => r.date === ZD.date(ZD.today())).length), statLabel: 'postings today', trend: ZD.shortMoney(dashTotals.collected_today), key: 'ledger', cta: 'Open ledger', icon: 'ledger', tone: 'green',
@@ -990,12 +1010,14 @@ class Component extends DCLogic {
     const pcPool = saverPool.map((c) => ({ ...c, dailyRaw: c.dailyRaw, col: c.col }));
     const P = s.pc; const pcC = pcPool.find((c) => c.name === P.cust);
     const pcq = s.pcQ.trim().toLowerCase(); const pcM = pcPool.filter((c) => !pcq || (c.name + ' ' + c.id + ' ' + c.market).toLowerCase().includes(pcq));
-    // Which of the saver's accounts the money is going into. A saver may hold several,
-    // so this is chosen, never inferred — and the amount is whatever they handed over,
-    // because there is no agreed daily figure to multiply up.
-    const pcAccounts = pcC ? accounts.filter((a) => a.customer_id === pcC.cid && (a.status === 'active' || a.status === 'matured')) : [];
-    const pcAcct = pcAccounts.find((a) => a.id === P.account) || pcAccounts[0] || null;
-    const pcAmt = P.amount != null && P.amount !== '' ? +P.amount : 0;
+    // Which of the saver's cards the boxes are being marked on. A saver may run several,
+    // so this is chosen, never inferred. The office says how many DAYS; the amount follows
+    // from the card's daily amount, and the server works it out again from the same figures.
+    const pcCards = pcC ? cards.filter((c) => c.customer_id === pcC.cid && c.status === 'active') : [];
+    const pcCard = pcCards.find((c) => c.id === P.card) || pcCards[0] || null;
+    const pcDays = P.days != null && P.days !== '' ? +P.days : 0;
+    const pcAmt = pcCard ? pcDays * pcCard.daily_amount : 0;
+    const pcTooMany = !!pcCard && pcDays > pcCard.cycle_days;
     const pcMethod = P.method || 'Cash'; const pcColName = P.col || (pcC ? pcC.col : '');
     const segBtn = (on) => ({ pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#0E5E3F' : '#475569', sh: on ? '0 1px 3px rgba(7,23,49,0.12)' : 'none' });
     const setPc = (o) => this.setState((st) => ({ pc: { ...st.pc, ...o } }));
@@ -1143,36 +1165,41 @@ class Component extends DCLogic {
       pcOnQ: (e) => this.setState({ pcQ: e.target.value, pcList: true, pc: { ...s.pc, cust: '' } }), pcOpenList: () => this.setState({ pcList: true }), pcToggleList: () => this.setState({ pcList: !s.pcList }),
       pcMatches: pcM.map((c) => ({ ini: c.ini, name: c.name, id: c.id, market: c.market, daily: c.bal, sel: P.cust === c.name ? 'true' : 'false', bg: P.cust === c.name ? '#E3F4E6' : 'transparent', pick: () => this.setState({ pc: { cust: c.name }, pcQ: c.name, pcList: false }) })), pcNoMatch: pcM.length === 0,
       pcHas: !!pcC, pcEmpty: !pcC && !s.pcList,
-      // More than one account means the office has to say which one.
-      pcHasPkg: pcAccounts.length > 1,
-      pcFacts: pcC ? [[pcC.plan, 'held'], [pcC.bal, 'balance'], [pcC.lastPaid, 'last paid']].map(([v, l]) => ({ v, l })) : [],
-      pcTargets: pcAccounts.map((a) => ({
-        label: a.product_name + ' \u00b7 ' + ng(a.balance),
-        ...segBtn(pcAcct && a.id === pcAcct.id),
-        pick: () => setPc({ account: a.id }),
+      // More than one card means the office has to say which one.
+      pcHasPkg: pcCards.length > 1,
+      pcFacts: pcC ? [[pcC.plan, 'held'], [pcC.daily, 'a day'], [pcC.lastPaid, 'last paid']].map(([v, l]) => ({ v, l })) : [],
+      pcTargets: pcCards.map((c) => ({
+        label: c.card_no + ' \u00b7 ' + ng(c.daily_amount) + ' a day \u00b7 ' + c.days_left + ' left',
+        ...segBtn(pcCard && c.id === pcCard.id),
+        pick: () => setPc({ card: c.id }),
       })),
-      // Quick amounts, then free entry: the saver decides what to put in.
-      pcChips: [200, 500, 1000, 2000, 5000].map((v) => ({ label: ng(v), ...segBtn(pcAmt === v), pick: () => setPc({ amount: String(v) }) })),
-      pcAmount: String(P.amount == null ? '' : P.amount), pcOnAmount: (e) => setPc({ amount: e.target.value }),
+      // How many days the saver is paying for. Paying ahead is normal; more days than the
+      // card has left spills onto the next card, which the server opens.
+      pcChips: [1, 2, 5, 7, 14].map((d) => ({ label: d === 1 ? '1 day' : d + ' days', ...segBtn(pcDays === d), pick: () => setPc({ days: String(d) }) })),
+      pcAmount: String(P.days == null ? '' : P.days), pcOnAmount: (e) => setPc({ days: e.target.value.replace(/\D/g, '') }),
+      pcDaysLeft: pcCard ? String(pcCard.days_left) : '', pcWillSpill: !!pcCard && pcDays > pcCard.days_left && !pcTooMany,
+      pcTooMany, pcTooManyNote: pcCard ? 'A saver can pay up to ' + pcCard.cycle_days + ' days at a time.' : '',
       pcMethods: ['Cash', 'Bank transfer', 'At office'].map((m) => ({ label: m, ...segBtn(pcMethod === m), pick: () => setPc({ method: m }) })),
       pcCol: pcColName, pcCols: collectors.map((c) => ({ v: c.name })).concat([{ v: 'Rasheed Afolabi' }]), pcOnCol: (e) => setPc({ col: e.target.value }),
-      pcReady: !!pcAcct && pcAmt > 0, pcNotReady: !(pcAcct && pcAmt > 0),
+      pcReady: !!pcCard && pcDays > 0 && !pcTooMany, pcNotReady: !(pcCard && pcDays > 0 && !pcTooMany),
       pcSummary: pcC
-        ? (pcAcct
-            ? ng(pcAmt) + ' into ' + pcC.name.split(' ')[0] + '\u2019s ' + pcAcct.product_name + ' \u00b7 ' + pcMethod.toLowerCase()
-            : pcC.name.split(' ')[0] + ' has no open account yet. Open one first.')
+        ? (pcCard
+            ? pcDays + (pcDays === 1 ? ' day' : ' days') + ' on ' + pcCard.card_no + ' \u00b7 ' + ng(pcAmt)
+              + ' \u00b7 ' + pcMethod.toLowerCase()
+            : pcC.name.split(' ')[0] + ' has no card running yet. Open one first.')
         : 'Choose a saver to start.',
       pcSubmit: () => {
-        if (!pcAcct || !(pcAmt > 0)) return;
+        if (!pcCard || !(pcDays > 0) || pcTooMany) return;
         const collector = (s.api.staff || []).find((x) => x.name === pcColName && x.role === 'collector');
-        const body = { account_id: pcAcct.id, amount: pcAmt,
+        const body = { card_id: pcCard.id, days: pcDays,
           method: pcMethod === 'Bank transfer' ? 'transfer' : 'cash',
           channel: pcMethod === 'Bank transfer' ? 'transfer' : pcMethod === 'At office' ? 'office' : 'collector',
           collector_id: collector ? collector.id : null,
           note: pcMethod === 'At office' ? 'Paid at the office' : null };
         this.setState({ pcOpenS: false, pcList: false, pc: {}, pcQ: '' });
         this.act('pc', () => ZD.post('/api/postings', body),
-          ng(pcAmt) + ' posted for ' + pcC.name + '. It is waiting for approval in the ledger.');
+          pcDays + (pcDays === 1 ? ' day' : ' days') + ' marked for ' + pcC.name
+          + ' (' + ng(pcAmt) + '). It is waiting for approval in the ledger.');
       },
       lgToastOn: !!(s.toast || s.lgToast), lgToast: s.toast || s.lgToast, lgCloseToast: () => this.setState({ lgToast: '', toast: '' }),
       // settings: roles
@@ -1414,11 +1441,44 @@ class Component extends DCLogic {
       obReset: () => this.setState({ ob: { step: 1, type: 'customer', pkg: 'none', mk: {} } }),
       vq: vqRaw.map(([ini, name, sub, why]) => ({ ini, name, sub, why, done: !!s.vq[name], todo: !s.vq[name], verify: () => this.setState({ vq: { ...s.vq, [name]: true } }) })),
       vqLeft: String(vqRaw.filter(([, n]) => !s.vq[n]).length),
-      // users: accounts
-      acctChips, acctOptions, acctProdValue: s.acctProd, acctProdPick, acctList: acctFiltered,
-      acctHeld: ng(acctHeldRaw), acctCount: String(accounts.length),
-      acctMaturing: String(maturingSoon.length), acctInterest: ng(interestDueRaw),
-      maturingSoon, hasMaturing: maturingSoon.length > 0, noMaturing: maturingSoon.length === 0,
+      // users: cards
+      cardToastOn: !!(s.toast || s.cardToast), cardToast: s.toast || s.cardToast,
+      cardCloseToast: () => this.setState({ cardToast: '', toast: '' }),
+      cardChips, cardOptions, cardFilterValue: s.cardFilter, cardFilterPick, cardList: cardFiltered,
+      cardHeld: ng(s.api.cardHeld || 0), cardCount: String(cards.length),
+      cardRunning: String(cardCounts.active || 0),
+      cardCommission: ng((s.api.commission || {}).amount || 0),
+      completingSoon, hasCompleting: completingSoon.length > 0, noCompleting: completingSoon.length === 0,
+      noCards: cards.length === 0,
+      // the 31 boxes
+      boxOpen: !!s.cardSel, boxLoading: !!s.cardSel && !boxReady, boxReady,
+      boxCardNo: boxReady ? boxCard.card_no : '', boxHolder: boxReady ? (boxCard.holder || '') : '',
+      boxDaily: boxReady ? ng(boxCard.daily_amount) : '',
+      boxDays: boxReady ? boxCard.days_paid + ' of ' + boxCard.cycle_days : '',
+      boxAvailable: boxReady ? ng(boxCard.available) : '',
+      boxCommission: boxReady ? ng(boxCard.commission) : '',
+      boxes, boxPostings, boxNoPostings: boxReady && boxPostings.length === 0,
+      closeBoxes: () => this.closeCard(),
+      // opening a card
+      ncOpen: nc.open, ncAmount, ncOk, ncNotOk: !ncOk,
+      openNewCard: () => this.setState({ newCard: { open: true, customerId: null, q: '', listOpen: false, amount: '' } }),
+      closeNewCard: () => this.setState({ newCard: { ...nc, open: false } }),
+      ncQ: nc.q || '', ncListOpen: !!nc.listOpen,
+      ncOnQ: (e) => this.setState({ newCard: { ...nc, q: e.target.value, listOpen: true } }),
+      ncToggleList: () => this.setState({ newCard: { ...nc, listOpen: !nc.listOpen } }),
+      ncMatches: ncMatches.map((c) => ({ ini: c.ini, name: c.name, sub: c.code + ' \u00b7 ' + c.market, held: c.plan,
+        pick: () => this.setState({ newCard: { ...nc, customerId: c.id, q: c.name, listOpen: false } }) })),
+      ncNoMatch: ncMatches.length === 0,
+      ncSaverName: ncSaver ? ncSaver.name : '', ncHasSaver: !!ncSaver,
+      ncMin: ng(minDaily), ncLow: ncNum > 0 && ncNum < minDaily,
+      ncOnAmount: (e) => this.setState({ newCard: { ...nc, amount: e.target.value.replace(/\D/g, '') } }),
+      ncSummary: ncOk ? ng(ncNum) + ' a day \u00b7 31 days \u00b7 collects ' + ng(ncNum * 30) : '',
+      ncSave: () => {
+        if (!ncOk) return;
+        this.setState({ newCard: { ...nc, open: false } });
+        this.act('newcard', () => ZD.post('/api/cards', { customer_id: ncSaver.id, daily_amount: ncNum }),
+          'Card opened for ' + ncSaver.name + ' at ' + ng(ncNum) + ' a day.');
+      },
       go, bg, fg, fw, cur, v, sh, tabs, hasTabs: sec !== 'dashboard',
       hub: hubs[sec] || [], hubIntro: intros[sec] ? { title: intros[sec][0], sub: intros[sec][1] } : { title: '', sub: '' },
       signOut: () => ZD.logout(),
@@ -1437,6 +1497,12 @@ class Component extends DCLogic {
       todayCount: String(lAll.filter((r) => r.date === ZD.date(ZD.today())).length),
       activeCustomers: String(s.api.custCounts.active || 0),
       customersNote: (s.api.custCounts.pending || 0) + ' waiting to be verified',
+      // What the co-op has earned this month — one day for each card finished or collected.
+      commissionMonth: ng(dashTotals.commission_month || 0),
+      commissionNote: (s.api.commission || {}).cards
+        ? (s.api.commission.cards === 1 ? '1 card in all' : s.api.commission.cards + ' cards in all')
+        : 'no cards charged yet',
+      owedToSavers: ng(s.api.owedToSavers || 0),
       crumb: sec === 'dashboard' ? new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : secs[sec].title + ' / ' + titles[view],
       isSuper, roleLabel: isSuper ? 'Super Admin' : 'Admin',
       roles: [['super', 'Super Admin'], ['admin', 'Admin']].map(([k, label]) => ({ label, on: s.role === k, off: s.role !== k, pick: () => this.setState({ role: k }) })),
@@ -1696,12 +1762,24 @@ export default createView(Component, (v) => (
 {" "}
 <span className="zd-h1ecf559">{`${S(v.pendingCount)} requests`}
 <button className="zd-h0847e88" type="button" onClick={E(v.go?.withdrawals)}>{"Review →"}</button></span></div>
-<div className="zd-hc7b64f0"><span className="zd-hab9f819">{"Active customers"}</span>
+<div className="zd-hc7b64f0"><span className="zd-hab9f819">{"Kept this month"}</span>
 {" "}
-<span className="zd-h8ce5991">{`${S(v.activeCustomers)}`}</span>
+<span className="zd-h8ce5991">{`${S(v.commissionMonth)}`}</span>
 {" "}
-<span className="zd-h1ecf559">{`${S(v.customersNote)}`}
-<button className="zd-h0847e88" type="button" onClick={E(v.go?.customers)}>{"Manage →"}</button></span></div></div>
+<span className="zd-h1ecf559">{`${S(v.commissionNote)}`}
+<button className="zd-h0847e88" type="button" onClick={E(v.go?.savings)}>{"Cards →"}</button></span></div>
+<div className="zd-hc7b64f0"><span className="zd-hab9f819">{"Cards finishing soon"}</span>
+{" "}
+<span className="zd-h8ce5991">{`${S(v.completingCount)}`}</span>
+{" "}
+<span className="zd-h1ecf559">{"a box or two from the last"}
+<button className="zd-h0847e88" type="button" onClick={E(v.go?.savings)}>{"See them →"}</button></span></div>
+<div className="zd-hc7b64f0"><span className="zd-hab9f819">{"Waiting to go out"}</span>
+{" "}
+<span className="zd-h8ce5991">{`${S(v.owedToSavers)}`}</span>
+{" "}
+<span className="zd-h1ecf559">{"approved, not yet paid"}
+<button className="zd-h0847e88" type="button" onClick={E(v.go?.withdrawals)}>{"Pay →"}</button></span></div></div>
 <div className="zd-hfa53f18"><div className="zd-ha3348f7"><div className="zd-h9ad1283"><span className="zd-hc4d1fb6">{"Collections"}</span>
 <div className="zd-h410ae46" role="group">{L(v.chartTabs).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hdc26024" type="button" onClick={E(_t?.pick)} aria-pressed="true">{`${S(_t?.label)}`}</button></>) : null}
 {" "}
@@ -1809,7 +1887,7 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"MARKET"}</th>
 <th className="zd-th">{"COLLECTOR"}</th>
 <th className="zd-th-right">{"DAILY"}</th>
-<th className="zd-th-right">{"BALANCE"}</th>
+<th className="zd-th-right">{"AMOUNT"}</th>
 <th className="zd-th">{"STATUS"}</th>
 <th className="zd-hed70e47"><span className="zd-sr-only">{"Open"}</span></th></tr></thead>
 <tbody>{L(v.customers).map((_c, $index) => (<Fragment key={$index}><tr style={css(`background: ${S(_c?.rowBg)}`)}><td data-l="CUSTOMER" className="zd-td"><button type="button" onClick={E(_c?.open)} style={{"border":"0","background":"transparent","cursor":"pointer","font":"inherit","textAlign":"left","padding":"0"}}><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_c?.ini)}`}</span>
@@ -1818,7 +1896,7 @@ export default createView(Component, (v) => (
 <td data-l="MARKET" className="zd-h3821e53">{`${S(_c?.market)}`}</td>
 <td data-l="COLLECTOR" className="zd-h3821e53">{`${S(_c?.col)}`}</td>
 <td className="zd-td" data-l="HOLDS"><span className="zd-col"><span className="zd-fw-600">{`${S(_c?.plan)}`}</span>
-<span className="zd-label-sm">{`${S(_c?.products)}`}</span></span></td>
+<span className="zd-label-sm">{`${S(_c?.daily)}`}</span></span></td>
 <td data-fig="" data-l="BALANCE" className="zd-h9a2819d">{`${S(_c?.bal)}`}</td>
 <td data-l="STATUS" className="zd-td"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_c?.sBg)}; color: ${S(_c?.sFg)}`)}>{`${S(_c?.status)}`}</span></td>
 <td className="zd-hfffd6c0"><button type="button" onClick={E(_c?.toggle)} aria-haspopup="menu" aria-expanded={A(_c?.expanded)} aria-label={A(_c?.menuLabel)} className="zd-adm-rowmenu" style={css(`border-color: ${S(_c?.dotBd)}; background: ${S(_c?.dotBg)}`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle>
@@ -1835,11 +1913,11 @@ export default createView(Component, (v) => (
 <span className="zd-h645e823">{`${S(v.sel?.id)} · ${S(v.sel?.market)}`}</span></div></div>
 <div className="zd-h4bcace5"><div className="zd-h3042955"><div className="zd-h3716bb1"><span className="zd-hea370ac">{"Balance"}</span>
 <span className="zd-h1c7b083">{`${S(v.sel?.bal)}`}</span></div>
-<div className="zd-h3716bb1"><span className="zd-hea370ac">{"Accounts"}</span>
-<span className="zd-h1c7b083">{`${S(v.sel?.accounts)}`}</span></div></div>
+<div className="zd-h3716bb1"><span className="zd-hea370ac">{"Cards"}</span>
+<span className="zd-h1c7b083">{`${S(v.sel?.cards)}`}</span></div></div>
 <div className="zd-h60496a0"><div className="zd-h591f4eb"><span className="zd-fw-600">{`${S(v.sel?.plan)}`}</span>
 <span className="zd-ink-muted">{`Last paid ${S(v.sel?.lastPaid)}`}</span></div>
-<span className="zd-label-sm">{`${S(v.sel?.products)}`}</span></div>
+<span className="zd-label-sm">{`${S(v.sel?.daily)}`}</span></div>
 {T(v.hasSelPkg) ? (<><div className="zd-hbaaa1d9"><div className="zd-heff71d6"><span className="zd-col"><span className="zd-h50c6bbb">{"Food package"}</span>
 <span className="zd-he4c3d41">{`${S(v.selPkg?.name)}`}</span></span>
 <span style={css(`font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: ${S(v.selPkg?.stBg)}; color: ${S(v.selPkg?.stFg)}`)}>{`${S(v.selPkg?.statusLabel)}`}</span></div>
@@ -1892,7 +1970,7 @@ export default createView(Component, (v) => (
 <div className="zd-h38d71a4"><span className="zd-ink-muted">{"Collector"}</span>
 <span className="zd-fw-600">{`${S(v.sel?.col)}`}</span></div>
 <div className="zd-h38d71a4"><span className="zd-ink-muted">{"Holds"}</span>
-<span className="zd-fw-600">{`${S(v.sel?.products)}`}</span></div>
+<span className="zd-fw-600">{`${S(v.sel?.daily)}`}</span></div>
 <div className="zd-h38d71a4"><span className="zd-ink-muted">{"Status"}</span>
 <span className="zd-fw-600">{`${S(v.sel?.status)}`}</span></div>
 <div className="zd-h38d71a4"><span className="zd-ink-muted">{"Joined"}</span>
@@ -1958,10 +2036,10 @@ export default createView(Component, (v) => (
 <span className="zd-hafa527d">{`${S(_t?.count)}`}</span></button></>) : null}</Fragment>))}</div>
 {T(v.wEmpty) ? (<><div className="zd-h49411b6">{"No requests here yet."}</div></>) : null}
 <div className="zd-h1cb0073"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"CUSTOMER"}</th>
-<th className="zd-th">{"ACCOUNT"}</th>
+<th className="zd-th">{"CARD"}</th>
 <th className="zd-th">{"TYPE"}</th>
-<th className="zd-th-right">{"BALANCE"}</th>
-<th className="zd-th-right">{"INTEREST"}</th>
+<th className="zd-th-right">{"AMOUNT"}</th>
+<th className="zd-th-right">{"CO-OP KEPT"}</th>
 <th className="zd-th-right">{"PAYS OUT"}</th>
 <th className="zd-th">{"PAYABLE FROM"}</th>
 <th className="zd-hb720127">{"NOTICE"}</th>
@@ -1970,12 +2048,12 @@ export default createView(Component, (v) => (
 <tbody>{L(v.wList).map((_w, $index) => (<Fragment key={$index}><tr><td data-l="CUSTOMER" className="zd-td"><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_w?.ini)}`}</span>
 <span className="zd-col"><span className="zd-fw-600">{`${S(_w?.name)}`}</span>
 <span className="zd-label-sm">{`${S(_w?.market)}`}</span></span></span></td>
-<td className="zd-td" data-l="ACCOUNT"><span className="zd-col"><span className="zd-mono-sm">{`${S(_w?.account)}`}</span>
+<td className="zd-td" data-l="CARD"><span className="zd-col"><span className="zd-mono-sm">{`${S(_w?.account)}`}</span>
 <span className="zd-label-sm">{`${S(_w?.product)} · ${S(_w?.term)}`}</span></span></td>
 <td className="zd-td" data-l="TYPE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; background: ${S(_w?.tBg)}; color: ${S(_w?.tFg)}`)}>{`${S(_w?.type)}`}</span></td>
-<td className="zd-h9a2819d" data-l="BALANCE">{`${S(_w?.amt)}`}</td>
-<td className="zd-h9a2819d" data-l="INTEREST">{T(_w?.hasInterest) ? (<><span className="zd-acct-int">{`+ ${S(_w?.interest)}`}</span></>) : null}
-{T(_w?.noInterest) ? (<><span className="zd-label-sm">{"None"}</span></>) : null}</td>
+<td className="zd-h9a2819d" data-l="AMOUNT">{`${S(_w?.amt)}`}</td>
+<td className="zd-h9a2819d" data-l="CO-OP KEPT">{T(_w?.hasInterest) ? (<><span className="zd-acct-int">{`${S(_w?.interest)}`}</span></>) : null}
+{T(_w?.noInterest) ? (<><span className="zd-label-sm">{"Already kept"}</span></>) : null}</td>
 <td data-fig="" className="zd-h9a2819d" data-l="PAYS OUT">{`${S(_w?.payout)}`}</td>
 <td className="zd-h4207759" data-l="PAYABLE FROM">{`${S(_w?.payableFrom)}`}</td>
 <td data-l="NOTICE" className="zd-td"><span className="zd-h8e49db7"><span className="zd-h5437130"><span className="zd-fw-600">{`${S(_w?.noticeLabel)}`}</span>
@@ -2086,18 +2164,20 @@ export default createView(Component, (v) => (
 {T(v.pcEmpty) ? (<><div className="zd-h6a6f5e5"><span className="zd-h0e8144e"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle>
 <path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"></path></svg></span>
 <span className="zd-h2031001">{"Pick a saver to start"}</span>
-<span className="zd-h67a238c">{"Type a name, customer ID or market above. The accounts they hold and their balances will show here."}</span></div></>) : null}
+<span className="zd-h67a238c">{"Type a name, customer ID or market above. The cards they are running will show here."}</span></div></>) : null}
 {" "}
 {T(v.pcHas) ? (<><div className="zd-h4fdf40a"><div className="zd-hcf323d7">{L(v.pcFacts).map((_f, $index) => (<Fragment key={$index}><span className="zd-col"><span className="zd-h2031001">{`${S(_f?.v)}`}</span>
 <span className="zd-label-sm">{`${S(_f?.l)}`}</span></span></Fragment>))}</div>
-{T(v.pcHasPkg) ? (<><div className="zd-col-6"><span className="zd-h3f82932">{"Which account?"}</span>
-<div className="zd-h87afb81" role="group" aria-label="Which account">{L(v.pcTargets).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 10px; min-height: 40px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div>
-<span className="zd-label-sm">{"A saver may hold more than one account, so pick which this payment goes into."}</span></div></>) : null}
-<div className="zd-h77a1770"><label className="zd-hd25955b">{"Amount (₦)"}
-<input className="zd-h1b49fda" type="number" min="0" value={V(v.pcAmount)} onChange={E(v.pcOnAmount)} /></label></div>
-<div className="zd-col-6"><span className="zd-h3f82932">{"Quick amounts"}</span>
-<div className="zd-h87afb81" role="group" aria-label="Quick amounts">{L(v.pcChips).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 10px; min-height: 40px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div>
-<span className="zd-label-sm">{"There is no agreed amount — type any figure above, or pick one."}</span></div>
+{T(v.pcHasPkg) ? (<><div className="zd-col-6"><span className="zd-h3f82932">{"Which card?"}</span>
+<div className="zd-h87afb81" role="group" aria-label="Which card">{L(v.pcTargets).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 10px; min-height: 40px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div>
+<span className="zd-label-sm">{"A saver may run more than one card, so pick which this payment marks."}</span></div></>) : null}
+<div className="zd-h77a1770"><label className="zd-hd25955b">{"How many days?"}
+<input className="zd-h1b49fda" type="number" min="1" id="pc-days" value={V(v.pcAmount)} onChange={E(v.pcOnAmount)} /></label></div>
+{T(v.pcTooMany) ? (<><span className="zd-hd254da6">{`${S(v.pcTooManyNote)}`}</span></>) : null}
+{T(v.pcWillSpill) ? (<><span className="zd-label-sm">{`Only ${S(v.pcDaysLeft)} left on this card — the rest goes on the next one.`}</span></>) : null}
+<div className="zd-col-6"><span className="zd-h3f82932">{"Quick picks"}</span>
+<div className="zd-h87afb81" role="group" aria-label="Quick day counts">{L(v.pcChips).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 10px; min-height: 40px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div>
+<span className="zd-label-sm">{"The amount follows from the card’s daily figure. Paying ahead is normal."}</span></div>
 <div className="zd-col-6"><span className="zd-h3f82932">{"How was it paid?"}</span>
 <div className="zd-h87afb81" role="group" aria-label="Payment method">{L(v.pcMethods).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 10px; min-height: 40px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div>
 <div className="zd-h77a1770"><label className="zd-hd25955b">{"Collector"}
@@ -2390,64 +2470,101 @@ export default createView(Component, (v) => (
 {" "}
 {" "}
 {T(v.v?.savings) ? (<><div className="zd-h7722cf2"><div className="zd-he799f88"><span className="zd-hf27de16">{"Users"}</span>
-<h1 className="zd-hc2d679a">{"Accounts"}</h1>
-<span className="zd-ha5e900e">{"Every account a saver or a group holds. A person can hold several at once, and each runs on its own product’s terms."}</span></div>
-<div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Held across all products"}</span>
-<span className="zd-h8ce5991">{`${S(v.acctHeld)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Open accounts"}</span>
-<span className="zd-h8ce5991">{`${S(v.acctCount)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Maturing in 30 days"}</span>
-<span className="zd-h5a690ca">{`${S(v.acctMaturing)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Interest to credit"}</span>
-<span className="zd-h8ce5991">{`${S(v.acctInterest)}`}</span></div></div>
-<label className="zd-only-narrow zd-adm-filter"><span className="zd-sr-only">{"Filter accounts by product"}</span>
+<h1 className="zd-hc2d679a">{"Cards"}</h1>
+<span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>
+{T(v.cardToastOn) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.cardToast)}`}</span>
+<button className="zd-h2d45222" type="button" onClick={E(v.cardCloseToast)} aria-label="Dismiss">{"×"}</button></div></>) : null}
+<div className="zd-h4bcace5"><div className="zd-h3042955"><div className="zd-h3716bb1"><span className="zd-hea370ac">{"Held for savers"}</span>
+<span className="zd-h1c7b083">{`${S(v.cardHeld)}`}</span></div>
+<div className="zd-h3716bb1"><span className="zd-hea370ac">{"Cards running"}</span>
+<span className="zd-h1c7b083">{`${S(v.cardRunning)}`}</span></div>
+<div className="zd-h3716bb1"><span className="zd-hea370ac">{"Co-op has kept"}</span>
+<span className="zd-h1c7b083">{`${S(v.cardCommission)}`}</span></div></div></div>
 {" "}
-<select className="zd-adm-filtersel" value={V(v.acctProdValue)} onChange={E(v.acctProdPick)}>{L(v.acctOptions).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+<div className="zd-h47e7517"><div className="zd-hab46e25"><select className="zd-only-narrow zd-hbcf9dfa" id="card-filter" aria-label="Filter cards" value={V(v.cardFilterValue)} onChange={E(v.cardFilterPick)}>{L(v.cardOptions).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+<div className="zd-only-wide zd-hdc519df" role="group" aria-label="Filter cards">{L(v.cardChips).map((_c, $index) => (<Fragment key={$index}><button type="button" onClick={E(_c?.pick)} aria-pressed={A(_c?.on)} style={css(`cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; min-height: 42px; border-radius: 999px; border: 1.5px solid ${_c?.on ? '#0E5E3F' : '#DDE3EA'}; background: ${_c?.on ? '#0E5E3F' : '#FFFFFF'}; color: ${_c?.on ? '#FFFFFF' : '#334155'}`)}>{`${S(_c?.label)} `}
+<span className="zd-h96884bd">{`${S(_c?.count)}`}</span></button></Fragment>))}</div>
+<button className="zd-h250eedc" type="button" onClick={E(v.openNewCard)}>{"+ Open a card"}</button></div></div>
 {" "}
-<svg className="zd-adm-filtercaret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></label>
-<div className="zd-h9e9b12d zd-only-wide">{L(v.acctChips).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hb9933db" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
-<span className="zd-h96884bd">{`${S(_t?.count)}`}</span></button></>) : null}
-{" "}
-{T(_t?.off) ? (<><button className="zd-he83770c" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
-<span className="zd-hafa527d">{`${S(_t?.count)}`}</span></button></>) : null}</Fragment>))}</div>
-<div className="zd-h1cb0073"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"ACCOUNT NO"}</th>
-<th className="zd-th">{"HOLDER"}</th>
-<th className="zd-th">{"PRODUCT"}</th>
-<th className="zd-th">{"TERM & RATE"}</th>
-<th className="zd-th-right">{"BALANCE"}</th>
-<th className="zd-th-right">{"PAYS OUT"}</th>
-<th className="zd-th">{"MATURES"}</th>
+<div className="zd-h1cb0073"><table className="zd-table"><thead><tr><th className="zd-th">{"CARD"}</th>
+<th className="zd-th">{"SAVER"}</th>
+<th className="zd-th">{"A DAY"}</th>
+<th className="zd-th">{"BOXES"}</th>
+<th className="zd-th">{"PAID IN"}</th>
+<th className="zd-th">{"CO-OP KEEPS"}</th>
+<th className="zd-th">{"CAN COLLECT"}</th>
 <th className="zd-th">{"STATUS"}</th>
-<th className="zd-h42cc44c"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
-<tbody>{L(v.acctList).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="ACCOUNT NO"><span className="zd-mono-sm">{`${S(_r?.no)}`}</span></td>
-<td className="zd-td" data-l="HOLDER"><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
-<span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></span></td>
-<td className="zd-td" data-l="PRODUCT"><span className="zd-col"><span className="zd-fw-600">{`${S(_r?.product)}`}</span>
-<span className="zd-label-sm">{`Last paid ${S(_r?.lastPaid)}`}</span></span></td>
-<td className="zd-td" data-l={"TERM & RATE"}><span className="zd-col"><span className="zd-fw-600">{`${S(_r?.term)}`}</span>
-{T(_r?.hasRate) ? (<><span className="zd-acct-rate">{`${S(_r?.rate)}`}</span></>) : null}
-{T(_r?.noRate) ? (<><span className="zd-label-sm">{"No interest"}</span></>) : null}</span></td>
-<td data-fig="" className="zd-h9a2819d" data-l="BALANCE">{`${S(_r?.bal)}`}</td>
-<td className="zd-h9a2819d" data-l="PAYS OUT"><span className="zd-col-6"><span className="zd-fw-600">{`${S(_r?.payout)}`}</span>
-{T(_r?.hasInterest) ? (<><span className="zd-acct-int">{`incl. ${S(_r?.interest)} interest`}</span></>) : null}</span></td>
-<td className="zd-td" data-l="MATURES"><span className="zd-col-6"><span className="zd-h95ed3ee">{`${S(_r?.matures)}`}</span>
-{T(_r?.hasTarget) ? (<><span className="zd-hb953d5f"><span style={css(`display: block; width: ${S(_r?.pct)}; height: 100%; border-radius: 999px; background: #3DB54A`)}></span></span></>) : null}</span></td>
+<th className="zd-th"></th></tr></thead>
+<tbody>{L(v.cardList).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="CARD"><button className="zd-h099008e" type="button" onClick={E(_r?.openIt)}>{`${S(_r?.no)}`}</button></td>
+<td className="zd-td" data-l="SAVER"><span className="zd-h591f4eb"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
+<span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></td>
+<td className="zd-td" data-l="A DAY">{`${S(_r?.daily)}`}</td>
+<td className="zd-td" data-l="BOXES"><span className="zd-h591f4eb"><span className="zd-fw-600">{`${S(_r?.days)}`}</span>
+<span className="zd-h1c5e508"><span style={css(`display: block; width: ${S(_r?.pct)}; height: 100%; border-radius: 999px; background: #1C8236`)}></span></span></span></td>
+<td className="zd-td" data-l="PAID IN">{`${S(_r?.paidIn)}`}</td>
+<td className="zd-td" data-l="CO-OP KEEPS"><span className="zd-h591f4eb"><span>{`${S(_r?.commission)}`}</span>
+{T(_r?.owing) ? (<><span className="zd-label-sm">{"when they collect"}</span></>) : null}</span></td>
+<td className="zd-td" data-l="CAN COLLECT">{`${S(_r?.available)}`}</td>
 <td className="zd-td" data-l="STATUS"><span className="zd-pill" style={css(`background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.st)}`}</span></td>
-<td className="zd-hfffd6c0"><button type="button" onClick={E(_r?.toggle)} aria-haspopup="menu" aria-expanded={A(_r?.expanded)} aria-label={A(_r?.menuLabel)} className="zd-adm-rowmenu" style={css(`border-color: ${S(_r?.dotBd)}; background: ${S(_r?.dotBg)}`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle>
-<circle cx="12" cy="12" r="1.8"></circle>
-<circle cx="12" cy="19" r="1.8"></circle></svg></button>
+<td className="zd-h9ee973f"><button className="zd-hb594dc7" type="button" aria-label={A(_r?.menuLabel)} aria-expanded={A(_r?.expanded)} onClick={E(_r?.toggle)}>{"⋯"}</button>
+{T(_r?.menuOpen) ? (<><div className="zd-haac40d4" role="menu">{L(_r?.acts).map((_a, $index) => (<Fragment key={$index}><button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_a?.fn)} style={css(`color: ${S(_a?.fg)}`)}>{`${S(_a?.label)}`}</button></Fragment>))}</div></>) : null}</td></tr></Fragment>))}</tbody></table>
+{T(v.noCards) ? (<><div className="zd-h49411b6">{"No cards yet. Open one for a saver and the collector can start marking it."}</div></>) : null}</div>
 {" "}
-{T(_r?.menuOpen) ? (<><div className="zd-h34eab25" role="menu">{L(_r?.acts).map((_ac, $index) => (<Fragment key={$index}><button type="button" role="menuitem" onClick={E(_ac?.fn)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: ${S(_ac?.fg)}; padding: 10px 12px; min-height: 40px; border-radius: 10px; display: flex; align-items: center; gap: 10px; text-align: left; white-space: nowrap`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_ac?.icon)}></path></svg>
-{`${S(_ac?.label)}`}</button></Fragment>))}
-<div className="zd-h10f0292"></div>
-<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table></div>
-{T(v.hasMaturing) ? (<><div className="zd-acct-mat"><h3 className="zd-acct-mat-h">{"Maturing in the next 30 days"}</h3>
-<span className="zd-label-sm">{"Each pays out the full balance plus its flat interest. Nothing is deducted."}</span>
-<div className="zd-acct-mat-list">{L(v.maturingSoon).map((_m, $index) => (<Fragment key={$index}><div className="zd-acct-mat-row"><span className="zd-col"><span className="zd-fw-600">{`${S(_m?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_m?.no)} · ${S(_m?.product)} · ${S(_m?.term)}`}</span></span>
-<span className="zd-col-6 zd-ta-right"><span className="zd-fw-600">{`${S(_m?.bal)}`}</span>
-<span className="zd-acct-int">{`+ ${S(_m?.interest)} on ${S(_m?.when)}`}</span></span></div></Fragment>))}</div></div></>) : null}</div></>) : null}
+{T(v.hasCompleting) ? (<><div className="zd-acct-mat"><h3 className="zd-h6afef79">{"Finishing soon"}</h3>
+<span className="zd-label-sm">{"One or two boxes from the last. Expect a payout request."}</span>
+<div className="zd-h1cb0073"><table className="zd-table"><thead><tr><th className="zd-th">{"CARD"}</th>
+<th className="zd-th">{"SAVER"}</th>
+<th className="zd-th">{"A DAY"}</th>
+<th className="zd-th">{"BOXES"}</th>
+<th className="zd-th">{"THEY COLLECT"}</th></tr></thead>
+<tbody>{L(v.completingSoon).map((_m, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="CARD">{`${S(_m?.no)}`}</td>
+<td className="zd-td" data-l="SAVER">{`${S(_m?.name)}`}</td>
+<td className="zd-td" data-l="A DAY">{`${S(_m?.daily)}`}</td>
+<td className="zd-td" data-l="BOXES">{`${S(_m?.days)}`}</td>
+<td className="zd-td" data-l="THEY COLLECT">{`${S(_m?.payout)}`}</td></tr></Fragment>))}</tbody></table></div></div></>) : null}</div></>) : null}
+{" "}
+{T(v.boxOpen) ? (<><div className="zd-h6687bb5"><div className="zd-h029b413" role="dialog" aria-label="The 31 boxes on this card"><div className="zd-he799f88"><span className="zd-hf27de16">{`${S(v.boxCardNo)}`}</span>
+<h2 className="zd-hc2d679a">{`${S(v.boxHolder)}`}</h2>
+<span className="zd-ha5e900e">{`${S(v.boxDaily)} a day · ${S(v.boxDays)} boxes marked`}</span></div>
+{T(v.boxLoading) ? (<><div className="zd-h49411b6">{"Opening the card…"}</div></>) : null}
+{T(v.boxReady) ? (<><div className="zd-h3042955"><div className="zd-h3716bb1"><span className="zd-hea370ac">{"Can collect"}</span>
+<span className="zd-h1c7b083">{`${S(v.boxAvailable)}`}</span></div>
+<div className="zd-h3716bb1"><span className="zd-hea370ac">{"Co-op keeps"}</span>
+<span className="zd-h1c7b083">{`${S(v.boxCommission)}`}</span></div></div>
+<div className="zd-card-boxes" role="list" aria-label="The 31 boxes">{L(v.boxes).map((_b, $index) => (<Fragment key={$index}><span className="zd-card-box" role="listitem" title={A(_b?.title)} style={css(`background: ${S(_b?.bg)}; border-color: ${S(_b?.bd)}; color: ${S(_b?.fg)}`)}>{`${S(_b?.n)}`}</span></Fragment>))}</div>
+<div className="zd-hdc519df"><span className="zd-label-sm">{"Filled = marked · outlined amber = waiting on approval · plain = empty"}</span></div>
+<div className="zd-h1cb0073"><table className="zd-table"><thead><tr><th className="zd-th">{"REFERENCE"}</th>
+<th className="zd-th">{"DAYS"}</th>
+<th className="zd-th">{"AMOUNT"}</th>
+<th className="zd-th">{"WHEN"}</th>
+<th className="zd-th">{"COLLECTOR"}</th>
+<th className="zd-th">{"STATUS"}</th></tr></thead>
+<tbody>{L(v.boxPostings).map((_p, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="REFERENCE">{`${S(_p?.ref)}`}</td>
+<td className="zd-td" data-l="DAYS">{`${S(_p?.days)}`}</td>
+<td className="zd-td" data-l="AMOUNT">{`${S(_p?.amount)}`}</td>
+<td className="zd-td" data-l="WHEN">{`${S(_p?.when)}`}</td>
+<td className="zd-td" data-l="COLLECTOR">{`${S(_p?.who)}`}</td>
+<td className="zd-td" data-l="STATUS"><span className="zd-pill" style={css(`background: ${S(_p?.sBg)}; color: ${S(_p?.sFg)}`)}>{`${S(_p?.st)}`}</span></td></tr></Fragment>))}</tbody></table>
+{T(v.boxNoPostings) ? (<><div className="zd-h49411b6">{"Nothing marked on this card yet."}</div></>) : null}</div></>) : null}
+<button className="zd-ha72fcb7" type="button" onClick={E(v.closeBoxes)}>{"Close"}</button></div></div></>) : null}
+{" "}
+{T(v.ncOpen) ? (<><div className="zd-h6687bb5"><div className="zd-h029b413" role="dialog" aria-label="Open a card"><h2 className="zd-hc2d679a">{"Open a card"}</h2>
+<span className="zd-ha5e900e">{"One daily amount, fixed for this card. 31 boxes; the saver collects 30 days back."}</span>
+<label className="zd-ob-term"><span className="zd-label-bold">{"Which saver?"}</span>
+<input className="zd-hbcf9dfa" type="text" id="nc-saver" placeholder="Search by name or code" value={V(v.ncQ)} onChange={E(v.ncOnQ)} onFocus={E(v.ncToggleList)} />
+{T(v.ncListOpen) ? (<><div className="zd-haac40d4" id="ncList" role="listbox">{L(v.ncMatches).map((_m, $index) => (<Fragment key={$index}><button className="zd-hb594dc7" type="button" role="option" onClick={E(_m?.pick)}><span className="zd-h591f4eb"><span className="zd-fw-600">{`${S(_m?.name)}`}</span>
+<span className="zd-label-sm">{`${S(_m?.sub)} · ${S(_m?.held)}`}</span></span></button></Fragment>))}
+{T(v.ncNoMatch) ? (<><span className="zd-hd254da6">{"No saver matches that."}</span></>) : null}</div></>) : null}</label>
+{" "}
+<label className="zd-ob-term"><span className="zd-label-bold">{"How much a day?"}</span>
+<input className="zd-hbcf9dfa" type="text" inputMode="numeric" id="nc-amount" placeholder="1000" value={V(v.ncAmount)} onChange={E(v.ncOnAmount)} />
+<span className="zd-label-sm">{`The smallest is ${S(v.ncMin)} a day.`}</span>
+{T(v.ncLow) ? (<><span className="zd-hd254da6">{`That is under ${S(v.ncMin)}.`}</span></>) : null}</label>
+{T(v.ncOk) ? (<><div className="zd-h4ac0857"><span className="zd-label-bold">{`${S(v.ncSaverName)}`}</span>
+<span className="zd-label-sm">{`${S(v.ncSummary)}`}</span></div></>) : null}
+<div className="zd-h87afb81">{T(v.ncOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.ncSave)}>{"Open the card"}</button></>) : null}
+{T(v.ncNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Open the card"}</button></>) : null}
+<button className="zd-ha72fcb7" type="button" onClick={E(v.closeNewCard)}>{"Cancel"}</button></div></div></div></>) : null}
 {" "}
 {" "}
 {T(v.v?.kyc) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Loans"}</span>
@@ -2866,7 +2983,7 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"ROLE"}</th>
 <th className="zd-th">{"MARKETS"}</th>
 <th className="zd-th">{"LAST SIGN-IN"}</th>
-<th className="zd-th">{"ACCOUNT"}</th>
+<th className="zd-th">{"CARD"}</th>
 <th className="zd-hed70e47"><span className="zd-sr-only">{"Manage"}</span></th></tr></thead>
 <tbody>{L(v.smList).map((_m, $index) => (<Fragment key={$index}><tr style={css(`background: ${S(_m?.rowBg)}`)}><td className="zd-td" data-l="STAFF"><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_m?.ini)}`}</span>
 <span className="zd-col"><span className="zd-fw-600">{`${S(_m?.name)}`}</span>
@@ -2874,7 +2991,7 @@ export default createView(Component, (v) => (
 <td className="zd-td" data-l="ROLE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_m?.rBg)}; color: ${S(_m?.rFg)}`)}>{`${S(_m?.role)}`}</span></td>
 <td className="zd-h3821e53" data-l="MARKETS">{`${S(_m?.mkText)}`}</td>
 <td className="zd-h4207759" data-l="LAST SIGN-IN">{`${S(_m?.last)}`}</td>
-<td className="zd-td" data-l="ACCOUNT"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_m?.aBg)}; color: ${S(_m?.aFg)}`)}>{`${S(_m?.acct)}`}</span></td>
+<td className="zd-td" data-l="CARD"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_m?.aBg)}; color: ${S(_m?.aFg)}`)}>{`${S(_m?.acct)}`}</span></td>
 <td className="zd-h7a41850">{T(_m?.editable) ? (<><button className="zd-hd59863a" type="button" onClick={E(_m?.open)}>{"Manage"}</button></>) : null}
 {T(_m?.isYou) ? (<><span className="zd-label-sm2">{"You"}</span></>) : null}</td></tr></Fragment>))}</tbody></table></div>
 {T(v.smHasSel) ? (<><aside className="zd-h87a2107" aria-label="Manage staff account"><div className="zd-row-c-12"><span className="zd-hcdfc8bb">{`${S(v.smSel?.ini)}`}</span>
