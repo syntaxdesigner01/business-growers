@@ -46,6 +46,23 @@ deploy of this code. Without them the ledger 500s on its first read.
 
 ---
 
+## The Loan book renders a read-only field
+
+**Now:** opening Loans → Loan book logs *"You provided a `value` prop to a form field without
+an `onChange` handler. This will render a read-only field."* The control it names takes its
+value but can never be changed, so whatever it is meant to collect cannot be typed in.
+
+**Why it is here and not fixed:** it predates the card rebuild — the same warning appears on
+`main`, so it is not something phase 1 or M8 introduced. Fixing it under cover of a milestone
+about deleting dead sections would have hidden an unrelated change in that diff.
+
+**What closes it:** find the control in the loan-book markup of
+[Admin.tsx](../components/views/Admin.tsx), decide whether it is meant to be editable — give it
+an `onChange` — or genuinely read-only — give it `defaultValue`, or render it as text.
+`scripts/sections.mjs` reports it on every run until then.
+
+---
+
 ## Still open with the client
 
 These are in `context.md` too, repeated here so one file carries everything parked.
