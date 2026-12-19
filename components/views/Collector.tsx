@@ -11,7 +11,7 @@ class Component extends DCLogic {
  constructor(props) {
  super(props);
  this.state = { tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', amount: '' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, codes: {}, lang: 'en', offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
- api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [], packages: [] }, packages: [] },
+ api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [] } },
  queued: [], error: '', busy: false };
  }
 
@@ -41,12 +41,11 @@ class Component extends DCLogic {
  ZD.get('/api/collector/today'),
  ZD.get('/api/collector/history'),
  ZD.get('/api/collector/payouts'),
- ZD.get('/api/packages', { active: '1' }),
  ]).then((r) => {
- const [today, history, payouts, packages] = r;
+ const [today, history, payouts] = r;
  this.patchApi({ collector: today.collector, round: today.round, savers: today.savers,
  postings: today.postings, remittance: today.remittance, pending: today.pending, history: history.postings,
- payouts: payouts, packages: packages.packages });
+ payouts: payouts });
  this.setState({ error: '' });
  }).catch((e) => this.setState({ error: e.message }));
  });
@@ -80,8 +79,6 @@ class Component extends DCLogic {
  const ICN = { check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2' };
 
  // ---- savers on this collector's round (GET /api/collector/today)
- const pkgByCustomer = {};
- (s.api.packages || []).forEach(() => {});
  const queuedFor = {};
  s.queued.forEach((q) => { queuedFor[q.customer_id] = (queuedFor[q.customer_id] || 0) + q.amount; });
  const savers = (s.api.savers || []).map((v, i) => {
@@ -90,7 +87,6 @@ class Component extends DCLogic {
  const phone = v.phone || '';
  // No agreed daily amount any more: a saver is described by what they hold.
  const accts = v.accounts || [];
- const basket = accts.find((a) => a.product === 'food_basket') || null;
  const holds = accts.length ? accts.map((a) => a.label).join(', ') : 'No account yet';
  const since = v.days_since;
  return { i, id2: v.id, ini: ZD.initials(v.name), name: v.name, first: v.name.split(' ')[0],
@@ -100,8 +96,6 @@ class Component extends DCLogic {
  paid, unpaid: !paid,
  paidLabel: v.paid ? 'Paid \u00b7 ' + ng(v.paid_today) : (queued ? 'Saved on phone \u00b7 ' + ng(queued) : 'Not paid today'),
  pBg: paid ? '#E3F4E6' : '#FFF4E5', pFg: paid ? '#0E5E3F' : '#C2410C',
- hasPkg: !!basket, noPkg: !basket, pkgName: basket ? basket.label : '',
- pkgPct: basket && basket.target ? Math.min(100, Math.round((basket.balance / basket.target) * 100)) + '%' : '0%',
  // A prompt, not a debt: nobody is behind, saving is at the saver's own will.
  quiet: since != null && since>= 7,
  // The ring is just paid-today, not a cycle-progress dial any more.
@@ -153,7 +147,7 @@ class Component extends DCLogic {
  const h = d.getHours();
  return ((h % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? 'am' : 'pm');
  };
- const mkPost = (q) => { const [l, b, f] = stPill(q.status); return { name: q.customer + (q.is_package ? ' \u00b7 package' : ''),
+ const mkPost = (q) => { const [l, b, f] = stPill(q.status); return { name: q.customer,
  amt: ng(q.amount), method: q.method === 'transfer' ? 'Transfer' : 'Cash', time: timeOf(q.posted_at), st: l, sBg: b, sFg: f }; };
  const todayKey = ZD.today();
  const queuedRows = s.queued.map((q) => { const [l, b, f] = stPill('saved');
@@ -184,25 +178,20 @@ class Component extends DCLogic {
  onMove: (e) => { const r = e.currentTarget.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); const b = Math.round(f * (week.length - 1)); if ((this.state.hov || {})[hk] !== b) this.setState({ hov: { [hk]: b } }); },
  onLeave: () => this.setState({ hov: {} }) };
 
- // ---- payouts and packages to deliver (GET /api/collector/payouts)
- const payCash = (s.api.payouts.withdrawals || []).map((w) => ({ id: 'w' + w.id, wid: w.id, ref: w.reference,
- name: w.customer, stall: w.stall || '\u2014', type: 'Approved payout', amt: ng(w.amount), isCash: true, note: '' }));
- const payPkg = (s.api.payouts.packages || []).map((q) => ({ id: 'p' + q.id, pid: q.id, ref: q.package,
- name: q.customer, stall: q.stall || '\u2014', type: 'Food package', amt: q.package + ' \u00b7 ' + q.items + ' items', isCash: false, note: '' }));
- const payouts = payCash.concat(payPkg).map((row) => {
+ // ---- payouts to hand over (GET /api/collector/payouts)
+ const payouts = (s.api.payouts.withdrawals || []).map((w) => ({ id: 'w' + w.id, wid: w.id, ref: w.reference,
+ name: w.customer, stall: w.stall || '\u2014', type: 'Approved payout', amt: ng(w.amount), note: '' })).map((row) => {
  const code = s.codes[row.id] || '';
  return { ...row, done: false, todo: true, code, codeOk: /^\d{4}$/.test(code), codeBad: !/^\d{4}$/.test(code),
  onCode: (e) => set({ codes: { ...s.codes, [row.id]: e.target.value.replace(/\D/g, '').slice(0, 4) } }),
  // Confirming is recorded in the office's books, so it needs a connection.
  deliver: () => {
  if (!navigator.onLine) { set({ error: 'You need network to confirm a hand-over.' }); return; }
- this.act(() => row.isCash
- ? ZD.post('/api/collector/payouts/' + row.wid + '/deliver')
- : ZD.post('/api/package-subscriptions/' + row.pid + '/deliver'),
- (row.isCash ? row.amt + ' paid to ' : 'Food package handed to ') + row.name + '.');
+ this.act(() => ZD.post('/api/collector/payouts/' + row.wid + '/deliver'),
+ row.amt + ' paid to ' + row.name + '.');
  },
  undo: null,
- tBg: row.isCash ? '#E8F3EC' : '#FFF4E5', tFg: row.isCash ? '#0E5E3F' : '#C2410C' };
+ tBg: '#E8F3EC', tFg: '#0E5E3F' };
  });
  const payLeft = payouts.length;
 
@@ -212,13 +201,13 @@ class Component extends DCLogic {
 
  // ---- savers list filter
  const sq = s.sq.trim().toLowerCase();
- const sList = savers.filter((v) => (s.sf === 'all' || (s.sf === 'quiet' && v.quiet) || (s.sf === 'paid' && v.paid) || (s.sf === 'pkg' && v.hasPkg)) && (!sq || (v.name + ' ' + v.id + ' ' + v.stall).toLowerCase().includes(sq)));
+ const sList = savers.filter((v) => (s.sf === 'all' || (s.sf === 'quiet' && v.quiet) || (s.sf === 'paid' && v.paid)) && (!sq || (v.name + ' ' + v.id + ' ' + v.stall).toLowerCase().includes(sq)));
  const sh = s.sheet != null ? savers[s.sheet] : null;
  const shPays = sh ? (s.api.history || []).filter((q) => q.customer_id === sh.id2).slice(0, 6)
  .map((q) => ({ d: ZD.date(q.posted_at) + ', ' + timeOf(q.posted_at), a: '+' + ng(q.amount), st: stPill(q.status)[0] })) : [];
 
  const offSaved = s.queued.length;
- const emptyS = { i: 0, ini: '', name: '', first: '', id: '', stall: '', phone: '', tel: '', holds: '', bal: '', lastPaid: '', paidLabel: '', pBg: '', pFg: '', hasPkg: false, noPkg: true, pkgName: '', pkgPct: '0%', accounts: [], collect: null, open: null, paid: false, unpaid: true, quiet: false };
+ const emptyS = { i: 0, ini: '', name: '', first: '', id: '', stall: '', phone: '', tel: '', holds: '', bal: '', lastPaid: '', paidLabel: '', pBg: '', pFg: '', accounts: [], collect: null, open: null, paid: false, unpaid: true, quiet: false };
  const nav = [['today', 'Today'], ['savers', 'Savers'], ['history', 'History'], ['me', 'Me']];
  const tabsOn = {}; nav.forEach(([k]) => { tabsOn[k] = s.tab === k; });
 
@@ -254,7 +243,7 @@ class Component extends DCLogic {
  payLeft: String(payLeft), hasPay: payLeft> 0, payouts,
  // savers
  sq: s.sq, onSq: (e) => set({ sq: e.target.value }), sList, sEmpty: sList.length === 0, added, hasAdded: added.length> 0,
- sFilters: [['all', 'All', savers.length], ['paid', 'Paid today', savers.filter((v) => v.paid).length], ['quiet', 'No payment in 7 days', savers.filter((v) => v.quiet).length], ['pkg', 'Food basket', savers.filter((v) => v.hasPkg).length]].map(([k, label, n]) => ({ label: label + ' ' + n, on: s.sf === k, off: s.sf !== k, pick: () => set({ sf: k }) })),
+ sFilters: [['all', 'All', savers.length], ['paid', 'Paid today', savers.filter((v) => v.paid).length], ['quiet', 'No payment in 7 days', savers.filter((v) => v.quiet).length]].map(([k, label, n]) => ({ label: label + ' ' + n, on: s.sf === k, off: s.sf !== k, pick: () => set({ sf: k }) })),
  hasSheet: !!sh, sh: sh || emptyS, shPays, closeSheet: () => set({ sheet: null }),
  // collect
  colOpen: s.ov === 'collect', openCollect: () => set({ ov: 'collect', sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', amount: '' }, sms: false }), closeOv: () => set({ ov: null }),
@@ -395,7 +384,7 @@ export default createView(Component, (v) => (
 <span className="zd-h68c47ad"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></button></div>
 {T(v.hasPay) ? (<><button className="zd-h01eca99" type="button" onClick={E(v.goTab?.payouts)}><span className="zd-ha78ca45"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1.5 12h-11zM9 8V6a3 3 0 0 1 6 0v2"></path></svg></span>
 <span className="zd-h9ac825d"><span className="zd-h2031001">{`${S(v.payLeft)} things to deliver today`}</span>
-<span className="zd-label-sm2">{"Payouts and food packages approved by the office"}</span></span>
+<span className="zd-label-sm2">{"Payouts approved by the office"}</span></span>
 <span className="zd-h75cfacc" aria-hidden="true">{"→"}</span></button></>) : null}
 <div className="zd-h5842cc9"><div className="zd-hfc94dec"><span className="zd-he4c3d41">{`${S(v.L?.visit)}`}</span>
 <span className="zd-hcaf8845">{`${S(v.unpaidN)} on this list`}</span></div>
@@ -599,9 +588,6 @@ export default createView(Component, (v) => (
 <span className="zd-hec8fd8d">{`${S(v.sh?.holds)}`}</span></span></div>
 <div className="zd-col-6"><span className="zd-h591f4eb"><span className="zd-fw-600">{"Last paid"}</span>
 <span className="zd-ink-muted">{`${S(v.sh?.lastPaid)}`}</span></span></div>
-{T(v.sh?.hasPkg) ? (<><div className="zd-h92946db"><span className="zd-h591f4eb"><span className="zd-fw-700">{`${S(v.sh?.pkgName)}`}</span>
-<span className="zd-hb7262cf">{`${S(v.sh?.pkgPct)} saved`}</span></span>
-<span className="zd-h1c5e508"><span style={css(`display: block; width: ${S(v.sh?.pkgPct)}; height: 100%; border-radius: 999px; background: #0E5E3F`)}></span></span></div></>) : null}
 <div className="zd-col"><span className="zd-h87ea855">{"Last payments"}</span>
 {L(v.shPays).map((_p, $index) => (<Fragment key={$index}><div className="zd-hd0589eb"><span className="zd-col"><span className="zd-ink-slate">{`${S(_p?.d)}`}</span>
 <span className="zd-hbe93f99">{`${S(_p?.st)}`}</span></span>

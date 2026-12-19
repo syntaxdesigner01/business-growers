@@ -11,21 +11,12 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { sec: 'dashboard', sub: 'overview', role: 'super', chart: 'month', saveTab: 'all', custTab: 'all', sel: null, wTab: 'pending', wStatus: {}, lTab: 'all',
-      pk: [
-        { k: 'p400', name: '₦400 package', daily: 400, days: 180, live: true, items: ['10kg of rice', '½ carton of spaghetti', '3 litres of vegetable oil', '2 litres of palm oil', '400g tin of Milo', '320g tin of milk', '1 carton of sugar', '1 packet of Maggi (Knorr/Star)', '1 roll of Viva detergent 170g', '1 box of matches', '5 rolls of tomato paste'] },
-        { k: 'p500', name: '₦500 package', daily: 500, days: 365, live: true, items: ['1 bag of rice', '5 litres of vegetable oil', '3 litres of palm oil', '1 carton of spaghetti', '800g of Milo', '700g of milk', '1 packet of sugar', '1 carton of tomato flat', '5kg of Semovita', '2 packets of Maggi (Knorr/Star)', '900g of Golden Morn', '2kg of washing detergent', '1 carton of Indomie (super pack)'] },
-        { k: 'p600', name: '₦600 package', daily: 600, days: 180, live: true, items: ['½ bag of rice', '4 litres of vegetable oil', '3 litres of palm oil', '1 tin of Milo 700g', '1 tin of milk 700g', '1 packet of sugar', '1 carton of spaghetti', '1kg of washing detergent', '1 packet of Maggi (Star/Knorr)', '1 carton of tomato rolls', '2 boxes of matches'] }
-      ],
-      rp: null, rpSaved: null, rpMsg: '', psDraft: null, smSel: null, smSt: {}, smConf: null, smMk: {}, smToast: '', psSel: 'p400', psNew: '', psToast: '', mktName: '', mktToast: '',
+      rp: null, rpSaved: null, rpMsg: '', smSel: null, smSt: {}, smConf: null, smMk: {}, smToast: '', mktName: '', mktToast: '',
       cmAud: 'one', cmTpl: { sms: 'received', email: 'statement' }, cmLang: 'en', cmEdit: {}, cmWhen: 'now', cmMarket: '', cmSent: { sms: [], email: [] }, cmToast: '',
-      kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {}, fpTab: 'saving', fpDone: {}, fpTicks: {}, fpCash: null,
-      custPkg: {}, custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
+      kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {},
+      custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
       staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, vq: {},
-      acctProd: 'all', grpSel: null, grpToast: '',
-      grpDetail: null, grpAddOpen: false, grpAddCust: null, grpAddQ: '', grpAddListOpen: false,
-      grpPostOpen: false, grpPostWho: '', grpPostAmount: '', grpPostMethod: 'cash',
-      grpAddRole: 'member', grpRemove: null, grpAcctOpen: false, grpAcctTerm: '', grpAcctTarget: '',
-      grpModalOpen: false, grpFormName: '', grpFormMarket: '', grpFormContact: '', grpFormPhone: '',
+      cardFilter: 'all',
       navOpen: false,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
@@ -33,11 +24,10 @@ class Component extends DCLogic {
   // Everything on this screen comes from PHP. Until the first load lands, the shapes
   // below keep renderVals() working with nothing in them.
   static emptyApi() {
-    return { me: null, badges: {}, markets: [], packages: [], subs: [], settings: {}, permissions: {},
+    return { me: null, badges: {}, markets: [], settings: {}, permissions: {},
       dash: null, customers: [], custCounts: {}, postings: [], staff: [], perf: [], withdrawals: [],
       wCounts: {}, remittances: [], loans: [], loanCounts: {}, messages: [], msgStats: {},
-      accounts: [], acctCounts: {}, acctByProduct: {}, acctHeld: 0, maturing: [],
-      groups: [], groupCounts: {}, products: [],
+      cards: [], cardCounts: {}, cardHeld: 0, commission: { amount: 0, cards: 0 }, completing: [],
       collectors: [], states: [] };
   }
 
@@ -100,17 +90,11 @@ class Component extends DCLogic {
         patch: (w) => ({ withdrawals: w.withdrawals, wCounts: w.counts }) },
       { label: 'remittances', get: () => ZD.get('/api/remittances'),
         patch: (r) => ({ remittances: r.remittances }) },
-      { label: 'food baskets', get: () => ZD.get('/api/packages'),
-        patch: (p) => ({ packages: p.packages, subs: p.subscriptions }) },
       { label: 'loans', get: () => ZD.get('/api/loans'),
         patch: (l) => ({ loans: l.loans, loanCounts: l.counts }) },
-      { label: 'accounts', get: () => ZD.get('/api/accounts'),
-        patch: (a) => ({ accounts: a.accounts, acctCounts: a.counts, acctByProduct: a.by_product,
-          acctHeld: a.held, maturing: a.maturing }) },
-      { label: 'groups', get: () => ZD.get('/api/groups'),
-        patch: (g) => ({ groups: g.groups, groupCounts: g.counts }) },
-      { label: 'products', get: () => ZD.get('/api/products'),
-        patch: (p) => ({ products: p.products }) },
+      { label: 'cards', get: () => ZD.get('/api/cards'),
+        patch: (c) => ({ cards: c.cards, cardCounts: c.counts, cardHeld: c.held,
+          commission: c.commission, completing: c.completing }) },
       { label: 'messages', get: () => ZD.get('/api/messages'),
         patch: (m) => ({ messages: m.messages, msgStats: m.stats }) },
     ];
@@ -147,17 +131,6 @@ class Component extends DCLogic {
   openCustDetails(id) {
     this.setState({ custDetailsOpen: true, custDetails: null, custEditing: false, custError: '' });
     ZD.get('/api/customers/' + id).then((data) => this.setState({ custDetails: data }));
-  }
-  openGroup(id) {
-    // GET /api/groups returns a members count but no roster, so the detail is
-    // fetched for the one group being opened — the same shape as openCustDetails.
-    this.setState({ grpSel: id, grpDetail: null, grpRemove: null, grpAddOpen: false, grpAcctOpen: false });
-    ZD.get('/api/groups/' + id).then((data) => this.setState({ grpDetail: data }));
-  }
-  reloadGroup() {
-    const id = this.state.grpSel;
-    if (!id) return Promise.resolve();
-    return ZD.get('/api/groups/' + id).then((data) => this.setState({ grpDetail: data }));
   }
   custSave(id) {
     const d = this.state.custDraft || {};
@@ -255,11 +228,11 @@ class Component extends DCLogic {
     const codeSentFor = (id) => !!s.codeSent && s.codeSent.staffId === id && !s.codeSent.sending && !s.codeSent.error && (s.codeSentSecondsLeft || 0) > 0;
     const secs = {
       dashboard: { title: 'Dashboard', subs: [] },
-      people: { title: 'Users', subs: [['overview', 'Overview'], ['customers', 'Customers'], ['team', 'Staff'], ['onboarding', 'Onboarding'], ['savings', 'Accounts'], ['groups', 'Groups']] },
-      tx: { title: 'Transactions', subs: [['overview', 'Overview'], ['ledger', 'Posting ledger'], ['withdrawals', 'Withdrawals'], ['remittance', 'Marketer remittance'], ['packages', 'Food packages']] },
+      people: { title: 'Users', subs: [['overview', 'Overview'], ['customers', 'Customers'], ['team', 'Staff'], ['onboarding', 'Onboarding'], ['savings', 'Cards']] },
+      tx: { title: 'Transactions', subs: [['overview', 'Overview'], ['ledger', 'Posting ledger'], ['withdrawals', 'Withdrawals'], ['remittance', 'Marketer remittance']] },
       credit: { title: 'Loans', subs: [['kyc', 'New application'], ['loans', 'Loan book']] },
       comm: { title: 'Communication', subs: [['overview', 'Overview'], ['sms', 'SMS'], ['email', 'Email']] },
-      settings: { title: 'Settings', subs: [['overview', 'Overview'], ['products', 'Products'], ['roles', 'Roles & permissions'], ['staff', 'Staff management'], ['pkgsetup', 'Basket setup'], ['markets', 'Markets setup']] }
+      settings: { title: 'Settings', subs: [['overview', 'Overview'], ['roles', 'Roles & permissions'], ['staff', 'Staff management'], ['markets', 'Markets setup']] }
     };
     const secOf = {}, titles = { dashboard: 'Dashboard', overview: 'Overview' };
     Object.keys(secs).forEach((k) => secs[k].subs.forEach(([sk, lbl]) => { if (sk !== 'overview') { secOf[sk] = k; titles[sk] = lbl; } }));
@@ -287,7 +260,7 @@ class Component extends DCLogic {
     // Tapping a nav target also dismisses the phone off-canvas sidebar (a no-op on desktop,
     // where navOpen is always false).
     Object.keys(go).forEach((k) => { const jump = go[k]; const leaf = !secs[k] || !secs[k].subs.length; go[k] = () => { jump(); if (leaf) this.closeNav(); }; });
-    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'savings', 'groups', 'loans', 'remittance', 'packages', 'sms', 'email', 'roles', 'staff', 'products', 'pkgsetup', 'markets'].forEach((k) => { v[k] = view === k; });
+    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'savings', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets'].forEach((k) => { v[k] = view === k; });
     // The drawer's sub-lists: a section is expanded when it is the one you are in,
     // so no extra state is held and the 900px block can hide them outright.
     const navSubs = {};
@@ -465,44 +438,6 @@ class Component extends DCLogic {
       settings: ['Control who can do what', 'Only Super Admins can see this section.']
     };
 
-    // ---- food packages (GET /api/packages). Package savings are separate from daily savings,
-    // and missed days only push the finish date later — they never fail the package.
-    const pkList = (s.api.packages || []).map((p) => ({ k: 'p' + p.id, id: p.id, name: p.name, daily: p.daily,
-      days: p.days, live: p.active, items: p.items.map((it) => it.quantity && it.quantity !== '1' ? it.item + ' · ' + it.quantity : it.item) }));
-    const pkOf = {}; pkList.forEach((p) => { pkOf[p.k] = p; });
-    const subs = s.api.subs || [];
-    const subOf = {}; subs.forEach((sub) => { subOf[sub.customer] = sub; });
-    const pkgInfo = (name) => {
-      const sub = subOf[name]; if (!sub) return null;
-      const p = pkOf['p' + sub.package_id]; if (!p) return null;
-      // Progress is money against the basket's price. There is no day count and no
-      // finish date to miss: paying five days at once, or nothing for a fortnight, is
-      // normal and neither is behind.
-      const remaining = Math.max(0, sub.target - sub.balance);
-      return { id: sub.id, name: p.name, key: p.k, daily: ng(p.daily), dailyRaw: p.daily,
-        days: ng(sub.target), paid: ng(sub.balance),
-        remaining: ng(remaining), saved: ng(sub.balance), savedRaw: sub.balance,
-        total: ng(sub.target), pct: (sub.progress || 0) + '%',
-        lastPaid: sub.last_paid ? ZD.date(sub.last_paid) : 'Nothing yet',
-        finish: remaining === 0 ? 'Fully paid' : ng(remaining) + ' to go',
-        ready: sub.status === 'ready',
-        status: sub.status, count: String(p.items.length), items: p.items.map((t) => ({ t })),
-        statusLabel: { saving: 'Saving', ready: 'Ready to collect', delivered: 'Handed over', cashed_out: 'Cashed out' }[sub.status] || sub.status,
-        stBg: sub.status === 'saving' ? '#E3F4E6' : '#FFF4E5', stFg: sub.status === 'saving' ? '#0E5E3F' : '#C2410C' };
-    };
-    const pkgEmpty = { name: '', key: '', daily: '', days: '', paid: '', remaining: '', lastPaid: '', saved: '', total: '', pct: '0%', finish: '', count: '', items: [], statusLabel: '', stBg: '', stFg: '' };
-    const memberNames = subs.map((sub) => sub.customer).filter((n) => pkgInfo(n));
-    const activeNames = memberNames.filter((n) => ['saving', 'ready'].indexOf(pkgInfo(n).status) !== -1);
-    const pkgHeldRaw = activeNames.reduce((a, n) => a + pkgInfo(n).savedRaw, 0);
-    const selP = sel ? pkgInfo(sel.name) : null;
-    const setCustPkg = (name, k) => {
-      const c = custs.find((x) => x.name === name);
-      const p = pkOf[k];
-      if (!c || !p) return;
-      this.act('sub' + c.id, () => ZD.post('/api/baskets', { customer_id: c.id, package_id: p.id }),
-        c.name + ' is now on the ' + p.name + '.');
-    };
-
     // ---- staff (GET /api/staff). Rows carry today's round for collectors.
     const roleLabel = { super_admin: 'Super Admin', admin: 'Admin', collector: 'Collector' };
     const roleCol = { 'Super Admin': ['#0E5E3F', '#FFFFFF'], Admin: ['#EAF6EC', '#0E5E3F'], Collector: ['#E3F4E6', '#0E5E3F'] };
@@ -548,20 +483,12 @@ class Component extends DCLogic {
     // ---- onboarding
     const ob = s.ob; const setOb = (o) => this.setState((st) => ({ ob: { ...st.ob, ...o } }));
     const obIsCust = ob.type === 'customer';
-    // Which product the "open an account" step is on, and the term chosen for it.
-    const obProduct = obIsCust ? (s.api.products || []).find((pr) => pr.code === ob.pkg) || null : null;
-    const obTermMonths = obProduct && obProduct.terms.length
-      ? (ob.term == null ? obProduct.terms[0].term_months : ob.term)
-      : 0;
-    const obTermLabel = obProduct
-      ? ((obProduct.terms.find((t) => t.term_months === obTermMonths) || {}).label || '')
-      : '';
-    // A basket still shows its item list, because that is the one product with one — and
-    // Basket setup can offer several (₦400/₦500/₦600…), so which one is a real choice, not
-    // just whichever happens to come first.
-    const obIsBasket = !!(obProduct && obProduct.code === 'food_basket');
-    const obBaskets = obIsBasket ? pkList.filter((p) => p.live) : [];
-    const obBasket = obIsBasket ? (obBaskets.find((p) => p.id === ob.basketId) || obBaskets[0] || null) : null;
+    // A saver's first card: one daily amount, fixed for that card's life. The office may
+    // leave it blank and open the card later from Users -> Cards.
+    const obDaily = String(ob.daily || '').replace(/\D/g, '');
+    const obDailyNum = obDaily ? Number(obDaily) : 0;
+    const obMinDaily = Number(s.api.settings.min_daily_amount || 200);
+    const obDailyLow = obDailyNum > 0 && obDailyNum < obMinDaily;
     const pickBox = (on) => ({ bd: on ? '#3DB54A' : '#E5E9EF', bg: on ? '#F4FBF5' : '#FFFFFF', pressed: on ? 'true' : 'false' });
     const obMk = (s.api.markets || []).map((m) => m.name);
     const obIsCollector = (ob.role || 'agent') !== 'admin';
@@ -632,10 +559,7 @@ class Component extends DCLogic {
       if (ob.custEmail) body.email = ob.custEmail;
       if (ob.marketId) body.market_id = Number(ob.marketId);
       if (ob.collectorId) body.collector_id = Number(ob.collectorId);
-      if (obProduct) {
-        body.account = { product: obProduct.code, term_months: obTermMonths || 0 };
-        if (obBasket) body.account.package_id = obBasket.id;
-      }
+      if (obDailyNum >= obMinDaily) body.card = { daily_amount: obDailyNum };
       ZD.post('/api/customers', body)
         .then((data) => { setOb({ busy: false, step: 3, custId: data.id, custCode: data.code }); })
         .catch((e) => setOb({ busy: false, error: e.message }));
@@ -743,29 +667,6 @@ class Component extends DCLogic {
     }));
     const acctHeldRaw = s.api.acctHeld || 0;
     const interestDueRaw = accounts.reduce((t, a) => t + (a.status === 'active' || a.status === 'matured' ? a.interest_due : 0), 0);
-
-    // ---- groups (GET /api/groups). The corporate holders behind group savings.
-    const groups = s.api.groups || [];
-    const grpRows = groups.map((g) => {
-      const run = (action, note, body) => () =>
-        this.act('gp' + g.id, () => ZD.post('/api/groups/' + g.id + '/' + action, body || {}), note);
-      const [sBg, sFg] = pill(g.status === 'active' ? 'active' : g.status === 'pending' ? 'pending' : 'dormant');
-      return {
-        id: g.id, code: g.code, name: g.name, ini: ZD.initials(g.name),
-        market: g.market || 'No market set', contact: g.contact_name || 'No contact',
-        members: String(g.members), accounts: String(g.accounts), bal: ng(g.balance),
-        st: g.status === 'active' ? 'Active' : g.status === 'pending' ? 'Needs verification' : 'Paused',
-        sBg, sFg,
-        selected: s.grpSel === g.id,
-        openIt: () => this.openGroup(g.id),
-        ...rowMenu('gp' + g.id, g.name,
-          g.status === 'pending'
-            ? [['Verify this group', {}, 'g', 'check', run('status', 'Group verified.', { status: 'active' })]]
-            : [['Open the group', {}, 'n', 'check', () => this.openGroup(g.id)],
-               ['Pause the group', {}, 'r', 'x', run('status', 'Group paused.', { status: 'paused' })]]),
-      };
-    });
-    const grpOpen = groups.find((g) => g.id === s.grpSel) || null;
 
     // ---- loans (GET /api/loans). Only existing savers can apply; approval is the super admin's call.
     const loansAll = s.api.loans || [];
@@ -888,46 +789,12 @@ class Component extends DCLogic {
       aria: (rmSel ? rmSel[0] : 'All collectors') + ' collections per day, ' + (rmTrend >= 0 ? 'up ' : 'down ') + Math.abs(rmTrend) + ' percent',
       stats: [[kfmt(rmVals.reduce((a, v) => a + v, 0)), 'collected in this period', '#0E5E3F'], [kfmt(avgOf(rmVals)), 'average per day'], [kfmt(Math.max(...rmVals)), 'best day']].map(([v, l, fg]) => ({ v, l, fg: fg || '#0B1F3A' })) };
 
-    // ---- food packages screen. Status comes from the subscription, so a delivery or a
-    // cash-out is recorded in PHP rather than ticked off locally.
-    const subByName = {}; subs.forEach((sub) => { subByName[sub.customer] = sub; });
-    const marketOf = {}; custs.forEach((c) => { marketOf[c.name] = c.market; });
-    const fpState = (n) => { const st = subByName[n].status; return st === 'delivered' ? 'handed' : st === 'cashed_out' ? 'cash' : st; };
-    const fpSaving = memberNames.filter((n) => fpState(n) === 'saving').map((n) => {
-      const i = pkgInfo(n);
-      return { name: n, ini: ZD.initials(n), market: marketOf[n] || '', pkg: i.name, paid: i.paid, days: i.days,
-        pct: i.pct, saved: i.saved, remaining: i.remaining, lastPaid: i.lastPaid,
-        finish: i.finish, cash: () => this.setState({ fpCash: n }) };
-    });
-    const fpReady = memberNames.filter((n) => fpState(n) === 'ready').map((n) => {
-      const i = pkgInfo(n); const t = s.fpTicks[n] || {};
-      // Ticking the items is a checklist for the person handing them over, kept on screen only.
-      const items = pkOf[i.key].items.map((x, j) => { const on = !!t[j]; return { t: x, on, pressed: on ? 'true' : 'false',
-        bd: on ? '#1F8A3B' : '#B8C2CE', bg: on ? '#1F8A3B' : '#FFFFFF', fg: on ? '#475569' : '#0B1F3A',
-        toggle: () => this.setState({ fpTicks: { ...s.fpTicks, [n]: { ...t, [j]: !on } } }) }; });
-      const ticked = items.filter((x) => x.on).length;
-      return { name: n, ini: ZD.initials(n), pkg: i.name, saved: i.saved, items, ticked: String(ticked),
-        count: String(items.length), all: ticked === items.length, notAll: ticked < items.length,
-        hand: () => this.act('sub' + i.id, () => ZD.post('/api/baskets/' + i.id + '/deliver'), n + ' has collected their items.'),
-        cash: () => this.setState({ fpCash: n }) };
-    });
-    const doneRow = (kind) => memberNames.filter((n) => fpState(n) === kind).map((n) => {
-      const i = pkgInfo(n); const sub = subByName[n];
-      return { name: n, pkg: i.name, what: kind === 'handed' ? i.count + ' items' : i.saved + ' in full',
-        date: sub.last_paid ? ZD.date(sub.last_paid) : '', by: 'Office', canUndo: false, undo: null };
-    });
-    const fpHanded = doneRow('handed');
-    const fpCashed = doneRow('cash');
-    const fpLists = { saving: fpSaving, ready: fpReady, handed: fpHanded, cash: fpCashed };
-    const cashN = s.fpCash && subByName[s.fpCash] ? s.fpCash : null;
-    const cashI = cashN ? pkgInfo(cashN) : null;
-
     // ---- communication (sms + email share one composer)
     const chn = view === 'email' ? 'email' : 'sms'; const isEmail = chn === 'email';
     const mkCounts = {};
     (s.api.markets || []).forEach((m) => { mkCounts[m.name] = custs.filter((c) => c.market === m.name && c.key === 'active').length; });
     const activeSavers = s.api.custCounts.active || 0;
-    const audDefs = [['one', 'One saver', 1], ['market', 'A market', mkCounts[s.cmMarket || (((s.api.markets || [])[0] || {}).name)] || 0], ['all', 'All savers', activeSavers], ['pkg', 'Package ready', fpReady.length], ['staff', 'All staff', (s.api.staff || []).length]];
+    const audDefs = [['one', 'One saver', 1], ['market', 'A market', mkCounts[s.cmMarket || (((s.api.markets || [])[0] || {}).name)] || 0], ['all', 'All savers', activeSavers], ['staff', 'All staff', (s.api.staff || []).length]];
     const audN = (audDefs.find((a) => a[0] === s.cmAud) || audDefs[0])[2];
     const cmMarketName = s.cmMarket || ((s.api.markets || [])[0] || {}).name || '';
     const cmOneSaver = custs.find((c) => c.key === 'active') || null;
@@ -1041,13 +908,6 @@ class Component extends DCLogic {
     const smSelO = s.smSel == null ? null : (smAll.find((x) => x.i === s.smSel) || null);
 
     // ---- package setup (Settings). The office defines the packages; savers never do.
-    const psP = pkOf[s.psSel] || pkList[0] || { k: '', id: 0, name: '', daily: 0, days: 1, live: false, items: [] };
-    const savePk = (patch, note) => {
-      if (!psP.id) return;
-      this.act('pkg' + psP.id, () => ZD.patch('/api/packages/' + psP.id, patch), note);
-    };
-    const psDraft = s.psDraft || { name: psP.name, daily: psP.daily, days: psP.days, items: psP.items.slice() };
-    const setPsDraft = (patch) => this.setState((st) => ({ psDraft: { ...(st.psDraft || psDraft), ...patch } }));
 
     // ---- overview cards
     const TONE = { green: ['#E3F4E6', '#0E5E3F'], navy: ['#EAF6EC', '#0E5E3F'], amber: ['#F1F8E9', '#3F7D20'], teal: ['#E0F2F1', '#0F766E'] };
@@ -1073,19 +933,16 @@ class Component extends DCLogic {
       segs: o.segs.map(([label, w, c]) => ({ label, w: String(w), c })), barAria: o.segs.map(([label, w]) => label + ' ' + w).join(', '),
       hasQuick: !!o.quick, quick: o.quick ? o.quick[0] : '', quickGo: o.quick ? o.quick[1] : null });
     const pendN = pend.length;
-    const fpReadyN = fpReady.length;
     const hubs = {
       people: [
         H({ title: 'Customers', desc: 'Everyone saving with Business Growers, by market and collector.', stat: String(s.api.custCounts.active || 0), statLabel: 'active savers', trend: (s.api.custCounts.pending || 0) + ' waiting to be verified', key: 'customers', cta: 'Open customers', icon: 'users', tone: 'green',
-          segs: [['Active', Math.max(1, s.api.custCounts.active || 0), '#1F8A3B'], ['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#8FD49A'], ['Dormant', Math.max(0.01, s.api.custCounts.paused || 0), '#CBD5E1']], facts: [[String((s.api.markets || []).length), 'markets'], [String(s.api.custCounts.pending || 0), 'need verification'], [String(activeNames.length), 'on food packages']], quick: ['+ Add customer', go.onboarding] }),
+          segs: [['Active', Math.max(1, s.api.custCounts.active || 0), '#1F8A3B'], ['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#8FD49A'], ['Dormant', Math.max(0.01, s.api.custCounts.paused || 0), '#CBD5E1']], facts: [[String((s.api.markets || []).length), 'markets'], [String(s.api.custCounts.pending || 0), 'need verification'], [String((s.api.cards || []).filter((c) => c.status === 'active').length), 'cards running']], quick: ['+ Add customer', go.onboarding] }),
         H({ title: 'Staff', desc: 'Admins and collectors, their markets and today’s round.', stat: String(staffAll.length), statLabel: 'staff', trend: staffAll.filter((x) => x.leave).length + ' on leave', trendBad: true, key: 'team', cta: 'Open staff', icon: 'badge', tone: 'navy',
           segs: [['Collectors', Math.max(1, staffAll.filter((x) => x.isCol).length), '#0E5E3F'], ['Admins', Math.max(0.01, staffAll.filter((x) => !x.isCol).length), '#8FD49A']], facts: [[String(staffAll.filter((x) => !x.leave && !x.susp).length), 'on duty today'], [ZD.shortMoney(dashTotals.collected_today), 'collected today'], [(collectors.reduce((a, c) => a + c.expRaw, 0) ? Math.round(collectors.reduce((a, c) => a + c.gotRaw, 0) / collectors.reduce((a, c) => a + c.expRaw, 0) * 100) : 0) + '%', 'of today’s target']], quick: ['+ Add staff', (() => this.setState({ sec: 'people', sub: 'onboarding', ob: { step: 1, type: 'staff', pkg: 'none', mk: {} } }))] }),
         H({ title: 'Onboarding', desc: 'Add a new customer or staff member in three steps.', stat: vqRaw.filter(([, n]) => !s.vq[n]).length + '', statLabel: 'waiting for verification', key: 'onboarding', cta: 'Start onboarding', icon: 'plus', tone: 'amber',
           segs: [['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#F2B233'], ['Active', Math.max(1, s.api.custCounts.active || 0), '#CBD5E1']], facts: [[String(custs.length), 'savers in total'], ['Generated', 'customer IDs'], ['2 min', 'average to add']] }),
         H({ title: 'Accounts', desc: 'Every account a saver or a group holds, on any of the eight products.', stat: ZD.shortMoney(acctHeldRaw), statLabel: 'held across all products', trend: maturingSoon.length + ' maturing in 30 days', key: 'savings', cta: 'Open accounts', icon: 'wallet', tone: 'teal',
-          segs: (products.slice(0, 3).map((pr, i) => [pr.name, Math.max(0.01, byProduct[pr.code] || 0), ['#0F766E', '#1F8A3B', '#8FD49A'][i]])), facts: [[String(accounts.length), 'open accounts'], [String(maturingSoon.length), 'maturing in 30 days'], [ng(interestDueRaw), 'interest to credit']] }),
-        H({ title: 'Groups', desc: 'Groups that save together as one corporate account.', stat: String((s.api.groupCounts || {}).active || 0), statLabel: 'active groups', trend: ((s.api.groupCounts || {}).pending || 0) + ' waiting to be verified', key: 'groups', cta: 'Open groups', icon: 'users', tone: 'navy',
-          segs: [['Active', Math.max(1, (s.api.groupCounts || {}).active || 0), '#0E5E3F'], ['Waiting', Math.max(0.01, (s.api.groupCounts || {}).pending || 0), '#F2B233']], facts: [[String(groups.reduce((t, g) => t + g.members, 0)), 'members in total'], [ng(groups.reduce((t, g) => t + g.balance, 0)), 'held by groups'], ['One payout', 'to the group at maturity']] })
+          segs: (products.slice(0, 3).map((pr, i) => [pr.name, Math.max(0.01, byProduct[pr.code] || 0), ['#0F766E', '#1F8A3B', '#8FD49A'][i]])), facts: [[String(accounts.length), 'open accounts'], [String(maturingSoon.length), 'maturing in 30 days'], [ng(interestDueRaw), 'interest to credit']] })
       ],
       tx: [
         H({ title: 'Posting ledger', desc: 'Every daily contribution posted by collectors.', stat: String(lAll.filter((r) => r.date === ZD.date(ZD.today())).length), statLabel: 'postings today', trend: ZD.shortMoney(dashTotals.collected_today), key: 'ledger', cta: 'Open ledger', icon: 'ledger', tone: 'green',
@@ -1093,23 +950,19 @@ class Component extends DCLogic {
         H({ title: 'Withdrawals', desc: 'Month-end payouts and early requests with one week notice.', stat: String(pendN), statLabel: 'requests waiting', trend: ng(pend.reduce((a, w) => a + w.raw, 0)), key: 'withdrawals', cta: 'Review withdrawals', icon: 'out', tone: 'navy',
           segs: [['Month-end', ws.filter((w) => !w.early).length, '#0E5E3F'], ['Early', ws.filter((w) => w.early).length, '#F2B233']], facts: [[String(ws.filter((w) => !w.early && w.st === 'pending').length), 'ready to pay'], [String(ws.filter((w) => w.early && w.st === 'pending').length), 'in notice period'], [ng(appr.reduce((a, w) => a + w.raw, 0)), 'approved today']] }),
         H({ title: 'Marketer remittance', desc: 'What collectors collected versus handed in.', stat: String(rmRows.filter((r) => r.open).length), statLabel: 'collectors to check', key: 'remittance', cta: 'Open remittance', icon: 'swap', tone: 'teal',
-          segs: [['Handed in', Math.max(1, rmBase.reduce((a, r) => a + r.handed, 0)), '#0F766E'], ['Outstanding', Math.max(0.01, rmBase.reduce((a, r) => a + Math.max(0, r.got - r.handed), 0)), '#E2533B']], facts: [[ZD.shortMoney(rmBase.reduce((a, r) => a + r.got, 0)), 'collected'], [ZD.shortMoney(rmBase.reduce((a, r) => a + r.handed, 0)), 'handed in'], [ZD.shortMoney(rmBase.reduce((a, r) => a + Math.max(0, r.got - r.handed), 0)), 'outstanding', true]] }),
-        H({ title: 'Food packages', desc: 'Savers working toward a pack of foodstuff.', stat: String(fpReadyN), statLabel: 'ready to collect', trend: ng(pkgHeldRaw) + ' held', key: 'packages', cta: 'Open food packages', icon: 'basket', tone: 'green',
-          segs: pkList.map((p, i) => [p.name, Math.max(1, activeNames.filter((n) => pkgInfo(n).key === p.k).length), ['#1F8A3B', '#5BBF6A', '#A9DDB1', '#CBD5E1'][i % 4]]), facts: [[String(fpSaving.length), 'still saving'], [String(fpHanded.length), 'handed over'], [String(fpCashed.length), 'cashed out']] })
+          segs: [['Handed in', Math.max(1, rmBase.reduce((a, r) => a + r.handed, 0)), '#0F766E'], ['Outstanding', Math.max(0.01, rmBase.reduce((a, r) => a + Math.max(0, r.got - r.handed), 0)), '#E2533B']], facts: [[ZD.shortMoney(rmBase.reduce((a, r) => a + r.got, 0)), 'collected'], [ZD.shortMoney(rmBase.reduce((a, r) => a + r.handed, 0)), 'handed in'], [ZD.shortMoney(rmBase.reduce((a, r) => a + Math.max(0, r.got - r.handed), 0)), 'outstanding', true]] })
       ],
       comm: [
         H({ title: 'SMS', desc: 'Quick alerts and reminders to savers’ phones.', stat: String(s.api.msgStats.units_this_month || 0), statLabel: 'SMS units this month', trend: ((s.api.msgStats.counts || {}).queued || 0) + ' queued', key: 'sms', cta: 'Send SMS', icon: 'sms', tone: 'green',
           segs: [['Delivered', Math.max(1, (s.api.msgStats.counts || {}).delivered || 0), '#1F8A3B'], ['Failed', Math.max(0.01, (s.api.msgStats.counts || {}).failed || 0), '#E2533B']], facts: [[String(((s.api.msgStats.counts || {}).delivered || 0)), 'delivered'], [String(((s.api.msgStats.counts || {}).queued || 0)), 'queued'], [String(((s.api.msgStats.counts || {}).failed || 0)), 'failed', true]] }),
         H({ title: 'Email', desc: 'Statements and notices to savers and staff.', stat: String((s.api.messages || []).filter((m) => m.channel === 'in_app').length), statLabel: 'notices sent', trend: 'Email provider not set up yet', key: 'email', cta: 'Send email', icon: 'mail', tone: 'navy',
-          segs: [['Sent', Math.max(1, (s.api.messages || []).filter((m) => m.channel === 'in_app' && m.status !== 'queued').length), '#0E5E3F'], ['Queued', Math.max(0.01, (s.api.messages || []).filter((m) => m.channel === 'in_app' && m.status === 'queued').length), '#CBD5E1']], facts: [['Monthly', 'statements'], [String(fpReady.length), 'package notices'], [String(staffAll.length), 'staff on the list']] })
+          segs: [['Sent', Math.max(1, (s.api.messages || []).filter((m) => m.channel === 'in_app' && m.status !== 'queued').length), '#0E5E3F'], ['Queued', Math.max(0.01, (s.api.messages || []).filter((m) => m.channel === 'in_app' && m.status === 'queued').length), '#CBD5E1']], facts: [['Monthly', 'statements'], [String((s.api.completing || []).length), 'cards finishing'], [String(staffAll.length), 'staff on the list']] })
       ],
       settings: [
         H({ title: 'Roles & permissions', desc: 'Decide what each role can see and do.', stat: '3', statLabel: 'roles', key: 'roles', cta: 'Edit roles', icon: 'shield', tone: 'navy',
           segs: [['Admin', Object.values(rpSaved).filter((x) => x[0]).length, '#0E5E3F'], ['Agent', Object.values(rpSaved).filter((x) => x[1]).length, '#8FD49A']], facts: [[String(Object.keys(rpSaved).length), 'permissions'], [Object.values(rpSaved).filter((x) => x[0]).length + ' on', 'for Admin'], [Object.values(rpSaved).filter((x) => x[1]).length + ' on', 'for Agent']] }),
         H({ title: 'Staff management', desc: 'Staff accounts, markets and sign-in.', stat: String(staffAll.length), statLabel: 'staff accounts', key: 'staff', cta: 'Manage staff', icon: 'key', tone: 'teal',
           segs: [['Active', Math.max(1, staffAll.filter((x) => !x.susp).length), '#0F766E'], ['Suspended', Math.max(0.01, staffAll.filter((x) => x.susp).length), '#CBD5E1']], facts: [[String(staffAll.filter((x) => !x.susp).length), 'active'], [String(staffAll.filter((x) => x.susp).length), 'suspended'], [String(staffAll.filter((x) => x.leave).length), 'on leave']] }),
-        H({ title: 'Package setup', desc: 'The food packages savers can choose.', stat: String(pkList.filter((p) => p.live).length), statLabel: 'packages on offer', key: 'pkgsetup', cta: 'Edit packages', icon: 'sliders', tone: 'amber',
-          segs: pkList.map((p, i) => [p.name, p.items.length, ['#C2410C', '#F2B233', '#FAD58A', '#CBD5E1'][i % 4]]), facts: [[ng(Math.min(...pkList.map((p) => p.daily))), 'lowest daily'], [Math.max(...pkList.map((p) => p.days)) + ' days', 'longest'], ['Free', 'to cash out']] }),
         H({ title: 'Markets setup', desc: 'The markets collectors and savers belong to.', stat: String((s.api.markets || []).length), statLabel: 'markets', key: 'markets', cta: 'Edit markets', icon: 'flag', tone: 'teal',
           segs: (s.api.markets || []).map((m, i) => [m.name, 1, ['#0F766E', '#3DB54A', '#8FD49A', '#CBD5E1'][i % 4]]), facts: [[String((s.api.markets || []).length), 'markets'], [String(staffAll.filter((x) => x.market).length), 'staff assigned'], [String(custs.length), 'savers covered']] })
       ]
@@ -1172,7 +1025,6 @@ class Component extends DCLogic {
     const chDonut = ZD.charts.donut; // shared with public/assets/js/zd-charts.js
     const chRings = ZD.charts.rings; // shared with public/assets/js/zd-charts.js
     const vqOpen = vqRaw.filter(([, n]) => !s.vq[n]);
-    const pkAvg = (k) => { const ns = activeNames.filter((n) => pkgInfo(n).key === k); if (!ns.length) return 0; return ns.reduce((a, n) => { const i = pkgInfo(n); return a + (+i.paid / +i.days) * 100; }, 0) / ns.length; };
     const permOn = (i) => (Object.values(rpSaved).filter((x) => x[i]).length / Object.keys(rpSaved).length) * 100;
     const CHS = {
       Customers: (() => { const g = custGrowthSeries; return chArea(g, '#1F8A3B', 'Active savers, October', '1 Oct', '29 Oct', { key: 'custcard', labels: g.map((_, i) => (i + 1) + ' Oct'), fmt: (v) => v + ' active savers' }); })(),
@@ -1183,20 +1035,18 @@ class Component extends DCLogic {
       Withdrawals: chDonut([['Month-end', ws.filter((w) => !w.early && w.st === 'pending').length, '#0E5E3F'], ['Early, in notice', ws.filter((w) => w.early && w.st === 'pending').length, '#F2B233'], ['Done', ws.filter((w) => w.st !== 'pending').length, '#A9DDB1']], String(pendN), 'waiting', 'Requests by type'),
       Loans: chDonut([['On track', lnActive.filter((l) => !l.missedN).length, '#1F8A3B'], ['Missed a payment', lnActive.filter((l) => l.missedN).length, '#E2533B']], String(lnActive.length), 'active', 'Repayment health'),
       'Marketer remittance': chPair(rmBase.map((r) => [ZD.initials(r.name), r.got, r.handed]), 'Collected and handed in per collector, today', (v) => '₦' + Math.round(v / 1000) + 'k', 'remcard', rmBase.map((r) => r.name)),
-      'Food packages': chRings(pkList.slice(0, 3).map((p, i) => [p.name, pkAvg(p.k), ['#1F8A3B', '#0F766E', '#C2410C'][i]]), 'Average progress of savers on each package'),
       SMS: chArea([182, 205, 196, 231, 210, 264, 238, 297, 231], '#1F8A3B', 'SMS sent per week', '1 Sep', '27 Oct', { key: 'sms', labels: ['Week of 1 Sep', 'Week of 8 Sep', 'Week of 15 Sep', 'Week of 22 Sep', 'Week of 29 Sep', 'Week of 6 Oct', 'Week of 13 Oct', 'Week of 20 Oct', 'Week of 27 Oct'], fmt: (v) => v + ' SMS sent' }),
       Email: chDonut([['Opened', 189, '#0E5E3F'], ['Not opened', 121, '#CBD5E1']], '61%', 'opened', 'October emails'),
       'Roles & permissions': chRings([['Super Admin', 100, '#0E5E3F'], ['Admin', permOn(0), '#0E5E3F'], ['Agent', permOn(1), '#1F8A3B']], 'Share of permissions switched on'),
-      'Staff management': chFancy([17, 18, 16, 18, 17, 9, 4], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], 'Staff who signed in, this week · today is Thursday', 3, (v) => String(Math.round(v * 10) / 10), 'signins'),
-      'Package setup': chFancy(pkList.map((p) => p.daily), pkList.map((p) => p.name.replace(' package', '')), 'Daily amount per package', s.pk.reduce((bi, p, i, arr) => (p.daily > arr[bi].daily ? i : bi), 0), (v) => ng(v), 'pkgdaily')
+      'Staff management': chFancy([17, 18, 16, 18, 17, 9, 4], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], 'Staff who signed in, this week · today is Thursday', 3, (v) => String(Math.round(v * 10) / 10), 'signins')
     };
     Object.keys(hubs).forEach((k) => hubs[k].forEach((h) => { h.ch = CHS[h.title] || CH0; }));
     const BANNERS = {
       people: { img: '/assets/img/market-woman-stall.jpg', alt: 'Market woman arranging pepper and tomatoes at her stall', pos: 'center 35%', note: 'Every saver, every collector', title: 'Users', chips: [[String(s.api.custCounts.active || 0), 'active savers'], [String(staffAll.length), 'staff'], [String(vqOpen.length), 'to verify']] },
-      tx: { img: '/assets/img/fruit-seller-naira.jpg', alt: 'Fruit seller counting naira notes at his stall', pos: 'center 40%', note: 'Money in, money out', title: 'Transactions', chips: [[ZD.shortMoney(dashTotals.collected_today), 'collected today'], [String(pendN), 'withdrawals waiting'], [String(fpReady.length), 'packages ready']] },
+      tx: { img: '/assets/img/fruit-seller-naira.jpg', alt: 'Fruit seller counting naira notes at his stall', pos: 'center 40%', note: 'Money in, money out', title: 'Transactions', chips: [[ZD.shortMoney(dashTotals.collected_today), 'collected today'], [String(pendN), 'withdrawals waiting'], [String((s.api.completing || []).length), 'cards finishing']] },
       credit: { img: '/assets/img/food-seller-grill.jpg', alt: 'Food seller turning grilled meat at a roadside stall', pos: 'center 40%', note: 'Lend with care', title: 'Loans', chips: [[String(lnActive.length), 'active loans'], [ng(lnActive.reduce((a, l) => a + l.owedRaw, 0)), 'still owed'], [String(lnReqs.filter((q) => q.pending).length), 'waiting for approval']] },
       comm: { img: '/assets/img/mother-daughter-shop.jpg', alt: 'Mother at her shop front with her daughter', pos: 'center 30%', note: 'Talk to them like family', title: 'Communication', chips: [[String(s.api.msgStats.units_this_month || 0), 'SMS units this month'], [String((s.api.messages || []).length), 'messages'], [String(s.api.custCounts.active || 0), 'savers reachable']] },
-      settings: { img: '/assets/img/tailor.jpg', alt: 'Tailor cutting thread at his worktable', pos: 'center 35%', note: 'Only Super Admins see this', title: 'Settings', chips: [['3', 'roles'], [String(staffAll.filter((x) => !x.susp).length), 'active staff'], [String(pkList.filter((p) => p.live).length), 'packages on offer']] }
+      settings: { img: '/assets/img/tailor.jpg', alt: 'Tailor cutting thread at his worktable', pos: 'center 35%', note: 'Only Super Admins see this', title: 'Settings', chips: [['3', 'roles'], [String(staffAll.filter((x) => !x.susp).length), 'active staff'], [String((s.api.markets || []).length), 'markets']] }
     };
 
     // ---- charts on inner screens
@@ -1253,7 +1103,7 @@ class Component extends DCLogic {
       pgCust, pgStaff, pgLedger, pgRemit, lgRows, lgCount: lgRows.length + ' postings', lgTotal: ng(lgRows.reduce((a, r) => a + r.raw, 0)), lgCol: s.lgCol,
       lgCols: [{ v: 'all', label: 'All collectors (' + allCols.length + ')' }].concat(allCols.map((n) => ({ v: n, label: n }))), lgPickCol: (e) => this.setState({ lgCol: e.target.value, lgMenu: null }),
       lgTabs: [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Reversed']].map(([k, label]) => ({ label, count: String(lgByCol.filter((r) => k === 'all' || r.status === k).length), on: s.lgStat === k, off: s.lgStat !== k, pick: () => this.setState({ lgStat: k, lgMenu: null }) })),
-      banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', fpReadyCount: String(fpReady.length),
+      banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', completingCount: String((s.api.completing || []).length),
       loanReqCount: String(lnReqs.filter((q) => q.pending).length),
       kyc: { ...['cust', 'dob', 'gender', 'address', 'state', 'nokName', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gName', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', ...K }, kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
       kycConsent: !!K.consent, kycToggleConsent: () => this.setState({ kyc: { ...s.kyc, consent: !K.consent } }), kycReset: () => this.setState({ kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false }),
@@ -1346,27 +1196,6 @@ class Component extends DCLogic {
       // settings: staff management
       smList: smAll, smHasSel: !!smSelO, smSel: smSelO || { ini: '', name: '', role: '', idCode: '', mks: [], resetLabel: '', resetNote: '', reset: null, canDeact: false, confirming: false, isOff: false, askDeact: null, cancelDeact: null, deact: null, react: null },
       smClose: () => this.setState({ smSel: null, smConf: null }), smToastOn: !!(s.toast || s.smToast), smToast: s.toast || s.smToast, smCloseToast: () => this.setState({ smToast: '', toast: '' }),
-      // settings: package setup
-      psList: pkList.map((p) => { const on = p.k === psP.k; return { name: p.name, daily: ng(p.daily), days: String(p.days), count: String(p.items.length), total: ng(p.daily * p.days), status: p.live ? 'Offered' : 'Not offered', sBg: p.live ? '#E3F4E6' : '#EEF1F4', sFg: p.live ? '#0E5E3F' : '#475569', pressed: on ? 'true' : 'false', bd: on ? '#3DB54A' : '#E5E9EF', bg: on ? '#F4FBF5' : '#FFFFFF', pick: () => this.setState({ psSel: p.k, psDraft: null }) }; }),
-      psEd: { name: psDraft.name, daily: String(psDraft.daily), days: String(psDraft.days),
-        total: ng(psDraft.daily * psDraft.days),
-        months: 'About ' + Math.max(1, Math.round(psDraft.days / 30.4)) + ' months of daily saving',
-        count: String(psDraft.items.length),
-        items: psDraft.items.map((t, j) => ({ n: String(j + 1), t, removeLabel: 'Remove ' + t,
-          remove: () => setPsDraft({ items: psDraft.items.filter((_, i) => i !== j) }) })),
-        liveLabel: psP.live ? 'Stop offering this package' : 'Offer this package to savers', liveFg: psP.live ? '#B42318' : '#0E5E3F' },
-      psOnName: (e) => setPsDraft({ name: e.target.value }),
-      psOnDaily: (e) => setPsDraft({ daily: Math.max(0, +e.target.value || 0) }),
-      psOnDays: (e) => setPsDraft({ days: Math.max(1, +e.target.value || 1) }),
-      psNew: s.psNew, psOnNew: (e) => this.setState({ psNew: e.target.value }),
-      psAddItem: () => { const t = s.psNew.trim(); if (t) { setPsDraft({ items: psDraft.items.concat([t]) }); this.setState({ psNew: '' }); } },
-      psToggleLive: () => savePk({ active: !psP.live }, psP.live ? psP.name + ' is no longer offered.' : psP.name + ' is now offered to savers.'),
-      psAdd: () => this.act('pkgnew', () => ZD.post('/api/packages', { name: 'New package', daily_amount: 300, days_total: 180, items: ['Rice, 10kg'] }), 'New package added. Edit it, then offer it to savers.'),
-      psSave: () => {
-        this.act('pkg' + psP.id, () => ZD.patch('/api/packages/' + psP.id, { name: psDraft.name, daily_amount: psDraft.daily, days_total: psDraft.days, items: psDraft.items }),
-          'Saved ' + psDraft.name + '. New savers see the update straight away.');
-      },
-      psToastOn: !!(s.toast || s.psToast), psToast: s.toast || s.psToast, psCloseToast: () => this.setState({ psToast: '', toast: '' }),
       // Markets setup — add or remove a market. A market can only go once no staff or savers are on it (StaffService::deleteMarket).
       mktList: (s.api.markets || []).map((m) => ({
         name: m.name, sub: [m.lga, m.state].filter(Boolean).join(', '), removeLabel: 'Remove ' + m.name,
@@ -1448,20 +1277,6 @@ class Component extends DCLogic {
       rmShown: rmRows.filter((r) => s.rmCol === 'all' || r.name === s.rmCol), rmChart, rmCol: s.rmCol, rmCols: [{ v: 'all', label: 'All collectors (' + rmBase.length + ')' }].concat(rmBase.map((r) => ({ v: r.name, label: r.name }))), rmPickCol: (e) => this.setState({ rmCol: e.target.value, rowMenu: null }),
       wFoot: 'Showing ' + wList.length + ' of ' + wList.length + ' requests', lnFoot: 'Showing ' + lnReqs.length + ' of ' + lnReqs.length + ' requests',
       rmRows, rmCollected: ng(rmBase.reduce((a, r) => a + r.got, 0)), rmHanded: ng(rmBase.reduce((a, r) => a + r.handed, 0)), rmGap: ng(rmBase.reduce((a, r) => a + r.got - r.handed, 0)), rmOpen: String(rmRows.filter((r) => r.open).length),
-      // transactions: food packages
-      fpCards: s.pk.map((p) => { const ns = activeNames.filter((n) => pkgInfo(n).key === p.k); return { name: p.name, daily: ng(p.daily), days: String(p.days), count: String(p.items.length), total: ng(p.daily * p.days), savers: String(ns.filter((n) => fpState(n) === 'saving').length), ready: String(ns.filter((n) => fpState(n) === 'ready').length), held: ng(ns.reduce((a, n) => a + pkgInfo(n).savedRaw, 0)) }; }),
-      fpTabs: [['saving', 'Saving'], ['ready', 'Ready to collect'], ['handed', 'Handed over'], ['cash', 'Cashed out']].map(([k, label]) => ({ label, count: String(fpLists[k].length), on: s.fpTab === k, off: s.fpTab !== k, pick: () => this.setState({ fpTab: k }) })),
-      fpIsSaving: s.fpTab === 'saving', fpIsReady: s.fpTab === 'ready', fpIsDone: s.fpTab === 'handed' || s.fpTab === 'cash',
-      fpSaving, fpReady, fpReadyEmpty: fpReady.length === 0, fpDoneList: s.fpTab === 'cash' ? fpCashed : fpHanded, fpDoneCol: s.fpTab === 'cash' ? 'PAID OUT' : 'ITEMS GIVEN',
-      fpConfirm: !!cashN, fpCash: cashI ? { name: cashN, saved: cashI.saved, pkg: cashI.name } : { name: '', saved: '', pkg: '' },
-      fpCancelCash: () => this.setState({ fpCash: null }),
-      fpDoCash: () => {
-        if (!cashI) return;
-        this.setState({ fpCash: null, fpTab: 'cash' });
-        // The saver collects everything they put in. There is no cash-out fee.
-        this.act('sub' + cashI.id, () => ZD.post('/api/baskets/' + cashI.id + '/cash-out', {}),
-          cashN + ' is being paid out in full. No fee charged.');
-      },
       // users: staff
       staffTabs: [['all', 'All'], ['col', 'Collectors'], ['admin', 'Admins'], ['leave', 'On leave'], ['susp', 'Suspended']].map(([k, label]) => ({ label, count: String(staffAll.filter(staffF[k]).length), on: s.staffTab === k, off: s.staffTab !== k, pick: () => this.setState({ staffTab: k, staffSel: null }) })),
       staffList: staffAll.filter(staffF[s.staffTab]), staffOnDuty: String(staffAll.filter((x) => !x.leave).length), staffLeave: String(staffAll.filter((x) => x.leave).length),
@@ -1579,33 +1394,12 @@ class Component extends DCLogic {
       obCollectorId: ob.collectorId || '', obOnCollector: (e) => setOb({ collectorId: e.target.value }),
       obCollectorOptions: [{ v: '', label: 'No collector yet' }]
         .concat((s.api.collectors || []).map((c) => ({ v: String(c.id), label: c.name }))),
-      obPkgs: [{ k: 'none', label: 'No account yet', sub: 'Open one later', total: '' }]
-        .concat(products.filter((pr) => pr.active && pr.holder !== 'group').map((pr) => ({
-          k: pr.code, label: pr.name,
-          sub: pr.terms.map((t) => t.label).join(' · '),
-          total: pr.has_target ? 'Needs a target' : '',
-        })))
-        .map((o) => ({ ...o, ...pickBox(ob.pkg === o.k), pick: () => setOb({ pkg: o.k, term: null, basketId: null }) })),
-      // The term chips only appear for the products that actually have one.
-      obNeedsTerm: !!(obProduct && obProduct.requires_term),
-      obTerms: obProduct ? obProduct.terms.map((t) => {
-        const on = (ob.term == null ? obProduct.terms[0].term_months : ob.term) === t.term_months;
-        return { label: t.label, pressed: on ? 'true' : 'false',
-          bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#0B1F3A' : '#475569',
-          pick: () => setOb({ term: t.term_months }) };
-      }) : [],
-      // Which package, when the product is food_basket — obTerms' twin, same pattern:
-      // hidden unless the product needs it, chips otherwise default to the first option.
-      obNeedsBasket: obIsBasket && obBaskets.length > 0,
-      obBasketOptions: obBaskets.map((p) => {
-        const on = (obBasket && obBasket.id) === p.id;
-        return { label: p.name, pressed: on ? 'true' : 'false',
-          bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#0B1F3A' : '#475569',
-          pick: () => setOb({ basketId: p.id }) };
-      }),
-      obHasPkg: !!obBasket, obPkgName: obBasket ? obBasket.name : '', obPkgCount: obBasket ? String(obBasket.items.length) : '', obPkgItems: obBasket ? obBasket.items.map((t) => ({ t })) : [],
-      obPkgSummary: obProduct ? obProduct.name + (obTermLabel ? ' \u00b7 ' + obTermLabel : '') : 'None yet',
-      obDoneNote: obIsCust ? (obProduct ? 'Their ' + obProduct.name + ' account is open. They can pay into it whenever they like \u2014 there is no set amount and no set day.' : 'They are signed up. Open an account for them whenever they are ready.') : 'A welcome email has been queued with their sign-in details.',
+      // A card is one number: what the saver puts in each day, fixed for that card.
+      obDaily, obOnDaily: (e) => setOb({ daily: e.target.value.replace(/\D/g, '') }),
+      obDailyHint: 'The smallest is ' + ng(obMinDaily) + ' a day. Leave it blank to open the card later.',
+      obDailyLow, obDailyLowNote: 'That is under the smallest daily amount of ' + ng(obMinDaily) + '.',
+      obPkgSummary: obDailyNum >= obMinDaily ? ng(obDailyNum) + ' a day \u00b7 31 days' : 'No card yet',
+      obDoneNote: obIsCust ? (obDailyNum >= obMinDaily ? 'Their card is open at ' + ng(obDailyNum) + ' a day. The collector can start marking it.' : 'They are signed up. Open a card for them whenever they are ready.') : 'A welcome email has been queued with their sign-in details.',
       obDoneCta: obIsCust ? 'Go to customers' : 'Go to staff', obDoneGo: go[obIsCust ? 'customers' : 'team'],
       obNext: () => {
         if (ob.busy) return;
@@ -1620,295 +1414,11 @@ class Component extends DCLogic {
       obReset: () => this.setState({ ob: { step: 1, type: 'customer', pkg: 'none', mk: {} } }),
       vq: vqRaw.map(([ini, name, sub, why]) => ({ ini, name, sub, why, done: !!s.vq[name], todo: !s.vq[name], verify: () => this.setState({ vq: { ...s.vq, [name]: true } }) })),
       vqLeft: String(vqRaw.filter(([, n]) => !s.vq[n]).length),
-      // settings: products. Rates are read-only on purpose — see ProductController.
-      prodList: products.map((pr) => ({
-        name: pr.name, blurb: pr.blurb || '',
-        holder: { individual: 'A saver', group: 'A group', both: 'Saver or group' }[pr.holder] || pr.holder,
-        terms: pr.terms.map((t) => ({ label: t.label })),
-        target: pr.has_target ? (pr.code === 'food_basket' ? 'Basket price' : 'Required') : '\u2014',
-        atWill: pr.withdraw_at_will ? 'Yes' : 'No',
-        count: String(byProduct[pr.code] || 0),
-        pressed: pr.active ? 'true' : 'false',
-        swBg: pr.active ? '#3DB54A' : '#DDE3EA',
-        swKnob: pr.active ? 'translateX(17px)' : 'translateX(0)',
-        toggleLabel: (pr.active ? 'Stop offering ' : 'Offer ') + pr.name,
-        toggle: () => this.act('pr' + pr.id, () => ZD.patch('/api/products/' + pr.id, { active: !pr.active }),
-          pr.active ? pr.name + ' is no longer offered to new savers.' : pr.name + ' is on offer again.'),
-      })),
-      smsUnitCost: ng(+(s.api.settings.sms_unit_cost || 4)),
-      noticeHoursLabel: (s.api.settings.withdrawal_notice_hours || '48') + ' hours',
       // users: accounts
       acctChips, acctOptions, acctProdValue: s.acctProd, acctProdPick, acctList: acctFiltered,
       acctHeld: ng(acctHeldRaw), acctCount: String(accounts.length),
       acctMaturing: String(maturingSoon.length), acctInterest: ng(interestDueRaw),
       maturingSoon, hasMaturing: maturingSoon.length > 0, noMaturing: maturingSoon.length === 0,
-      // users: groups
-      grpList: grpRows, grpCount: String(groups.length),
-      // ---- the group detail screen. The list carries only a members count, so the
-      // group being looked at is fetched on its own into s.grpDetail.
-      ...(() => {
-        const d = s.grpDetail;
-        const ready = !!(grpOpen && d && d.id === grpOpen.id);
-        const roster = ready ? (d.roster || []) : [];
-        const contrib = ready ? (d.contributions || { members: {}, unattributed: 0 }) : { members: {}, unattributed: 0 };
-        const accts = ready ? (d.accounts_held || []) : [];
-        const ROLE_TONE = { chair: ['#E3F4E6', '#0E5E3F'], secretary: ['#E3F4E6', '#0E5E3F'],
-                            treasurer: ['#E3F4E6', '#0E5E3F'], member: ['#EEF1F4', '#475569'] };
-
-        // How far through its term an account is. Most groups agree a time frame and
-        // no money target, so the bar measures time unless a target was set.
-        const acctRow = (a) => {
-          const target = a.target ? Number(String(a.target).replace(/\D/g, '')) : 0;
-          const bal = Number(String(a.balance == null ? 0 : a.balance).replace(/\D/g, ''));
-          if (target > 0) {
-            const pct = Math.max(0, Math.min(100, Math.round((bal / target) * 100)));
-            return { pct: pct + '%', progress: ZD.money(bal) + ' of ' + ZD.money(target) + ' · ' + pct + '%',
-                     aria: pct + ' percent of the target saved' };
-          }
-          if (!a.matures_on) {
-            return { pct: '0%', progress: 'Runs until they ask for it · no end date', aria: 'No end date' };
-          }
-          const start = a.opened_on ? new Date(a.opened_on) : null;
-          const end = new Date(a.matures_on);
-          const now = new Date();
-          const span = start ? (end - start) : 0;
-          const pct = span > 0 ? Math.max(0, Math.min(100, Math.round(((now - start) / span) * 100))) : 0;
-          const daysLeft = Math.max(0, Math.round((end - now) / 86400000));
-          return { pct: pct + '%',
-                   progress: daysLeft > 0 ? daysLeft + ' days to run · matures ' + ZD.date(a.matures_on)
-                                          : 'Matured ' + ZD.date(a.matures_on),
-                   aria: pct + ' percent of the term elapsed' };
-        };
-
-        const held = accts.reduce((t, a) => t + Number(String(a.balance == null ? 0 : a.balance).replace(/\D/g, '')), 0);
-        const soonest = accts.filter((a) => a.matures_on).sort((a, b) => String(a.matures_on).localeCompare(String(b.matures_on)))[0] || null;
-        const daysToRun = soonest ? Math.max(0, Math.round((new Date(soonest.matures_on) - new Date()) / 86400000)) : 0;
-
-        const shares = roster.map((m) => ({
-          name: m.name, sub: m.role === 'member' ? 'Member' : (m.role.charAt(0).toUpperCase() + m.role.slice(1)),
-          amount: ZD.money(contrib.members[m.customer_id] || 0)
-        })).concat(contrib.unattributed > 0
-          ? [{ name: 'Unattributed', sub: 'Paid in without a member named', amount: ZD.money(contrib.unattributed) }]
-          : []);
-
-        return {
-          grpOpen: !!grpOpen, grpNone: !grpOpen,
-          grpLoading: !!grpOpen && !ready, grpReady: ready,
-          grpName: grpOpen ? grpOpen.name : '', grpCode: grpOpen ? grpOpen.code : '',
-          grpMarket: grpOpen ? (grpOpen.market || 'No market set') : '',
-          grpContact: grpOpen ? (grpOpen.contact_name || 'No contact named') : '',
-          grpClose: () => this.setState({ grpSel: null, grpDetail: null }),
-
-          grpStatMembers: String(roster.length),
-          grpStatHeld: ZD.shortMoney(held),
-          grpStatAccounts: String(accts.length),
-          grpStatRuns: soonest ? String(daysToRun) : '—',
-          grpStatRunsLabel: soonest ? 'days to run' : 'no end date set',
-
-          grpAccounts: accts.map((a) => ({
-            no: a.account_no, product: a.product_name || 'Group savings',
-            term: a.term_label || 'At will', bal: ZD.money(a.balance || 0),
-            interest: a.interest_due ? ZD.money(a.interest_due) + ' interest' : 'No interest',
-            ...acctRow(a)
-          })),
-          grpNoAccounts: ready && accts.length === 0,
-          grpNoAccountsWhy: grpOpen && grpOpen.status !== 'active'
-            ? 'Verify this group first — an account can only be opened for an active group.'
-            : 'Nothing opened yet. Open one to give the group somewhere to save.',
-
-          grpShares: shares,
-
-          grpMembers: roster.map((m) => {
-            const tone = ROLE_TONE[m.role] || ROLE_TONE.member;
-            return {
-              ini: ZD.initials(m.name), name: m.name, code: m.code, phone: m.phone || '—',
-              role: m.role.charAt(0).toUpperCase() + m.role.slice(1), roleBg: tone[0], roleFg: tone[1],
-              joined: m.joined_on ? ZD.date(m.joined_on) : '—',
-              amount: ZD.money(contrib.members[m.customer_id] || 0),
-              ask: () => this.setState({ grpRemove: m.customer_id, rowMenu: null }),
-              ...rowMenu('gm' + m.customer_id, m.name, [])
-            };
-          }),
-          grpNoMembers: ready && roster.length === 0,
-
-          grpRemoveAsk: !!s.grpRemove,
-          grpRemoveName: (roster.find((m) => m.customer_id === s.grpRemove) || {}).name || '',
-          grpRemoveCancel: () => this.setState({ grpRemove: null }),
-          grpRemoveDo: () => {
-            const id = s.grpRemove, g = grpOpen;
-            if (!id || !g) return;
-            const who = (roster.find((m) => m.customer_id === id) || {}).name || 'That member';
-            this.setState({ grpRemove: null });
-            this.act('gm' + id, () => ZD.del('/api/groups/' + g.id + '/members/' + id).then(() => this.reloadGroup()),
-              who + ' is no longer on this roster.');
-          }
-        };
-      })(),
-      // ---- recording a contribution. Post collection is built around a saver and
-      // cannot reach a group's account, so the group records its own here, where
-      // the account and the roster are already to hand.
-      ...(() => {
-        const d = s.grpDetail;
-        const roster = d && d.roster ? d.roster : [];
-        const accts = d && d.accounts_held ? d.accounts_held : [];
-        const live = accts.filter((a) => a.status === 'active' || a.status === 'matured');
-        const acct = live[0] || null;
-        const amt = Number((s.grpPostAmount || '').replace(/\D/g, '')) || 0;
-        const who = roster.find((m) => String(m.customer_id) === String(s.grpPostWho)) || null;
-
-        return {
-          grpCanPost: !!acct && roster.length > 0,
-          grpPostOpen: s.grpPostOpen,
-          grpPostOpenModal: () => this.setState({ grpPostOpen: true, grpPostWho: '', grpPostAmount: '', grpPostMethod: 'cash' }),
-          grpPostCloseModal: () => this.setState({ grpPostOpen: false }),
-          grpPostWho: s.grpPostWho || '', grpPostOnWho: (e) => this.setState({ grpPostWho: e.target.value }),
-          grpPostWhoOptions: [{ v: '', label: 'The group as a whole' }]
-            .concat(roster.map((m) => ({ v: String(m.customer_id), label: m.name }))),
-          grpPostAmount: s.grpPostAmount || '', grpPostOnAmount: (e) => this.setState({ grpPostAmount: e.target.value }),
-          grpPostMethod: s.grpPostMethod || 'cash', grpPostOnMethod: (e) => this.setState({ grpPostMethod: e.target.value }),
-          grpPostReady: amt > 0 && !!acct, grpPostNotReady: !(amt > 0 && acct),
-          grpPostSummary: amt > 0
-            ? ZD.money(amt) + ' into ' + (acct ? acct.account_no : 'the account') + ' \u00b7 ' + (who ? 'brought by ' + who.name : 'nobody named')
-            : 'Enter the amount that came in.',
-          grpPostDo: () => {
-            if (!acct || amt < 1) return;
-            this.setState({ grpPostOpen: false });
-            const body = { account_id: acct.id, amount: amt, method: s.grpPostMethod || 'cash' };
-            if (s.grpPostWho) body.customer_id = Number(s.grpPostWho);
-            this.act('gmpost', () => ZD.post('/api/postings', body).then(() => this.reloadGroup()),
-              ZD.money(amt) + ' recorded. It waits in the posting ledger for approval.');
-          }
-        };
-      })(),
-
-      // ---- adding a member. The picker searches savers already on the books and
-      // hides anyone already on this roster, so a duplicate cannot be chosen.
-      ...(() => {
-        const d = s.grpDetail;
-        const onRoster = (d && d.roster ? d.roster : []).map((m) => m.customer_id);
-        const pool = custs.filter((c) => c.key === 'active' && onRoster.indexOf(c.id) === -1);
-        const q = (s.grpAddQ || '').trim().toLowerCase();
-        const matches = pool.filter((c) => !q || (c.name + ' ' + c.code + ' ' + c.market).toLowerCase().includes(q));
-        const chosen = pool.find((c) => c.id === s.grpAddCust) || null;
-        const ROLES = [['member', 'Member'], ['chair', 'Chair'], ['secretary', 'Secretary'], ['treasurer', 'Treasurer']];
-
-        return {
-          grpAddOpen: s.grpAddOpen,
-          grpAddOpenModal: () => this.setState({ grpAddOpen: true, grpAddCust: null, grpAddQ: '', grpAddListOpen: false, grpAddRole: 'member' }),
-          grpAddCloseModal: () => this.setState({ grpAddOpen: false }),
-          grpAddQ: s.grpAddQ || '',
-          grpAddQBd: chosen ? '#3DB54A' : '#DDE3EA',
-          grpAddOnQ: (e) => this.setState({ grpAddQ: e.target.value, grpAddListOpen: true, grpAddCust: null }),
-          grpAddOpenList: () => this.setState({ grpAddListOpen: true }),
-          grpAddToggleList: () => this.setState({ grpAddListOpen: !s.grpAddListOpen }),
-          grpAddListOpen: !!s.grpAddListOpen, grpAddListExp: s.grpAddListOpen ? 'true' : 'false',
-          grpAddMatches: matches.slice(0, 40).map((c) => ({
-            ini: c.ini, name: c.name, code: c.code, market: c.market, balance: c.bal,
-            sel: s.grpAddCust === c.id ? 'true' : 'false',
-            bg: s.grpAddCust === c.id ? '#F4FBF5' : 'transparent',
-            pick: () => this.setState({ grpAddCust: c.id, grpAddQ: c.name, grpAddListOpen: false })
-          })),
-          grpAddNoMatch: matches.length === 0,
-          grpAddNoMatchText: pool.length === 0
-            ? 'Every active saver is already on this roster.'
-            : 'No saver matches “' + (s.grpAddQ || '') + '”.',
-          grpAddCountText: q ? matches.length + ' of ' + pool.length + ' savers match'
-                             : 'Showing all ' + pool.length + ' savers · scroll or type to search',
-          grpAddRole: s.grpAddRole || 'member',
-          grpAddOnRole: (e) => this.setState({ grpAddRole: e.target.value }),
-          grpRoleOptions: ROLES.map(([v, label]) => ({ v, label })),
-          grpAddReady: !!chosen, grpAddNotReady: !chosen,
-          grpAddSummary: chosen
-            ? chosen.name + ' joins as ' + (s.grpAddRole === 'member' ? 'a member' : 'the ' + (s.grpAddRole || 'member'))
-            : 'Pick the saver who is joining.',
-          grpAddDo: () => {
-            if (!chosen || !grpOpen) return;
-            const g = grpOpen;
-            this.setState({ grpAddOpen: false });
-            this.act('gmadd', () => ZD.post('/api/groups/' + g.id + '/members',
-              { customer_id: chosen.id, role: s.grpAddRole || 'member' }).then(() => this.reloadGroup()),
-              chosen.name + ' is on the roster.');
-          }
-        };
-      })(),
-
-      // ---- opening the group's account. Most groups agree only a time frame, so the
-      // term leads and a target is optional.
-      ...(() => {
-        const prod = (s.api.products || []).find((p) => p.code === 'group_savings') || null;
-        const terms = prod && prod.terms ? prod.terms : [];
-        const termLabel = (t) => (t.term_months ? t.label || (t.term_months + ' months') : 'At will')
-          + (t.rate_pct ? ' · ' + t.rate_pct + '% flat' : ' · no interest');
-        const chosenTerm = terms.find((t) => String(t.term_months) === String(s.grpAcctTerm)) || terms[0] || null;
-        const target = (s.grpAcctTarget || '').replace(/\D/g, '');
-
-        return {
-          grpAcctOpen: s.grpAcctOpen,
-          grpAcctOpenModal: () => this.setState({ grpAcctOpen: true, grpAcctTerm: terms[0] ? String(terms[0].term_months) : '0', grpAcctTarget: '' }),
-          grpAcctCloseModal: () => this.setState({ grpAcctOpen: false }),
-          grpAcctTerm: s.grpAcctTerm || '', grpAcctOnTerm: (e) => this.setState({ grpAcctTerm: e.target.value }),
-          grpAcctTarget: s.grpAcctTarget || '', grpAcctOnTarget: (e) => this.setState({ grpAcctTarget: e.target.value }),
-          grpTermOptions: terms.map((t) => ({ v: String(t.term_months), label: termLabel(t) })),
-          grpAcctSummary: chosenTerm
-            ? (chosenTerm.term_months ? 'Runs ' + (chosenTerm.label || chosenTerm.term_months + ' months') : 'Runs until they ask for it')
-              + (target ? ', towards ' + ZD.money(Number(target)) : ', with no target')
-            : 'Group savings.',
-          grpAcctDo: () => {
-            if (!grpOpen) return;
-            const g = grpOpen;
-            this.setState({ grpAcctOpen: false });
-            this.act('gmacct', () => ZD.post('/api/accounts', {
-              product: 'group_savings', group_id: g.id,
-              term_months: Number(s.grpAcctTerm || 0),
-              target_amount: target ? Number(target) : null
-            }).then(() => this.reloadGroup()), 'Account opened for ' + g.name + '.');
-          }
-        };
-      })(),
-      // Adding a group. The code is generated by GroupService, and the group
-      // starts pending until an admin verifies it, like a saver from a collector.
-      ...(() => {
-        const name = (s.grpFormName || '').trim();
-        const ready = name.length > 1;
-        const mk = (s.api.markets || []).find((m) => String(m.id) === String(s.grpFormMarket)) || null;
-        return {
-          grpModalOpen: s.grpModalOpen,
-          grpFormName: s.grpFormName, grpFormMarket: s.grpFormMarket,
-          grpFormContact: s.grpFormContact, grpFormPhone: s.grpFormPhone,
-          grpMarketOptions: [{ v: '', label: 'No market yet' }]
-            .concat((s.api.markets || []).map((m) => ({ v: String(m.id), label: m.name }))),
-          grpOnName: (e) => this.setState({ grpFormName: e.target.value }),
-          grpOnMarket: (e) => this.setState({ grpFormMarket: e.target.value }),
-          grpOnContact: (e) => this.setState({ grpFormContact: e.target.value }),
-          grpOnPhone: (e) => this.setState({ grpFormPhone: e.target.value }),
-          grpOpenModal: () => this.setState({ grpModalOpen: true, grpFormName: '', grpFormMarket: '', grpFormContact: '', grpFormPhone: '' }),
-          grpCloseModal: () => this.setState({ grpModalOpen: false }),
-          grpFormReady: ready, grpFormNotReady: !ready,
-          grpFormSummary: ready
-            ? name + (mk ? ' · ' + mk.name : '') + ' · starts pending'
-            : 'Give the group a name.',
-          grpAdd: () => {
-            if (!ready) return;
-            this.setState({ grpModalOpen: false });
-            this.act('grpnew', () => ZD.post('/api/groups', {
-              name: name,
-              market_id: s.grpFormMarket ? Number(s.grpFormMarket) : null,
-              contact_name: (s.grpFormContact || '').trim(),
-              contact_phone: (s.grpFormPhone || '').trim()
-            }), name + ' added. Verify it from the 3-dot menu once the roster is in.');
-          }
-        };
-      })(),
-      grpToastOn: !!(s.toast || s.grpToast), grpToast: s.toast || s.grpToast,
-      grpCloseToast: () => this.setState({ grpToast: '', toast: '' }),
-      pkgHeld: ng(pkgHeldRaw), pkgSaverCount: String(activeNames.length),
-      // profile package card
-      hasSelPkg: !!selP, noSelPkg: !!sel && !selP, selPkg: selP || pkgEmpty,
-      pkgChoices: pkList.filter((p) => p.live).map((p) => ({ label: ng(p.daily), sub: p.days + ' days', pick: () => sel && setCustPkg(sel.name, p.k) })),
-      removeSelPkg: () => {
-        if (!sel || !selP) return;
-        this.act('rmpkg' + selP.id, () => ZD.post('/api/baskets/' + selP.id + '/cancel'), selP.name + ' removed from ' + sel.name + '.');
-      },
       go, bg, fg, fw, cur, v, sh, tabs, hasTabs: sec !== 'dashboard',
       hub: hubs[sec] || [], hubIntro: intros[sec] ? { title: intros[sec][0], sub: intros[sec][1] } : { title: '', sub: '' },
       signOut: () => ZD.logout(),
@@ -2162,12 +1672,12 @@ export default createView(Component, (v) => (
 <div className="zd-he1c952b"></div>
 <div className="zd-h9c79668"><span className="zd-h53cf389"><span className="zd-hand zd-hda21ce5">{"Small small, e go gather"}</span>
 <span className="zd-serif zd-h4fde3c6">{`${S(v.greeting)}`}</span>
-<span className="zd-h37b35f7">{`Collectors have posted ${S(v.todayTotal)} from ${S(v.todayCount)} payments so far today. ${S(v.pendingCount)} withdrawals and ${S(v.fpReadyCount)} food packages are waiting on you.`}</span></span>
+<span className="zd-h37b35f7">{`Collectors have posted ${S(v.todayTotal)} from ${S(v.todayCount)} payments so far today. ${S(v.pendingCount)} withdrawals are waiting on you, and ${S(v.completingCount)} cards are close to finishing.`}</span></span>
 {" "}
 <span className="zd-h9e9b12d"><button className="zd-h49e9051" type="button" onClick={E(v.go?.withdrawals)}>{"Review withdrawals"}
 <span className="zd-h01100c0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span></button>
 {" "}
-<button className="zd-he45798c" type="button" onClick={E(v.go?.packages)}>{"Food packages"}</button></span></div></div>
+<button className="zd-he45798c" type="button" onClick={E(v.go?.savings)}>{"Cards"}</button></span></div></div>
 <div className="zd-h6c8f9e4"><div className="zd-hce9f073"><span className="zd-hab9f819">{"Total savings held"}</span>
 {" "}
 <span className="zd-h8ce5991">{`${S(v.heldTotal)}`}</span>
@@ -2830,22 +2340,14 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.obMkHasFix) ? (<><button className="zd-h15b51cb" type="button" onClick={E(v.obMkFix)}>{"Go to Markets setup"}</button></>) : null}</div></>) : null}</fieldset></>) : null}</>) : null}
 {" "}
-{T(v.obCust) ? (<><fieldset className="zd-hef648bb"><legend className="zd-h79e0806">{"Open an account "}
+{T(v.obCust) ? (<><fieldset className="zd-hef648bb"><legend className="zd-h79e0806">{"Open a card "}
 <span className="zd-hc29afbe">{"· optional"}</span></legend>
 {" "}
-<span className="zd-h7b9e863">{"There is no daily amount to agree — a saver puts in what they like, when they like. Pick a product now, or open one later from Users › Accounts."}</span>
-<div className="zd-hcde52ea">{L(v.obPkgs).map((_op, $index) => (<Fragment key={$index}><button type="button" onClick={E(_op?.pick)} aria-pressed={A(_op?.pressed)} style={css(`cursor: pointer; font: inherit; text-align: left; border: 2px solid ${S(_op?.bd)}; background: ${S(_op?.bg)}; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-height: 96px; color: #0B1F3A`)}><span className="zd-he4c3d41">{`${S(_op?.label)}`}</span>
-<span className="zd-had010fb">{`${S(_op?.sub)}`}</span>
-<span className="zd-h5cfe151">{`${S(_op?.total)}`}</span></button></Fragment>))}</div>
-{T(v.obNeedsTerm) ? (<><div className="zd-ob-term"><span className="zd-label-bold">{"How long?"}</span>
-<div className="zd-h87afb81" role="group" aria-label="Choose the term">{L(v.obTerms).map((_t, $index) => (<Fragment key={$index}><button type="button" onClick={E(_t?.pick)} aria-pressed={A(_t?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 10px; min-height: 40px; border-radius: 9px; background: ${S(_t?.bg)}; color: ${S(_t?.fg)}`)}>{`${S(_t?.label)}`}</button></Fragment>))}</div>
-<span className="zd-label-sm">{"The rate is fixed on the day the account opens and never changes after that."}</span></div></>) : null}
-{" "}
-{T(v.obNeedsBasket) ? (<><div className="zd-ob-term"><span className="zd-label-bold">{"Which package?"}</span>
-<div className="zd-h87afb81" role="group" aria-label="Choose the package">{L(v.obBasketOptions).map((_p, $index) => (<Fragment key={$index}><button type="button" onClick={E(_p?.pick)} aria-pressed={A(_p?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; padding: 9px 10px; min-height: 40px; border-radius: 9px; background: ${S(_p?.bg)}; color: ${S(_p?.fg)}`)}>{`${S(_p?.label)}`}</button></Fragment>))}</div></div></>) : null}
-{" "}
-{T(v.obHasPkg) ? (<><div className="zd-h4ac0857"><span className="zd-label-bold">{`${S(v.obPkgName)} includes ${S(v.obPkgCount)} items`}</span>
-<ul className="zd-hfb1529f">{L(v.obPkgItems).map((_it, $index) => (<Fragment key={$index}><li>{`${S(_it?.t)}`}</li></Fragment>))}</ul></div></>) : null}</fieldset></>) : null}
+<span className="zd-h7b9e863">{"A card is 31 days at one daily amount, fixed for that card. On day 31 the saver collects 30 days back and a fresh card opens on its own."}</span>
+<label className="zd-ob-term"><span className="zd-label-bold">{"How much a day?"}</span>
+<input className="zd-hbcf9dfa" type="text" inputMode="numeric" id="ob-daily" placeholder="1000" value={V(v.obDaily)} onChange={E(v.obOnDaily)} />
+<span className="zd-label-sm">{`${S(v.obDailyHint)}`}</span>
+{T(v.obDailyLow) ? (<><span className="zd-label-sm">{`${S(v.obDailyLowNote)}`}</span></>) : null}</label></fieldset></>) : null}
 {" "}
 {T(v.obNotReady) ? (<><span className="zd-ha5e900e">{`${S(v.obWaitText)}`}</span></>) : null}
 <div className="zd-h38d71a4"><button className="zd-h6c37deb" type="button" onClick={E(v.obBack)}>{"← Back"}</button>
@@ -2946,205 +2448,6 @@ export default createView(Component, (v) => (
 <span className="zd-label-sm">{`${S(_m?.no)} · ${S(_m?.product)} · ${S(_m?.term)}`}</span></span>
 <span className="zd-col-6 zd-ta-right"><span className="zd-fw-600">{`${S(_m?.bal)}`}</span>
 <span className="zd-acct-int">{`+ ${S(_m?.interest)} on ${S(_m?.when)}`}</span></span></div></Fragment>))}</div></div></>) : null}</div></>) : null}
-{" "}
-{" "}
-{T(v.v?.groups) ? (<><div className="zd-h7722cf2">{T(v.grpNone) ? (<><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Users"}</span>
-<h1 className="zd-hc2d679a">{"Groups"}</h1>
-<span className="zd-ha5e900e">{"A group saves together as one corporate account. The roster is for the record — at maturity the co-op pays the group once."}</span></div>
-<button className="zd-h15b51cb" type="button" onClick={E(v.grpOpenModal)}>{"+ Add group"}</button></div>
-{T(v.grpToastOn) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.grpToast)}`}</span>
-<button className="zd-h2d45222" type="button" onClick={E(v.grpCloseToast)} aria-label="Dismiss">{"×"}</button></div></>) : null}
-<div className="zd-h1cb0073"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"GROUP CODE"}</th>
-<th className="zd-th">{"NAME"}</th>
-<th className="zd-th">{"MARKET"}</th>
-<th className="zd-th-right">{"MEMBERS"}</th>
-<th className="zd-th-right">{"HELD"}</th>
-<th className="zd-th-right">{"ACCOUNTS"}</th>
-<th className="zd-th">{"STATUS"}</th>
-<th className="zd-h42cc44c"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
-<tbody>{L(v.grpList).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="GROUP CODE"><span className="zd-mono-sm">{`${S(_r?.code)}`}</span></td>
-<td className="zd-td" data-l="NAME"><button type="button" className="zd-linkish" onClick={E(_r?.openIt)}><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
-<span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_r?.contact)}`}</span></span></span></button></td>
-<td className="zd-td" data-l="MARKET">{`${S(_r?.market)}`}</td>
-<td className="zd-h9a2819d" data-l="MEMBERS">{`${S(_r?.members)}`}</td>
-<td data-fig="" className="zd-h9a2819d" data-l="HELD">{`${S(_r?.bal)}`}</td>
-<td className="zd-h9a2819d" data-l="ACCOUNTS">{`${S(_r?.accounts)}`}</td>
-<td className="zd-td" data-l="STATUS"><span className="zd-pill" style={css(`background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.st)}`}</span></td>
-<td className="zd-hfffd6c0"><button type="button" onClick={E(_r?.toggle)} aria-haspopup="menu" aria-expanded={A(_r?.expanded)} aria-label={A(_r?.menuLabel)} className="zd-adm-rowmenu" style={css(`border-color: ${S(_r?.dotBd)}; background: ${S(_r?.dotBg)}`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle>
-<circle cx="12" cy="12" r="1.8"></circle>
-<circle cx="12" cy="19" r="1.8"></circle></svg></button>
-{" "}
-{T(_r?.menuOpen) ? (<><div className="zd-h34eab25" role="menu">{L(_r?.acts).map((_ac, $index) => (<Fragment key={$index}><button type="button" role="menuitem" onClick={E(_ac?.fn)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: ${S(_ac?.fg)}; padding: 10px 12px; min-height: 40px; border-radius: 10px; display: flex; align-items: center; gap: 10px; text-align: left; white-space: nowrap`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_ac?.icon)}></path></svg>
-{`${S(_ac?.label)}`}</button></Fragment>))}
-<div className="zd-h10f0292"></div>
-<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table></div></>) : null}
-{" "}
-{T(v.grpOpen) ? (<><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16"><button className="zd-grp-back" type="button" onClick={E(v.grpClose)}>{"← All groups"}</button></span>
-<h1 className="zd-hc2d679a">{`${S(v.grpName)}`}</h1>
-<span className="zd-ha5e900e">{`${S(v.grpCode)} · ${S(v.grpMarket)} · ${S(v.grpContact)}`}</span></div>
-<span className="zd-h2be0d8f">{T(v.grpCanPost) ? (<><button className="zd-h9988270" type="button" onClick={E(v.grpPostOpenModal)}>{"Record a contribution"}</button></>) : null}
-<button className="zd-h15b51cb" type="button" onClick={E(v.grpAddOpenModal)}>{"+ Add member"}</button></span></div>
-{T(v.grpLoading) ? (<><div className="zd-h49411b6">{"Loading the group…"}</div></>) : null}
-{" "}
-{T(v.grpReady) ? (<><div className="zd-h20487c5"><span className="zd-col"><span className="zd-h1c7b083">{`${S(v.grpStatMembers)}`}</span>
-<span className="zd-label-sm">{"members"}</span></span>
-{" "}
-<span className="zd-col"><span className="zd-h1c7b083">{`${S(v.grpStatHeld)}`}</span>
-<span className="zd-label-sm">{"held by the group"}</span></span>
-{" "}
-<span className="zd-col"><span className="zd-h1c7b083">{`${S(v.grpStatAccounts)}`}</span>
-<span className="zd-label-sm">{"accounts"}</span></span>
-{" "}
-<span className="zd-col"><span className="zd-h1c7b083">{`${S(v.grpStatRuns)}`}</span>
-<span className="zd-label-sm">{`${S(v.grpStatRunsLabel)}`}</span></span></div>
-<div className="zd-grp-detail"><div className="zd-grp-card"><div className="zd-grp-head"><span className="zd-col"><span className="zd-fw-700">{"What the group holds"}</span>
-<span className="zd-label-sm">{"Held by the group, not by any one member."}</span></span>
-<button className="zd-h9988270" type="button" onClick={E(v.grpAcctOpenModal)}>{"Open an account"}</button></div>
-{T(v.grpNoAccounts) ? (<><span className="zd-ha5e900e">{`${S(v.grpNoAccountsWhy)}`}</span></>) : null}
-{" "}
-{L(v.grpAccounts).map((_a, $index) => (<Fragment key={$index}><div className="zd-grp-acct"><div className="zd-h9ad1283"><span className="zd-col"><span className="zd-fw-600">{`${S(_a?.no)}`}</span>
-<span className="zd-label-sm">{`${S(_a?.product)} · ${S(_a?.term)}`}</span></span>
-<span className="zd-col-6 zd-ta-right"><span className="zd-fw-600">{`${S(_a?.bal)}`}</span>
-<span className="zd-acct-int">{`${S(_a?.interest)}`}</span></span></div>
-<div className="zd-grp-bar" role="img" aria-label={A(_a?.aria)}><span className="zd-grp-bar-fill" style={css(`width: ${S(_a?.pct)}`)}></span></div>
-<span className="zd-label-sm">{`${S(_a?.progress)}`}</span></div></Fragment>))}</div>
-<div className="zd-grp-card"><div className="zd-grp-head"><span className="zd-col"><span className="zd-fw-700">{"Who has put in what"}</span>
-<span className="zd-label-sm">{"The group still owns the money and is paid out once."}</span></span></div>
-{L(v.grpShares).map((_sh, $index) => (<Fragment key={$index}><div className="zd-h9ad1283"><span className="zd-col"><span className="zd-fw-600">{`${S(_sh?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_sh?.sub)}`}</span></span>
-<span className="zd-fw-600">{`${S(_sh?.amount)}`}</span></div></Fragment>))}</div></div>
-<div className="zd-h1cb0073"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"MEMBER"}</th>
-<th className="zd-th">{"CONTACT"}</th>
-<th className="zd-th">{"ROLE"}</th>
-<th className="zd-th">{"JOINED"}</th>
-<th className="zd-th-right">{"CONTRIBUTED"}</th>
-<th className="zd-th"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
-<tbody>{L(v.grpMembers).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="MEMBER"><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
-<span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_r?.code)}`}</span></span></span></td>
-<td className="zd-td" data-l="CONTACT">{`${S(_r?.phone)}`}</td>
-<td className="zd-td" data-l="ROLE"><span className="zd-pill" style={css(`background: ${S(_r?.roleBg)}; color: ${S(_r?.roleFg)}`)}>{`${S(_r?.role)}`}</span></td>
-<td className="zd-td" data-l="JOINED">{`${S(_r?.joined)}`}</td>
-<td className="zd-td zd-ta-right" data-l="CONTRIBUTED" data-fig="">{`${S(_r?.amount)}`}</td>
-<td className="zd-td"><button className="zd-adm-rowmenu" type="button" onClick={E(_r?.toggle)} aria-haspopup="menu" aria-expanded={A(_r?.expanded)} aria-label={A(_r?.menuLabel)} style={css(`border-color: ${S(_r?.dotBd)}; background: ${S(_r?.dotBg)}`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle>
-<circle cx="12" cy="12" r="1.8"></circle>
-<circle cx="12" cy="19" r="1.8"></circle></svg></button>
-{" "}
-{T(_r?.menuOpen) ? (<><div className="zd-h34eab25" role="menu"><button type="button" role="menuitem" onClick={E(_r?.ask)} style={{"border":"0","background":"transparent","cursor":"pointer","font":"inherit","fontSize":"14px","fontWeight":"600","color":"#B42318","padding":"10px 12px","textAlign":"left","width":"100%"}}>{"Take out of the group"}</button>
-<div className="zd-h10f0292"></div>
-<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table>
-{T(v.grpNoMembers) ? (<><div className="zd-h49411b6">{"Nobody is on this roster yet. Use “Add member” to put the first person on it."}</div></>) : null}</div>
-{T(v.grpRemoveAsk) ? (<><div className="zd-h029b413" role="alertdialog" aria-label="Confirm removal"><span className="zd-fw-600">{`Take ${S(v.grpRemoveName)} out of this group?`}</span>
-{" "}
-<span className="zd-ha5e900e">{"Their record and what they have put in stay; they simply stop being on the roster."}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.grpRemoveCancel)}>{"Keep them"}</button>
-<button className="zd-hda6e2ab" type="button" onClick={E(v.grpRemoveDo)}>{"Take them out"}</button></span></div></>) : null}</>) : null}</>) : null}
-{" "}
-{T(v.grpPostOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="grpPostTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
-<path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="grpPostTitle" className="zd-serif zd-h7180e3c">{"Record a contribution"}</span>
-<span className="zd-he85b53a">{"The group owns the money. Naming who brought it lets the group see who has put in what."}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.grpPostCloseModal)} aria-label="Close">{"×"}</button></div>
-<div className="zd-h0183573"><label className="zd-hd25955b">{"Who brought it"}
-<select className="zd-hb4ff84c" value={V(v.grpPostWho)} onChange={E(v.grpPostOnWho)}>{L(v.grpPostWhoOptions).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
-{" "}
-<label className="zd-hd25955b">{"Amount (₦)"}
-<input className="zd-h064139a" type="number" inputMode="numeric" min="1" placeholder="5000" value={V(v.grpPostAmount)} onChange={E(v.grpPostOnAmount)} /></label>
-{" "}
-<label className="zd-hd25955b">{"How it came"}
-<select className="zd-hb4ff84c" value={V(v.grpPostMethod)} onChange={E(v.grpPostOnMethod)}><option value="cash">{"Cash"}</option>
-<option value="transfer">{"Transfer"}</option></select></label></div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.grpPostSummary)}`}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.grpPostCloseModal)}>{"Cancel"}</button>
-{" "}
-{T(v.grpPostReady) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.grpPostDo)}>{"Record it"}</button></>) : null}
-{" "}
-{T(v.grpPostNotReady) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Record it"}</button></>) : null}</span></div></div></div></>) : null}
-{" "}
-{T(v.grpAddOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="grpAddTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle>
-<path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path>
-<path d="M19 8v6M22 11h-6"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="grpAddTitle" className="zd-serif zd-h7180e3c">{"Add a member"}</span>
-<span className="zd-he85b53a">{"Only savers already on the books can join a group."}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.grpAddCloseModal)} aria-label="Close">{"×"}</button></div>
-<div className="zd-h0183573"><div className="zd-hd25955b"><label className="zd-h3f82932" htmlFor="grpAddSaver">{"Saver"}</label>
-<div className="zd-h019b327"><span className="zd-he25ec48"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
-<path d="m20 20-3.5-3.5"></path></svg></span>
-{" "}
-<input id="grpAddSaver" className="zd-grp-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded={A(v.grpAddListExp)} aria-controls="grpAddList" autoComplete="off" placeholder="Search by name, ID or market" value={V(v.grpAddQ)} onChange={E(v.grpAddOnQ)} onFocus={E(v.grpAddOpenList)} style={css(`border-color: ${S(v.grpAddQBd)}`)} />
-{" "}
-<button className="zd-h74f9581" type="button" onClick={E(v.grpAddToggleList)} aria-label="Show all savers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></div>
-{T(v.grpAddListOpen) ? (<><div className="zd-haac40d4" id="grpAddList" role="listbox" aria-label="Savers">{L(v.grpAddMatches).map((_m, $index) => (<Fragment key={$index}><button type="button" role="option" aria-selected={A(_m?.sel)} onClick={E(_m?.pick)} style={css(`border: 0; background: ${S(_m?.bg)}; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; text-align: left`)}><span className="zd-ha2c173e">{`${S(_m?.ini)}`}</span>
-<span className="zd-col"><span className="zd-h48f8520">{`${S(_m?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_m?.code)} · ${S(_m?.market)}`}</span></span>
-<span className="zd-h92aaa63">{`${S(_m?.balance)}`}</span></button></Fragment>))}
-{" "}
-{T(v.grpAddNoMatch) ? (<><span className="zd-hd254da6">{`${S(v.grpAddNoMatchText)}`}</span></>) : null}</div></>) : null}
-{" "}
-<span className="zd-h1f36c77">{`${S(v.grpAddCountText)}`}</span></div>
-<label className="zd-hd25955b">{"Their role in the group"}
-<select className="zd-hb4ff84c" value={V(v.grpAddRole)} onChange={E(v.grpAddOnRole)}>{L(v.grpRoleOptions).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label></div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.grpAddSummary)}`}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.grpAddCloseModal)}>{"Cancel"}</button>
-{" "}
-{T(v.grpAddReady) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.grpAddDo)}>{"Add to the group"}</button></>) : null}
-{" "}
-{T(v.grpAddNotReady) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Add to the group"}</button></>) : null}</span></div></div></div></>) : null}
-{" "}
-{T(v.grpAcctOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="grpAcctTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"></rect>
-<path d="M3 10h18M7 15h4"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="grpAcctTitle" className="zd-serif zd-h7180e3c">{"Open an account"}</span>
-<span className="zd-he85b53a">{`Group savings for ${S(v.grpName)}. The rate comes from the product and cannot be typed in.`}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.grpAcctCloseModal)} aria-label="Close">{"×"}</button></div>
-<div className="zd-h0183573"><label className="zd-hd25955b">{"How long it runs"}
-<select className="zd-hb4ff84c" value={V(v.grpAcctTerm)} onChange={E(v.grpAcctOnTerm)}>{L(v.grpTermOptions).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
-{" "}
-<label className="zd-hd25955b">{"A target, if they have one "}
-<span className="zd-hc29afbe">{"· optional"}</span>
-<input className="zd-h064139a" type="number" inputMode="numeric" min="0" placeholder="Most groups just have a time frame" value={V(v.grpAcctTarget)} onChange={E(v.grpAcctOnTarget)} /></label></div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.grpAcctSummary)}`}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.grpAcctCloseModal)}>{"Cancel"}</button>
-{" "}
-<button className="zd-h250eedc" type="button" onClick={E(v.grpAcctDo)}>{"Open the account"}</button></span></div></div></div></>) : null}
-{" "}
-{T(v.grpModalOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="grpTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle>
-<path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path>
-<circle cx="17" cy="9" r="2.5"></circle>
-<path d="M16 14.2a5 5 0 0 1 5.5 5.3"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="grpTitle" className="zd-serif zd-h7180e3c">{"Add a group"}</span>
-<span className="zd-he85b53a">{"The group code is generated. It starts as pending until an admin verifies it."}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.grpCloseModal)} aria-label="Close">{"×"}</button></div>
-<div className="zd-h0183573"><label className="zd-hd25955b">{"Group name"}
-<input className="zd-h064139a" type="text" value={V(v.grpFormName)} onChange={E(v.grpOnName)} placeholder="Balogun Fabric Sellers" /></label>
-{" "}
-<label className="zd-hd25955b">{"Market"}
-<select className="zd-hb4ff84c" value={V(v.grpFormMarket)} onChange={E(v.grpOnMarket)}>{L(v.grpMarketOptions).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
-{" "}
-<label className="zd-hd25955b">{"Contact name"}
-<input className="zd-h064139a" type="text" value={V(v.grpFormContact)} onChange={E(v.grpOnContact)} placeholder="Who speaks for the group" /></label>
-{" "}
-<label className="zd-hd25955b">{"Contact phone"}
-<input className="zd-h064139a" type="tel" inputMode="tel" value={V(v.grpFormPhone)} onChange={E(v.grpOnPhone)} placeholder="08030000000" /></label></div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.grpFormSummary)}`}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.grpCloseModal)}>{"Cancel"}</button>
-{" "}
-{T(v.grpFormReady) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.grpAdd)}>{"Add group"}</button></>) : null}
-{" "}
-{T(v.grpFormNotReady) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Add group"}</button></>) : null}</span></div></div></div></>) : null}</div></>) : null}
 {" "}
 {" "}
 {T(v.v?.kyc) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Loans"}</span>
@@ -3466,81 +2769,6 @@ export default createView(Component, (v) => (
 <button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table></div></div></>) : null}
 {" "}
 {" "}
-{T(v.v?.packages) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Transactions"}</span>
-<h1 className="zd-hc2d679a">{"Food baskets"}</h1>
-<span className="zd-ha5e900e">{"Progress is measured against the basket’s price. There is no finish date to miss, and cashing out is free."}</span></div>
-<div className="zd-h2be0d8f"><button className="zd-h15b51cb" type="button" onClick={E(v.go?.pkgsetup)}>{"Package setup"}</button>
-<button className="zd-h7978d49" type="button" onClick={E(v.go?.customers)}>{"+ Add to a customer"}</button></div></div>
-<div className="zd-h589f7ba">{L(v.fpCards).map((_p, $index) => (<Fragment key={$index}><div className="zd-h17ff4aa"><div className="zd-hfea0317"><span className="zd-col"><span className="zd-hc7be1bb">{`${S(_p?.name)}`}</span>
-<span className="zd-hbe2acbf">{`${S(_p?.daily)} a day · ${S(_p?.days)} days · ${S(_p?.count)} items`}</span></span>
-<span className="zd-h79a7e6d">{`${S(_p?.total)}`}</span></div>
-<div className="zd-hc2c0e3b"><span className="zd-col"><span className="zd-h1c7b083">{`${S(_p?.savers)}`}</span>
-<span className="zd-label-sm">{"saving"}</span></span>
-{" "}
-<span className="zd-col"><span className="zd-h48c1d31">{`${S(_p?.ready)}`}</span>
-<span className="zd-label-sm">{"ready"}</span></span>
-{" "}
-<span className="zd-col"><span className="zd-h1c7b083">{`${S(_p?.held)}`}</span>
-<span className="zd-label-sm">{"held"}</span></span></div></div></Fragment>))}</div>
-<div className="zd-h9e9b12d">{L(v.fpTabs).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hb9933db" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
-<span className="zd-h96884bd">{`${S(_t?.count)}`}</span></button></>) : null}
-{" "}
-{T(_t?.off) ? (<><button className="zd-he83770c" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
-<span className="zd-hafa527d">{`${S(_t?.count)}`}</span></button></>) : null}</Fragment>))}</div>
-{T(v.fpConfirm) ? (<><div className="zd-h7b638c6" role="alertdialog" aria-label="Confirm cash-out"><span className="zd-h3284267"><span className="zd-he4c3d41">{`Pay ${S(v.fpCash?.name)} ${S(v.fpCash?.saved)} in cash instead of the items?`}</span>
-<span className="zd-hfed57ac">{`They collect the full ${S(v.fpCash?.saved)} — there is no cash-out fee. Their ${S(v.fpCash?.pkg)} closes and the payout goes to Withdrawals.`}</span></span>
-{" "}
-<button className="zd-h3942226" type="button" onClick={E(v.fpCancelCash)}>{"Cancel"}</button>
-{" "}
-<button className="zd-h3d9504e" type="button" onClick={E(v.fpDoCash)}>{"Confirm cash-out"}</button></div></>) : null}
-{" "}
-{T(v.fpIsSaving) ? (<><div className="zd-hd212cd8"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"SAVER"}</th>
-<th className="zd-th">{"BASKET"}</th>
-<th className="zd-hb720127">{"PROGRESS"}</th>
-<th className="zd-th-right">{"SAVED"}</th>
-<th className="zd-th-right">{"STILL TO PAY"}</th>
-<th className="zd-th">{"LAST PAID"}</th>
-<th className="zd-hed70e47"><span className="zd-sr-only">{"Action"}</span></th></tr></thead>
-<tbody>{L(v.fpSaving).map((_r, $index) => (<Fragment key={$index}><tr><td data-l="SAVER" className="zd-td"><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
-<span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></span></td>
-<td className="zd-h48d9014" data-l="BASKET">{`${S(_r?.pkg)}`}</td>
-<td className="zd-td" data-l="PROGRESS"><span className="zd-col-6"><span className="zd-h67ff961">{`${S(_r?.paid)}`}
-<span className="zd-h6ce50fa">{` of ${S(_r?.days)}`}</span></span>
-<span className="zd-hb953d5f"><span style={css(`display: block; width: ${S(_r?.pct)}; height: 100%; border-radius: 999px; background: #0E5E3F`)}></span></span></span></td>
-<td data-fig="" className="zd-h9a2819d" data-l="SAVED">{`${S(_r?.saved)}`}</td>
-<td className="zd-h9a2819d" data-l="STILL TO PAY">{`${S(_r?.remaining)}`}</td>
-<td className="zd-h4207759" data-l="LAST PAID">{`${S(_r?.lastPaid)}`}</td>
-<td className="zd-h7a41850"><button className="zd-h099008e" type="button" onClick={E(_r?.cash)}>{"Cash out"}</button></td></tr></Fragment>))}</tbody></table></div></>) : null}
-{" "}
-{T(v.fpIsReady) ? (<>{T(v.fpReadyEmpty) ? (<><div className="zd-h49411b6">{"Nobody is waiting to collect right now."}</div></>) : null}
-<div className="zd-h8244a26">{L(v.fpReady).map((_r, $index) => (<Fragment key={$index}><div className="zd-h3b8bbc6"><div className="zd-row-c-12"><span className="zd-h6821bc5">{`${S(_r?.ini)}`}</span>
-<span className="zd-h9ac825d"><span className="zd-he4c3d41">{`${S(_r?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_r?.pkg)} · saved ${S(_r?.saved)}`}</span></span></div>
-<div className="zd-h591f4eb"><span className="zd-fw-700">{"Tick each item as you hand it over"}</span>
-<span className="zd-ink-muted">{`${S(_r?.ticked)}/${S(_r?.count)}`}</span></div>
-<div className="zd-h80ebd54">{L(_r?.items).map((_it, $index) => (<Fragment key={$index}><button type="button" onClick={E(_it?.toggle)} aria-pressed={A(_it?.pressed)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; text-align: left; display: flex; align-items: center; gap: 10px; padding: 6px 2px; min-height: 36px; font-size: 13.5px; color: ${S(_it?.fg)}`)}><span style={css(`width: 20px; height: 20px; border-radius: 6px; box-sizing: border-box; border: 1.5px solid ${S(_it?.bd)}; background: ${S(_it?.bg)}; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; color: #FFFFFF`)}>{T(_it?.on) ? (<><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></>) : null}</span>
-{`${S(_it?.t)}`}</button></Fragment>))}</div>
-{T(_r?.all) ? (<><button className="zd-h6779554" type="button" onClick={E(_r?.hand)}>{"Mark handed over"}</button></>) : null}
-{" "}
-{T(_r?.notAll) ? (<><button className="zd-h7d69bbe" type="button" disabled>{"Tick all items to hand over"}</button></>) : null}
-{" "}
-<button className="zd-h04e78db" type="button" onClick={E(_r?.cash)}>{"Pay cash instead"}</button></div></Fragment>))}</div></>) : null}
-{" "}
-{T(v.fpIsDone) ? (<><div className="zd-hd212cd8"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"SAVER"}</th>
-<th className="zd-th">{"PACKAGE"}</th>
-<th className="zd-th">{`${S(v.fpDoneCol)}`}</th>
-<th className="zd-th">{"DATE"}</th>
-<th className="zd-th">{"RECORDED BY"}</th>
-<th className="zd-hed70e47"><span className="zd-sr-only">{"Action"}</span></th></tr></thead>
-<tbody>{L(v.fpDoneList).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-h1dd1a4e" data-l="SAVER">{`${S(_r?.name)}`}</td>
-<td className="zd-h5b11f53" data-l="PACKAGE">{`${S(_r?.pkg)}`}</td>
-<td className="zd-h6c912f5" data-l={A(v.fpDoneCol)}>{`${S(_r?.what)}`}</td>
-<td className="zd-h2c31123" data-l="DATE">{`${S(_r?.date)}`}</td>
-<td className="zd-h6c912f5" data-l="RECORDED BY">{`${S(_r?.by)}`}</td>
-<td className="zd-h9ee973f">{T(_r?.canUndo) ? (<><button className="zd-hb3a9828" type="button" onClick={E(_r?.undo)}>{"Undo"}</button></>) : null}</td></tr></Fragment>))}</tbody></table></div></>) : null}</div></>) : null}
-{" "}
-{" "}
 {T(v.cmOn) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Communication"}</span>
 <h1 className="zd-hc2d679a">{`${S(v.cmTitle)}`}</h1>
 <span className="zd-ha5e900e">{`${S(v.cmSub)}`}</span></div>
@@ -3607,34 +2835,6 @@ export default createView(Component, (v) => (
 <td className="zd-h5b11f53" data-l="STATUS"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_h?.sBg)}; color: ${S(_h?.sFg)}; white-space: nowrap`)}>{`${S(_h?.status)}`}</span></td></tr></Fragment>))}</tbody></table></div></div></>) : null}
 {" "}
 {" "}
-{" "}
-{T(v.v?.products) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Settings · Super Admin only"}</span>
-<h1 className="zd-hc2d679a">{"Products"}</h1>
-<span className="zd-ha5e900e">{"The eight things a member can hold. Rates are flat for the whole term — a one-year fixed deposit at 15% pays 15% of the sum, not 15% a year."}</span></div></div>
-<div className="zd-prod-note"><span className="zd-fw-700">{"Rates cannot be changed here."}</span>
-{" "}
-<span>{"They are the agreement with the client, and an account keeps whatever rate it was opened on. Only whether a product is offered, and the line savers read on the website, can be edited."}</span></div>
-<div className="zd-h1cb0073"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"PRODUCT"}</th>
-<th className="zd-th">{"WHO CAN HOLD IT"}</th>
-<th className="zd-th">{"TERM & FLAT RATE"}</th>
-<th className="zd-th">{"TARGET"}</th>
-<th className="zd-th">{"WITHDRAW AT WILL"}</th>
-<th className="zd-th-right">{"ACCOUNTS"}</th>
-<th className="zd-th">{"OFFERED"}</th></tr></thead>
-<tbody>{L(v.prodList).map((_p, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="PRODUCT"><span className="zd-col"><span className="zd-fw-600">{`${S(_p?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_p?.blurb)}`}</span></span></td>
-<td className="zd-td" data-l="WHO CAN HOLD IT">{`${S(_p?.holder)}`}</td>
-<td className="zd-td" data-l={"TERM & FLAT RATE"}><span className="zd-col-6">{L(_p?.terms).map((_t, $index) => (<Fragment key={$index}><span className="zd-prod-term">{`${S(_t?.label)}`}</span></Fragment>))}</span></td>
-<td className="zd-td" data-l="TARGET">{`${S(_p?.target)}`}</td>
-<td className="zd-td" data-l="WITHDRAW AT WILL">{`${S(_p?.atWill)}`}</td>
-<td className="zd-h9a2819d" data-l="ACCOUNTS">{`${S(_p?.count)}`}</td>
-<td className="zd-td" data-l="OFFERED"><button type="button" onClick={E(_p?.toggle)} aria-pressed={A(_p?.pressed)} aria-label={A(_p?.toggleLabel)} className="zd-sw" style={css(`background: ${S(_p?.swBg)}`)}><span className="zd-sw-knob" style={css(`transform: ${S(_p?.swKnob)}`)}></span></button></td></tr></Fragment>))}</tbody></table></div>
-<div className="zd-prod-money"><h3 className="zd-acct-mat-h">{"What the co-op charges"}</h3>
-<div className="zd-prod-fee"><span className="zd-fw-600">{"SMS alert"}</span>
-<span className="zd-fw-700">{`${S(v.smsUnitCost)} each`}</span></div>
-<div className="zd-prod-fee"><span className="zd-fw-600">{"Withdrawal notice"}</span>
-<span className="zd-fw-700">{`${S(v.noticeHoursLabel)}`}</span></div>
-<p className="zd-label-sm">{"That is the whole list. There is no joining fee, no monthly fee, no cash-out fee, and nothing is taken off a payout."}</p></div></div></>) : null}
 {" "}
 {T(v.v?.roles) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Settings · Super Admin only"}</span>
 <h1 className="zd-hc2d679a">{"Roles & permissions"}</h1>
@@ -3721,43 +2921,6 @@ export default createView(Component, (v) => (
 <button className="zd-hbb4fefb" type="button" onClick={E(v.smSel?.deact)}>{"Deactivate"}</button></span></div></>) : null}
 {" "}
 {T(v.smSel?.isOff) ? (<><button className="zd-h4723140" type="button" onClick={E(v.smSel?.react)}>{"Reactivate account"}</button></>) : null}</div></aside></>) : null}</div></div></>) : null}
-{" "}
-{" "}
-{T(v.v?.pkgsetup) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Settings · Super Admin only"}</span>
-<h1 className="zd-hc2d679a">{"Package setup"}</h1>
-<span className="zd-ha5e900e">{"The food packages savers can choose. People already saving keep the items they signed up for."}</span></div>
-<button className="zd-h15b51cb" type="button" onClick={E(v.psAdd)}>{"+ New package"}</button></div>
-{T(v.psToastOn) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.psToast)}`}</span>
-<button className="zd-h2d45222" type="button" onClick={E(v.psCloseToast)} aria-label="Dismiss">{"×"}</button></div></>) : null}
-<div className="zd-h47e7517"><div className="zd-h182247d">{L(v.psList).map((_p, $index) => (<Fragment key={$index}><button type="button" onClick={E(_p?.pick)} aria-pressed={A(_p?.pressed)} style={css(`cursor: pointer; font: inherit; text-align: left; border: 2px solid ${S(_p?.bd)}; background: ${S(_p?.bg)}; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; color: #0B1F3A`)}><span className="zd-h45019d6"><span className="zd-h2b24b94">{`${S(_p?.name)}`}</span>
-<span style={css(`font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: ${S(_p?.sBg)}; color: ${S(_p?.sFg)}`)}>{`${S(_p?.status)}`}</span></span>
-<span className="zd-had010fb">{`${S(_p?.daily)} a day · ${S(_p?.days)} days · ${S(_p?.count)} items`}</span>
-<span className="zd-h16c23cd">{`Total ${S(_p?.total)}`}</span></button></Fragment>))}
-<div className="zd-h45f20b9"><p className="zd-label-sm">{"Cashing out a basket is free: the saver collects everything they put in. The co-op only charges for the SMS alert."}</p>
-<span className="zd-h22b09d4">{"Taken when a saver drops out and takes cash instead of the items. Applies to all packages."}</span></div></div>
-<div className="zd-hab46e25"><div className="zd-h589f7ba"><label className="zd-hd25955b">{"Package name"}
-<input className="zd-h064139a" type="text" value={V(v.psEd?.name)} onChange={E(v.psOnName)} /></label>
-{" "}
-<label className="zd-hd25955b">{"Daily amount (₦)"}
-<input className="zd-h064139a" type="number" min="0" value={V(v.psEd?.daily)} onChange={E(v.psOnDaily)} /></label>
-{" "}
-<label className="zd-hd25955b">{"Number of days"}
-<input className="zd-h064139a" type="number" min="1" value={V(v.psEd?.days)} onChange={E(v.psOnDays)} /></label></div>
-<div className="zd-h0eb8bd0"><span className="zd-hab9f819">{"A saver puts away "}
-<strong>{`${S(v.psEd?.total)}`}</strong>
-{" in total"}</span>
-<span className="zd-hbe2acbf">{`${S(v.psEd?.months)}`}</span></div>
-<div className="zd-h20487c5"><span className="zd-label-bold">{"Items in this package "}
-<span className="zd-hc29afbe">{`· ${S(v.psEd?.count)}`}</span></span>
-<ol className="zd-h9f216d5">{L(v.psEd?.items).map((_it, $index) => (<Fragment key={$index}><li className="zd-hbf945a3"><span className="zd-h4bdf060">{`${S(_it?.n)}`}</span>
-<span className="zd-hd2dc0a7">{`${S(_it?.t)}`}</span>
-<button className="zd-hc5bcd55" type="button" onClick={E(_it?.remove)} aria-label={A(_it?.removeLabel)}>{"×"}</button></li></Fragment>))}</ol>
-<div className="zd-h2be0d8f"><label className="zd-hc350eb8"><span className="zd-sr-only">{"New item"}</span>
-<input className="zd-hbf9a265" type="text" value={V(v.psNew)} onChange={E(v.psOnNew)} placeholder="e.g. 2 litres of groundnut oil" /></label>
-<button className="zd-hab0f05a" type="button" onClick={E(v.psAddItem)}>{"Add item"}</button></div></div>
-<div className="zd-h6079689"><button type="button" onClick={E(v.psToggleLive)} style={css(`border: 1.5px solid #DDE3EA; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 11px 18px; min-height: 44px; border-radius: 999px; background: #FFFFFF; color: ${S(v.psEd?.liveFg)}`)}>{`${S(v.psEd?.liveLabel)}`}</button>
-{" "}
-<button className="zd-hbd1f75b" type="button" onClick={E(v.psSave)}>{"Save package"}</button></div></div></div></div></>) : null}
 {" "}
 {" "}
 {T(v.v?.markets) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Settings · Super Admin only"}</span>

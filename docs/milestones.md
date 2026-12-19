@@ -173,7 +173,7 @@ seeded `daysPaid: 30` card produces a roll, one commission entry and a successor
 
 ## Phase 2 — the console: cards, and the black/gold brand
 
-### [ ] M8 — Strip what no longer exists
+### [x] M8 — Strip what no longer exists
 - [ ] `Admin.tsx`: Settings → Products, Settings → Basket setup, Transactions → Food packages,
       Users → Groups, the profile basket card, the "fixed deposit" copy — state, fetches and
       markup, not just the menu entries
@@ -183,7 +183,24 @@ seeded `daysPaid: 30` card produces a roll, one commission entry and a successor
 **Done when:** the console compiles and every remaining menu item opens without hitting a
 dead endpoint. Menu reads: Dashboard · Users (Overview, Customers, Staff, Onboarding, Cards) ·
 Transactions (Overview, Posting ledger, Withdrawals, Marketer remittance) · Loans ·
-Communication · Settings (Overview, Roles, Staff, Markets, General).
+Communication · Settings (Overview, Roles, Staff, Markets).
+**Status: done.** 972 lines removed, 57 added. `scripts/smoke.mjs` all clear at 390px and
+1440px; `scripts/sections.mjs` (new) walks all 19 console sections clean. 74 unit and 102
+emulator tests pass.
+
+*Found by testing, not by the compiler:*
+- A **`groups is not defined`** exception on every console load — a hub tile still referenced
+  the deleted list. The build compiled it happily; `smoke.mjs` caught it.
+- Deleting the food-packages markup **also deleted the whole communication composer**, which
+  sits between two sections without a `v.v?.<section>` gate of its own, so "delete up to the
+  next gate" ran straight through it. Restored. SMS and Email render again.
+
+*Added:* `scripts/sections.mjs`, which opens every section and fails on console errors, 4xx
+responses or a section that renders almost nothing. Both bugs above would have reached the
+live site without it.
+
+*Left for M9:* Users → Cards still reads the dead `accounts` shape, so it shows an empty
+table. It is the first thing M9 rebuilds.
 
 ### [ ] M9 — Rebuild the sections that change shape
 - [ ] **Cards** (was Accounts) — daily amount, days paid, boxes left, commission due, net
