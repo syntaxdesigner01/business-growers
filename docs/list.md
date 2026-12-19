@@ -98,4 +98,5 @@ There are no phases after 6. All seven (0 to 6) have been started; what remains 
 ## Brand change: black, gold and white
 - Done: hero, public pages (Home, About, Contact, Privacy) and the two sign-in pages.
 - Open: Admin and Collector (and their charts and status pills), email templates, the About/Contact/Privacy nav bars (still the old white bar), a real-size logo file for the footer.
-- Open: the home page now shows the 31-day card (pay daily from ₦200, collect 30 days back, co-op keeps one day) in place of the savings calculator. context.md, the FAQ, the About page, the hero line and the services still describe the old eight-product, no-fee model and need to be brought in line once the client confirms the new rules.
+- Settled: the client confirmed the **31-day card** is the business. `context.md`, `CLAUDE.md` and `project_guide.md` now describe it, and the server is being rebuilt to match (see the phase 1 milestones). Products, saving groups and food baskets are being removed.
+- Open: the About page, the hero line and the services copy still describe the old eight-product model and need bringing in line.

@@ -77,14 +77,13 @@ Signed-out visits to `/admin` or `/collector` redirect to the right login with `
 
 ## Rules that live in the services, not the screens
 
-- A posting is `pending` until an admin approves it; approval moves the account's balance, reversal moves it back. Nothing is ever deleted. A posting always names the account it goes into.
-- An account opens against a product; the rate and term are snapshotted at that moment and never change after.
-- Closing at maturity pays the balance plus flat interest, nothing deducted; closing early returns the principal only. Rolling over carries the balance with **no fee**.
-- A withdrawal can be approved at once, but paying is refused until 48 hours after the request, unless the account genuinely reached its end.
-- Food baskets are accounts on the `food_basket` product whose target is the basket price. No missed days, no finish date.
-- A group holds accounts like a saver; a matured group account pays out once, to the group.
-- A loan's rate comes from its product (4% micro credit, 50% business goal), never from the form.
-- A collector can only *request* a saver; the office verifies and opens accounts.
+- A posting is `pending` until an admin approves it; approval fills the card's boxes, reversal empties them again. Nothing is ever deleted. A posting always names the card it fills and **how many days** it covers; the amount is `days × dailyAmount`, computed by the server.
+- A card opens with a daily amount (minimum ₦200) that never changes for that card. A saver may hold several cards at once.
+- Filling box 31 takes one day's amount as commission, leaves 30 days payable on the card, and **rolls** into a fresh card automatically. A payment with more days than boxes left spills into the new card.
+- A card is charged **once**, ever: at completion, or at withdrawal if the saver takes the money first. `commissions/{cardId}` is keyed by the card so it cannot happen twice. Savings earn no interest.
+- A withdrawal may be whole or partial; what is available is paid in, less commission, less what was already taken. Paying is refused until 2 days after the request unless a super admin waives the notice.
+- A loan's rate comes from settings (4% micro credit, 50% business goal), snapshotted onto the loan, never typed into the form.
+- A collector can only *request* a saver; the office verifies and opens cards.
 - The collector app queues postings in IndexedDB with a reference generated on the device, so re-sending a batch is safe.
 - Stored messages redact PINs and reset links (`[hidden]`).
 
