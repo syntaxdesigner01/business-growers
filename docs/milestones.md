@@ -202,7 +202,7 @@ live site without it.
 *Left for M9:* Users → Cards still reads the dead `accounts` shape, so it shows an empty
 table. It is the first thing M9 rebuilds.
 
-### [ ] M9 — Rebuild the sections that change shape
+### [x] M9 — Rebuild the sections that change shape
 - [ ] **Cards** (was Accounts) — daily amount, days paid, boxes left, commission due, net
       available; the open form collapses to one daily amount field; Roll over button gone
 - [ ] **The 31-box strip** from `GET /cards/:id/boxes` — the screen that matches the paper
@@ -217,6 +217,25 @@ table. It is the first thing M9 rebuilds.
 
 **Done when:** a card opens to a correct box strip, posting 5 days shows 5 × daily amount, and
 posting across the boundary rolls the card and shows the spill.
+**Status: done.** Verified against the seeded data in a real browser:
+
+| | |
+|---|---|
+| Cards screen | 22 rows, ₦468,900 held, 21 running, ₦200 kept; "Finishing soon" lists 2 |
+| Box strip | BG-K-0001 — 31 boxes, 30 filled, 1 empty, each naming its collector and date, with 7 postings listed under it |
+| Collector round | target **₦13,700** — the daily amounts on the round, not the collector's own figure |
+| Days stepper | 1 day = ₦200 · 5 days = ₦1,000 · 40 days refused with "Up to 31 days at a time" |
+| A real collection | 3 days queued in `zion-delight-v3`, synced, stored as `days: 3, dailyAmount: 200, amount: 600` |
+
+74 unit tests, 102 emulator tests, `smoke.mjs` all clear, `sections.mjs` clean but for the
+Loan book warning parked in `concerns.md`.
+
+*Fixed on the way past:* the collector app built an error message for every failure and
+rendered it nowhere — a failed collection looked like nothing at all. It shows now.
+
+*Caught by testing:* the box-strip endpoint's posting list was first written as
+`const postings`, which shadows the collection ref the same function calls three lines above —
+a temporal dead zone error that surfaced only as a failed request, never as a stack trace.
 
 ### [ ] M10 — The brand migration
 - [ ] Console palette as custom properties in `Admin.css` / `Collector.css`, mapped to the
