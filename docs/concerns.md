@@ -25,18 +25,13 @@ collections exist only on their phone. Someone has to re-enter them by hand.
 
 ---
 
-## The collector's round target is still the collector's own figure
+## ~~The collector's round target is still the collector's own figure~~ — closed in M6
 
-**Now:** `snapshot()` reports `round.target` as `staff.dailyTarget`
-([services/sync.ts](../lib/server/services/sync.ts)) — the same figure as before the rebuild.
-
-**Why:** the real target is the sum of the daily amounts of the cards on that round, which comes
-from `roundFor` in [repositories/customers.ts](../lib/server/repositories/customers.ts). That file
-is rewritten in M6, and moving the figure with its data source is safer than computing it twice.
-
-**What closes it:** M6. When `roundFor` returns each saver's card and daily amount, the target
-becomes the sum of them, and the collector's own number goes back to being what it always was —
-a target for the person, not for the round.
+`roundFor` now returns each saver's `daily_amount` — the sum of the daily amounts of the cards
+they are running — and `snapshot()` adds them up for `round.target`
+([services/sync.ts](../lib/server/services/sync.ts)). A collector with nobody holding a card
+falls back to their own `staff.dailyTarget` rather than showing zero, so a new round still has
+something to aim at.
 
 ---
 

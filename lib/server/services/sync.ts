@@ -74,11 +74,11 @@ export async function snapshot(store: Store, collectorId: number, date: string) 
       target: collector.dailyTarget,
       market: market?.name ?? null,
     },
-    // Still the collector's own figure. Every card has a daily amount now, so a round has a
-    // real target — the sum of the daily amounts on the round — but that comes from roundFor,
-    // which is rewritten with the rest of the repositories.
+    // Every card has a daily amount, so a round has a real target: what the savers on it hand
+    // in if each fills one box today. A collector with nobody holding a card falls back to
+    // their own figure rather than showing zero.
     round: {
-      target: collector.dailyTarget,
+      target: savers.reduce((total, saver) => total + saver.daily_amount, 0) || collector.dailyTarget,
       collected: await totalFor(date, collectorId),
       savers: savers.length,
       savers_paid: savers.filter((saver) => saver.paid).length,

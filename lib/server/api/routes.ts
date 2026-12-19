@@ -5,20 +5,16 @@ import type { Actor, Role } from "../auth/types";
 import { allSettings, permissionMatrix, STATES } from "../config";
 import * as refs from "../data/refs";
 import { Store } from "../data/store";
-import * as accountReads from "../repositories/accounts";
-import * as catalogue from "../repositories/catalogue";
+import * as cardReads from "../repositories/cards";
 import * as customerReads from "../repositories/customers";
 import * as dashboard from "../repositories/dashboard";
-import * as groupReads from "../repositories/groups";
 import * as money from "../repositories/money";
 import * as postingReads from "../repositories/postings";
 import * as staffReads from "../repositories/staff";
-import * as accounts from "../services/accounts";
+import * as cards from "../services/cards";
 import * as customers from "../services/customers";
-import * as groups from "../services/groups";
 import * as loans from "../services/loans";
 import * as messages from "../services/messages";
-import * as packages from "../services/packages";
 import * as remittances from "../services/remittances";
 import * as savings from "../services/savings";
 import * as settings from "../services/settings";
@@ -30,7 +26,7 @@ import { isDate, parseWhen, today } from "../time";
 import { HttpError } from "./errors";
 import type { Input } from "./input";
 import { ok } from "./response";
-import { publicRoute, staffRoute } from "./route";
+import { staffRoute } from "./route";
 import { photoFrom, readPhoto, removePhoto, type PhotoKind } from "../photos/photos";
 
 // Every endpoint of app/api.php that has no route file of its own, in the same order.
@@ -66,19 +62,12 @@ function shapeKyc(kind: PhotoKind, id: number, record: Record<string, unknown> |
   return { ...record, photo_path: record.photo_path ? photoLink(kind, id) : null };
 }
 
-/** The optional first account on the add-saver form, sent nested or flat. */
-function openingAccount(input: Input): accounts.OpenAccount | null {
-  const nested = object(input.value("account"));
-  const source: Record<string, unknown> = nested?.product ? nested : input.all();
-  if (!source.product) return null;
-  const int = (key: string) => (Number.isFinite(Number(source[key] || NaN)) ? Math.trunc(Number(source[key])) : null);
-  return {
-    product: String(source.product),
-    termMonths: int("term_months") ?? 0,
-    targetAmount: int("target_amount"),
-    packageId: int("package_id"),
-    principal: int("principal") ?? 0,
-  };
+/** The optional first card on the add-saver form, sent nested or flat. */
+function openingCard(input: Input): { dailyAmount: number } | null {
+  const nested = object(input.value("card"));
+  const source: Record<string, unknown> = nested?.daily_amount ? nested : input.all();
+  const amount = Math.trunc(Number(source.daily_amount || NaN));
+  return Number.isFinite(amount) && amount > 0 ? { dailyAmount: amount } : null;
 }
 
 const get = (path: string, handler: Handler) => ["GET", path, handler] as const;
@@ -94,7 +83,6 @@ const routes = [
     return {
       staff: await publicStaff((await findStaff(actor.id))!),
       markets: await staffReads.listMarkets(store),
-      packages: await catalogue.listPackages(store),
       settings: await allSettings(),
       states: STATES,
       badges: isAdmin ? await dashboard.badges(store) : [],
@@ -138,7 +126,6 @@ const routes = [
     return {
       ...customer,
       postings: await postingReads.listPostings(store, { customerId: id, limit: 20 }),
-      packages: await catalogue.subscriptions(store, { customerId: id }),
       // Identity documents are for the office only.
       kyc: own ? null : shapeKyc("customer", id, (await refs.byId(refs.customerKyc, id).get()).data()),
     };
@@ -154,7 +141,7 @@ const routes = [
       stall: input.string("stall"),
       trade: input.string("trade"),
       collectorId: input.optionalInt("collector_id"),
-      account: openingAccount(input),
+      card: openingCard(input),
     }, actor));
   })),
   patch("/customers/:id", admin(async ({ params, input, actor }) => {
@@ -208,148 +195,79 @@ const routes = [
     });
   })),
 
-  // ---------- the product catalogue ----------
-  get("/products", signedIn(async () => ({ products: await catalogue.listProducts(new Store()) }))),
-  patch("/products/:id", superAdmin(async ({ params, input, actor }) => {
-    await settings.updateProduct(Number(params.id), input.all(), actor.id);
-    return catalogue.findProductRow(new Store(), Number(params.id));
-  })),
-  get("/public/products", publicRoute(async () => ({ products: await catalogue.publicProducts(new Store()) }))),
-  get("/quote", publicRoute(async ({ input }) => {
-    const code = input.query("product");
-    const amount = input.queryInt("amount") ?? 0;
-    if (code === null || amount < 1) throw HttpError.badRequest("Choose a product and an amount.");
-    const quote = await catalogue.quote(new Store(), code, input.queryInt("term") ?? 0, amount);
-    if (!quote) throw HttpError.notFound("That product is not on offer.");
-    return quote;
-  })),
-
-  // ---------- accounts ----------
-  get("/accounts", signedIn(async ({ input, actor }) => {
+  // ---------- cards ----------
+  get("/cards", signedIn(async ({ input, actor }) => {
     const store = new Store();
     return {
-      accounts: await accountReads.listAccounts(store, {
-        product: input.query("product"),
+      cards: await cardReads.listCards(store, {
         status: input.query("status"),
-        holder: input.query("holder"),
         customerId: input.queryInt("customer_id"),
-        groupId: input.queryInt("group_id"),
-        maturingIn: input.queryInt("maturing_in"),
+        completingIn: input.queryInt("completing_in"),
         search: input.query("search"),
         collectorId: ownRound(actor, null),
       }),
-      counts: await accountReads.accountCounts(store),
-      by_product: await accountReads.countsByProduct(store),
-      held: await accountReads.heldTotal(store),
-      maturing: await accountReads.listAccounts(store, { maturingIn: 30, collectorId: ownRound(actor, null) }),
+      counts: await cardReads.cardCounts(store),
+      held: await cardReads.heldTotal(store),
+      commission: await cardReads.commissionTotal(store),
+      completing: await cardReads.listCards(store, {
+        status: "active",
+        completingIn: 3,
+        collectorId: ownRound(actor, null),
+      }),
     };
   })),
-  get("/accounts/:id", signedIn(async ({ params, actor }) => {
+  get("/cards/:id", signedIn(async ({ params, actor }) => {
     const store = new Store();
-    const account = await accountReads.findAccount(store, Number(params.id));
-    if (!account) throw HttpError.notFound("That account does not exist.");
+    const card = await cardReads.findCard(store, Number(params.id));
+    if (!card) throw HttpError.notFound("That card does not exist.");
     if (actor.role === "collector") {
-      const holder = account.customer_id !== null
-        ? (await store.customersById()).get(account.customer_id)
-        : (await store.groupsById()).get(account.group_id!);
-      if (account.collector_id !== actor.id && holder?.collectorId !== actor.id) throw notYours();
+      const holder = (await store.customersById()).get(card.customer_id);
+      if (card.collector_id !== actor.id && holder?.collectorId !== actor.id) throw notYours();
     }
-    return account;
+    return card;
   })),
-  post("/accounts", admin(async ({ input, actor }) => {
-    const result = await accounts.openAccount({
-      product: input.required("product"),
-      customerId: input.optionalInt("customer_id"),
-      groupId: input.optionalInt("group_id"),
-      termMonths: input.optionalInt("term_months") ?? 0,
-      targetAmount: input.optionalInt("target_amount"),
-      principal: input.optionalInt("principal") ?? 0,
-      packageId: input.optionalInt("package_id"),
+  /** The card as the saver's paper card looks: one entry per box. */
+  get("/cards/:id/boxes", signedIn(async ({ params, actor }) => {
+    const store = new Store();
+    const card = await cardReads.boxesOf(store, Number(params.id));
+    if (!card) throw HttpError.notFound("That card does not exist.");
+    if (actor.role === "collector") {
+      const holder = (await store.customersById()).get(card.customer_id);
+      if (card.collector_id !== actor.id && holder?.collectorId !== actor.id) throw notYours();
+    }
+    return card;
+  })),
+  post("/cards", admin(async ({ input, actor }) => {
+    const result = await cards.openCard({
+      customerId: input.requiredInt("customer_id", 1),
+      dailyAmount: input.requiredInt("daily_amount", 1),
       collectorId: input.optionalInt("collector_id"),
       openedOn: input.string("opened_on"),
       note: input.string("note"),
     }, actor.id);
-    return created({ ...result, account: await accountReads.findAccount(new Store(), result.id) });
+    return created({ ...result, card: await cardReads.findCard(new Store(), result.id) });
   })),
-  patch("/accounts/:id", admin(async ({ params, input, actor }) => {
+  patch("/cards/:id", admin(async ({ params, input, actor }) => {
     const id = Number(params.id);
     const sent = (key: string) => input.value(key) !== undefined && input.value(key) !== null;
-    await accounts.updateAccount(id, {
-      ...(sent("target_amount") ? { targetAmount: input.requiredInt("target_amount", 1) } : {}),
+    await cards.updateCard(id, {
       ...(sent("collector_id") ? { collectorId: input.optionalInt("collector_id") } : {}),
       ...(sent("note") ? { note: input.string("note") } : {}),
     }, actor.id);
-    return accountReads.findAccount(new Store(), id);
+    return cardReads.findCard(new Store(), id);
   })),
-  post("/accounts/:id/close", admin(async ({ params, input, actor }) => {
-    const id = Number(params.id);
-    const result = await accounts.closeAccount(id, actor.id, flag(input.value("allow_early")));
-    return { ...result, account: await accountReads.findAccount(new Store(), id) };
-  })),
-  post("/accounts/:id/roll-over", admin(async ({ params, input, actor }) => {
-    const result = await accounts.rollOver(Number(params.id), actor.id, input.optionalInt("term_months"));
-    return { ...result, account: await accountReads.findAccount(new Store(), result.account_id) };
-  })),
-  post("/accounts/:id/cancel", admin(async ({ params, actor }) => {
-    await accounts.cancelAccount(Number(params.id), actor.id);
+  post("/cards/:id/cancel", admin(async ({ params, actor }) => {
+    await cards.cancelCard(Number(params.id), actor.id);
     return { removed: true };
   })),
-
-  // ---------- groups ----------
-  get("/groups", signedIn(async ({ input, actor }) => {
+  /** What the co-op has earned, for the office's own report. */
+  get("/commissions", admin(async ({ input }) => {
     const store = new Store();
-    const found = await groupReads.listGroups(store, {
-      status: input.query("status"),
-      marketId: input.queryInt("market_id"),
-      search: input.query("search"),
-    });
+    const month = input.query("month");
     return {
-      groups: actor.role === "collector" ? found.filter((g) => g.collector_id === actor.id) : found,
-      counts: await groupReads.groupCounts(store),
+      total: await cardReads.commissionTotal(store),
+      month: await cardReads.commissionTotal(store, month ?? today().slice(0, 7)),
     };
-  })),
-  get("/groups/:id", signedIn(async ({ params, actor }) => {
-    const group = await groupReads.findGroup(new Store(), Number(params.id));
-    if (!group) throw HttpError.notFound("That group does not exist.");
-    if (actor.role === "collector" && group.collector_id !== actor.id) throw notYours();
-    return group;
-  })),
-  post("/groups", admin(async ({ input, actor }) => {
-    const result = await groups.createGroup({
-      name: input.required("name"),
-      kind: input.string("kind"),
-      marketId: input.optionalInt("market_id"),
-      contactName: input.string("contact_name"),
-      contactPhone: input.string("contact_phone"),
-      collectorId: input.optionalInt("collector_id"),
-      status: input.string("status"),
-    }, actor.id);
-    return created({ ...result, group: await groupReads.findGroup(new Store(), result.id) });
-  })),
-  patch("/groups/:id", admin(async ({ params, input, actor }) => {
-    const changes: groups.GroupChanges = {};
-    const sent = (key: string) => input.value(key) !== undefined && input.value(key) !== null;
-    for (const key of ["name", "kind", "contact_name", "contact_phone"] as const) {
-      if (sent(key)) changes[key] = input.string(key);
-    }
-    for (const key of ["market_id", "collector_id"] as const) {
-      if (sent(key)) changes[key] = input.optionalInt(key);
-    }
-    await groups.updateGroup(Number(params.id), changes, actor.id);
-    return groupReads.findGroup(new Store(), Number(params.id));
-  })),
-  post("/groups/:id/status", admin(async ({ params, input, actor }) => {
-    await groups.setGroupStatus(Number(params.id), input.required("status"), actor.id);
-    return groupReads.findGroup(new Store(), Number(params.id));
-  })),
-  post("/groups/:id/members", admin(async ({ params, input, actor }) => {
-    const id = Number(params.id);
-    await groups.addMember(id, input.requiredInt("customer_id", 1), input.string("role") ?? "member", actor.id);
-    return created(await groupReads.findGroup(new Store(), id));
-  })),
-  del("/groups/:id/members/:customerId", admin(async ({ params, actor }) => {
-    await groups.removeMember(Number(params.id), Number(params.customerId), actor.id);
-    return groupReads.findGroup(new Store(), Number(params.id));
   })),
 
   // ---------- staff ----------
@@ -432,8 +350,7 @@ const routes = [
       status: input.query("status"),
       collectorId: ownRound(actor, input.queryInt("collector")),
       customerId: input.queryInt("customer"),
-      accountId: input.queryInt("account"),
-      product: input.query("product"),
+      cardId: input.queryInt("card"),
       date: input.query("date"),
       limit: input.queryInt("limit"),
     }),
@@ -445,10 +362,9 @@ const routes = [
     const sentTime = input.string("posted_at");
     if (sentTime !== null && parseWhen(sentTime) === null) throw HttpError.badRequest("That date is not valid.");
     return created(await savings.post({
-      accountId: input.requiredInt("account_id", 1),
-      customerId: input.optionalInt("customer_id"),
+      cardId: input.requiredInt("card_id", 1),
       collectorId: byCollector ? actor.id : (input.optionalInt("collector_id") ?? actor.id),
-      amount: input.requiredInt("amount", 1),
+      days: input.requiredInt("days", 1),
       method: input.oneOf("method", ["cash", "transfer"]) ?? "cash",
       channel: input.oneOf("channel", ["collector", "office", "transfer"]) ?? (byCollector ? "collector" : "office"),
       // A collector's device may run ahead; the office may date an entry as it needs.
@@ -477,23 +393,24 @@ const routes = [
       withdrawals: await money.listWithdrawals(store, input.query("status")),
       counts: await money.withdrawalCounts(store),
       waiting_on_notice: await money.waitingOnNotice(store),
-      interest_due: await money.interestDue(store),
+      owed_to_savers: await money.owedToSavers(store),
     };
   })),
   post("/withdrawals", admin(async ({ input, actor }) => created(await withdrawals.requestWithdrawal({
-    accountId: input.requiredInt("account_id", 1),
+    cardId: input.requiredInt("card_id", 1),
     amount: input.requiredInt("amount", 1),
     method: input.oneOf("method", ["cash", "transfer"]) ?? "cash",
     bankName: input.string("bank_name"),
     bankAccountNo: input.string("account_no"),
-    allowEarly: flag(input.value("allow_early")),
   }, actor.id)))),
   ...(["approve", "decline", "pay", "reopen"] as const).map((action) =>
     // Deciding a payout is gated by the roles matrix, not just by being an admin.
     post(`/withdrawals/:id/${action}`, staffRoute({ roles: ADMIN, permission: "approve_withdrawals" },
-      async ({ params, actor }) => {
+      async ({ params, input, actor }) => {
         const id = Number(params.id);
-        if (action === "approve") await withdrawals.decide(id, "approved", actor.id);
+        // Only a super admin may pay before the notice is up.
+        const waive = flag(input.value("waive_notice")) && actor.role === "super_admin";
+        if (action === "approve") await withdrawals.decide(id, "approved", actor.id, waive);
         else if (action === "decline") await withdrawals.decide(id, "declined", actor.id);
         else if (action === "pay") await withdrawals.pay(id, actor.id);
         else await withdrawals.reopen(id, actor.id);
@@ -522,48 +439,6 @@ const routes = [
     return money.findRemittance(new Store(), (r) => r.id === id);
   })),
 
-  // ---------- food baskets ----------
-  get("/packages", signedIn(async ({ input, actor }) => {
-    const store = new Store();
-    let held = await catalogue.subscriptions(store, { status: input.query("status") });
-    if (actor.role === "collector") {
-      const savers = await store.customersById();
-      held = held.filter((s) => savers.get(s.customer_id!)?.collectorId === actor.id);
-    }
-    return {
-      packages: await catalogue.listPackages(store, input.query("active") === "1"),
-      subscriptions: held,
-      held: await catalogue.heldForPackages(store),
-      ready: await catalogue.readyCount(store),
-      cash_out_fee: 0,
-    };
-  })),
-  post("/packages", superAdmin(async ({ input, actor }) => created(await packages.createPackage(input.all(), actor.id)))),
-  patch("/packages/:id", superAdmin(async ({ params, input, actor }) => {
-    await packages.updatePackage(Number(params.id), input.all(), actor.id);
-    return (await catalogue.listPackages(new Store())).find((p) => p.id === Number(params.id)) ?? null;
-  })),
-  // Only the office opens accounts, so a collector cannot put a saver on a basket.
-  post("/baskets", admin(async ({ input, actor }) => created(await packages.subscribe(
-    input.requiredInt("customer_id", 1),
-    input.requiredInt("package_id", 1),
-    actor.id,
-    input.string("started_on"),
-  )))),
-  post("/baskets/:id/deliver", admin(async ({ params, actor }) => {
-    await packages.deliver(Number(params.id), actor.id);
-    return catalogue.findSubscription(new Store(), Number(params.id));
-  })),
-  post("/baskets/:id/cash-out", admin(async ({ params, actor }) => {
-    const id = Number(params.id);
-    const result = await packages.cashOut(id, actor.id);
-    return { ...result, subscription: await catalogue.findSubscription(new Store(), id) };
-  })),
-  post("/baskets/:id/cancel", admin(async ({ params, actor }) => {
-    await packages.cancel(Number(params.id), actor.id);
-    return { removed: true };
-  })),
-
   // ---------- loans ----------
   get("/loans", admin(async ({ input }) => {
     const store = new Store();
@@ -581,10 +456,9 @@ const routes = [
     return { ...loan, progress: money.kycProgress(loan.kyc) };
   })),
   post("/loans", admin(async ({ input, actor }) => created(await loans.createLoan({
-    // The rate comes from the product, so any interest_rate sent is ignored.
-    product: input.string("product") ?? "micro_credit",
-    customerId: input.optionalInt("customer_id"),
-    groupId: input.optionalInt("group_id"),
+    // The rate comes from settings, so any interest_rate sent is ignored.
+    kind: input.string("kind") ?? "micro_credit",
+    customerId: input.requiredInt("customer_id", 1),
     amount: input.requiredInt("amount", 1),
     termMonths: input.requiredInt("term_months", 1),
     purpose: input.string("purpose"),
@@ -665,30 +539,13 @@ const routes = [
   get("/collector/payouts", collector(async ({ actor }) => {
     const store = new Store();
     const savers = await store.customersById();
-    const mine = (customerId: number | null) => {
-      const saver = customerId === null ? undefined : savers.get(customerId);
-      return saver?.collectorId === actor.id ? saver : null;
-    };
     const due = (await money.listWithdrawals(store, "approved")).filter((w) => w.payable_now).reverse();
-    const basket = (await store.products()).find((p) => p.code === "food_basket");
-    const catalogueById = await store.packagesById();
-    const ready = (await store.accounts())
-      .filter((a) => a.productId === basket?.id && a.status === "matured" && a.packageId !== null)
-      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id - b.id);
     return {
       withdrawals: due.flatMap((w) => {
-        const saver = mine(w.customer_id);
-        // What the saver collects: balance plus interest, nothing off.
-        return saver
-          ? [{ id: w.id, reference: w.reference, customer: saver.fullName, stall: saver.stall, amount: w.payout }]
-          : [];
-      }),
-      packages: ready.flatMap((a) => {
-        const saver = mine(a.customerId);
-        const held = catalogueById.get(a.packageId!);
-        return saver && held
-          ? [{ id: a.id, customer: saver.fullName, stall: saver.stall, package: held.name, items: held.items.length }]
-          : [];
+        const saver = savers.get(w.customer_id);
+        if (saver?.collectorId !== actor.id) return [];
+        // What the saver collects. The co-op's day was taken when they asked.
+        return [{ id: w.id, reference: w.reference, customer: saver.fullName, stall: saver.stall, amount: w.amount }];
       }),
     };
   })),

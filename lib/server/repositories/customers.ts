@@ -4,15 +4,16 @@ import { compareText, countBy, matches, sum, type Store } from "../data/store";
 import type { Customer } from "../data/types";
 import { daysBetween } from "../time";
 import { isId } from "../validate";
-import { accountsForRound, isOpen, listAccounts } from "./accounts";
+import { availableNow } from "../cards";
+import { cardsForRound, isOpen, listCards } from "./cards";
 
-// Savers, with what they hold rolled in. There is no agreed daily amount and no cycle.
+// Savers, with the cards they hold rolled in.
 
 async function openByCustomer(store: Store) {
-  const held = new Map<number, Awaited<ReturnType<Store["accounts"]>>>();
-  for (const account of await store.accounts()) {
-    if (account.customerId === null || !isOpen(account)) continue;
-    held.set(account.customerId, [...(held.get(account.customerId) ?? []), account]);
+  const held = new Map<number, Awaited<ReturnType<Store["cards"]>>>();
+  for (const card of await store.cards()) {
+    if (!isOpen(card)) continue;
+    held.set(card.customerId, [...(held.get(card.customerId) ?? []), card]);
   }
   return held;
 }
@@ -21,16 +22,11 @@ async function shapeAll(store: Store, list: Customer[]) {
   const held = await openByCustomer(store);
   const markets = await store.marketsById();
   const staff = await store.staffById();
-  const products = await store.productsById();
 
   return [...list]
     .sort((a, b) => compareText(a.fullName, b.fullName) || a.id - b.id)
     .map((customer) => {
-      const accounts = held.get(customer.id) ?? [];
-      const names = accounts
-        .map((a) => products.get(a.productId)!)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((p) => p.name);
+      const cards = held.get(customer.id) ?? [];
       return {
         id: customer.id,
         code: customer.code,
@@ -44,11 +40,12 @@ async function shapeAll(store: Store, list: Customer[]) {
         collector: customer.collectorId === null ? null : (staff.get(customer.collectorId)?.fullName ?? null),
         collector_id: customer.collectorId,
         status: customer.status,
-        balance: sum(accounts, (a) => a.balance),
-        accounts: accounts.length,
-        products: names.length ? names.join(", ") : null,
-        // When money last moved on any open account.
-        last_paid: accounts.map((a) => a.updatedAt).sort().at(-1) ?? null,
+        /** What the saver could take off their cards today. */
+        balance: sum(cards, availableNow),
+        cards: cards.length,
+        daily_amount: sum(cards.filter((card) => card.status === "active"), (card) => card.dailyAmount),
+        // When a box was last marked on any card they hold.
+        last_paid: cards.map((card) => card.lastPaidAt ?? "").sort().at(-1) || null,
         joined: customer.createdAt,
       };
     });
@@ -74,14 +71,14 @@ export async function findCustomer(store: Store, id: number) {
   const customer = isId(id) ? (await store.customersById()).get(id) : undefined;
   if (!customer) return null;
   const [row] = await shapeAll(store, [customer]);
-  return { ...row, accounts_held: await listAccounts(store, { customerId: id }) };
+  return { ...row, cards_held: await listCards(store, { customerId: id }) };
 }
 
 /** The light list behind the searchable saver pickers. */
 export async function pickList(store: Store, collectorId: number | null) {
   const rows = await listCustomers(store, { status: "active", collectorId });
   return rows.map((c) => ({
-    id: c.id, code: c.code, name: c.name, market: c.market, balance: c.balance, accounts: c.accounts,
+    id: c.id, code: c.code, name: c.name, market: c.market, balance: c.balance, cards: c.cards,
   }));
 }
 
@@ -94,11 +91,11 @@ export async function roundFor(store: Store, collectorId: number, date: string) 
   const paidToday = new Map<number, number>();
   for (const doc of day.docs) {
     const p = doc.data();
-    if (p.status === "reversed" || p.customerId === null) continue;
+    if (p.status === "reversed") continue;
     paidToday.set(p.customerId, (paidToday.get(p.customerId) ?? 0) + p.amount);
   }
   const held = await openByCustomer(store);
-  const accounts = await accountsForRound(store, collectorId);
+  const cards = await cardsForRound(store, collectorId);
 
   return (await store.customers())
     .filter((c) => c.collectorId === collectorId && c.status === "active")
@@ -112,12 +109,14 @@ export async function roundFor(store: Store, collectorId: number, date: string) 
         phone: c.phone,
         stall: c.stall,
         trade: c.trade,
-        balance: sum(held.get(c.id) ?? [], (a) => a.balance),
+        balance: sum(held.get(c.id) ?? [], availableNow),
+        /** What this saver hands in for one box on each card they are running. */
+        daily_amount: sum(cards.get(c.id) ?? [], (card) => card.daily_amount),
         paid_today: today,
         paid: today > 0,
         last_paid: c.lastPostedAt,
         days_since: c.lastPostedAt === null ? null : daysBetween(c.lastPostedAt, date),
-        accounts: accounts.get(c.id) ?? [],
+        cards: cards.get(c.id) ?? [],
       };
     });
 }

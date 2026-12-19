@@ -131,16 +131,32 @@ not re-price it.
 target — the daily amounts of the cards on the round — needs `roundFor`, which is rewritten
 with the repositories.
 
-### [ ] M6 — The API surface
-- [ ] `repositories/cards.ts` (replacing `repositories/accounts.ts`), `postings`, `money`,
+### [x] M6 — The API surface
+- [x] `repositories/cards.ts` (replacing `repositories/accounts.ts`), `postings`, `money`,
       `customers`, `dashboard`
-- [ ] `api/routes.ts` — products/groups/packages/baskets and roll-over removed,
+- [x] `api/routes.ts` — products/groups/packages/baskets and roll-over removed,
       `/accounts*` → `/cards*`, `GET /cards/:id/boxes` and `GET /commissions` added
-- [ ] delete `services/packages.ts`, `services/groups.ts`, `repositories/groups.ts`,
-      `repositories/roster.ts`, `repositories/catalogue.ts`
+- [x] deleted `services/packages.ts`, `services/groups.ts`, `repositories/groups.ts`,
+      `repositories/roster.ts`, `repositories/catalogue.ts`, `repositories/accounts.ts`
+- [x] the collector round's real target (closes the concern parked in M5)
 
 **Done when:** every route in the dispatch table resolves, `tests/api.test.ts` passes, and a
 manual run covers open card → post days → approve → roll → withdraw.
+**Status: done for the type and lint checks** — `npm run typecheck` passes for the first time
+since M2, `npx eslint .` is clean but for one warning that predates this work, and all 35
+emulator plus 74 unit tests pass. The end-to-end run through the HTTP API waits on M7: the
+seed still writes products and groups, so `tests/api.test.ts` and the Browser-driven suites
+cannot start.
+
+*Decided here:*
+- **No `POST /cards/:id/close`.** A card closes by being withdrawn in full — one way to take
+  money off a card, not two.
+- **`/public/products` and `/quote` are gone** with nothing replacing them. Nothing on the
+  public site called them; the home page's figures are its own copy.
+- **`interest_due` became `owed_to_savers`** on the withdrawals screen: money promised and not
+  yet handed over, which is the question that is actually being asked now there is no interest.
+- **`GET /cards/:id/boxes`** returns all 31 boxes, each `filled`, `pending` or `empty`. A box a
+  pending posting is waiting on shows as pending — spoken for, but not yet marked.
 
 ### [ ] M7 — Data and the full pass
 - [ ] `firestore.indexes.json` — `accountId` → `cardId`, plus `commissions` by `takenAt`

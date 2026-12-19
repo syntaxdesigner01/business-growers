@@ -1,9 +1,10 @@
 import "server-only";
+import { availableNow } from "../cards";
 import { countBy, sum, type Store } from "../data/store";
 import type { Loan, Remittance, Withdrawal } from "../data/types";
 import { instant, today } from "../time";
 import { isId } from "../validate";
-import { isOpen } from "./accounts";
+import { isOpen } from "./cards";
 
 // Money going out (withdrawals and loans) and cash coming in from rounds (remittances).
 
@@ -12,43 +13,41 @@ const newestFirst = <T extends { createdAt: string; id: number }>(a: T, b: T) =>
 
 // ---------- withdrawals ----------
 
-const isPayableNow = (w: Withdrawal) => w.payableFrom === null || instant(w.payableFrom) <= Date.now();
+const isPayableNow = (w: Withdrawal) =>
+  w.noticeWaivedAt !== null || w.payableFrom === null || instant(w.payableFrom) <= Date.now();
 
 async function shapeWithdrawal(store: Store, w: Withdrawal) {
-  const customer = w.customerId === null ? undefined : (await store.customersById()).get(w.customerId);
-  const group = w.groupId === null ? undefined : (await store.groupsById()).get(w.groupId);
-  const account = w.accountId === null ? undefined : (await store.accountsById()).get(w.accountId);
-  const product = account ? (await store.productsById()).get(account.productId) : undefined;
+  const customer = (await store.customersById()).get(w.customerId);
+  const card = (await store.cardsById()).get(w.cardId);
   const market = customer ? (await store.marketsById()).get(customer.marketId) : undefined;
   const decider = w.decidedBy === null ? undefined : (await store.staffById()).get(w.decidedBy);
+  const waiver = w.noticeWaivedBy === null ? undefined : (await store.staffById()).get(w.noticeWaivedBy);
   return {
     id: w.id,
     reference: w.reference,
-    // A group payout has the group's name where the saver's would be.
-    customer: customer?.fullName ?? group?.name ?? null,
+    customer: customer?.fullName ?? null,
     customer_id: w.customerId,
-    customer_code: customer?.code ?? group?.code ?? null,
-    group_id: w.groupId,
-    account_id: w.accountId,
-    account_no: account?.accountNo ?? null,
-    product: product?.code ?? null,
-    product_name: product?.name ?? null,
-    term_label: product?.terms.find((t) => t.termMonths === account!.termMonths)?.label ?? null,
+    customer_code: customer?.code ?? null,
+    card_id: w.cardId,
+    card_no: card?.cardNo ?? null,
+    daily_amount: card?.dailyAmount ?? null,
     market: market?.name ?? null,
     kind: w.kind,
+    partial: w.kind === "partial",
     amount: w.amount,
-    interest: w.interestAmount,
-    // Nothing is deducted — the payout is the two added together.
-    payout: w.amount + w.interestAmount,
+    /** The co-op's day, kept when this request was made — 0 if the card had already paid it. */
+    commission: w.commissionAmount,
+    days_paid: w.daysPaid,
     method: w.method,
     bank_name: w.bankName,
-    account_no_bank: account?.accountNo ?? null,
+    bank_account_no: w.bankAccountNo,
     status: w.status,
-    early: w.kind === "early",
     notice_at: w.noticeAt,
     payable_from: w.payableFrom,
-    // Approving is allowed straight away; paying waits for the notice period.
+    // Approving is allowed straight away; paying waits for the notice unless it was waived.
     payable_now: isPayableNow(w),
+    notice_waived: w.noticeWaivedAt !== null,
+    notice_waived_by: waiver?.fullName ?? null,
     decided_by: decider?.fullName ?? null,
     decided_at: w.decidedAt,
     created_at: w.createdAt,
@@ -71,7 +70,7 @@ export const withdrawalCounts = async (store: Store) =>
 export async function paidThisMonth(store: Store) {
   const from = `${today().slice(0, 7)}-01`;
   const paid = (await store.withdrawals()).filter((w) => w.status === "paid" && (w.decidedAt ?? "") >= from);
-  return sum(paid, (w) => w.amount + w.interestAmount);
+  return sum(paid, (w) => w.amount);
 }
 
 const undecided = (w: Withdrawal) => w.status === "pending" || w.status === "approved";
@@ -80,9 +79,9 @@ const undecided = (w: Withdrawal) => w.status === "pending" || w.status === "app
 export const waitingOnNotice = async (store: Store) =>
   (await store.withdrawals()).filter((w) => undecided(w) && w.payableFrom !== null && !isPayableNow(w)).length;
 
-/** Interest promised but not yet paid. */
-export const interestDue = async (store: Store) =>
-  sum((await store.withdrawals()).filter(undecided), (w) => w.interestAmount);
+/** Money promised to savers but not yet handed over. */
+export const owedToSavers = async (store: Store) =>
+  sum((await store.withdrawals()).filter(undecided), (w) => w.amount);
 
 // ---------- remittances ----------
 
@@ -124,25 +123,22 @@ export const pendingRemittances = async (store: Store) =>
 
 // ---------- loans ----------
 
+const LOAN_NAMES: Record<string, string> = { micro_credit: "Micro credit", business_goal: "Business goal" };
+
 async function shapeLoan(store: Store, loan: Loan) {
-  const customer = loan.customerId === null ? undefined : (await store.customersById()).get(loan.customerId);
-  const group = loan.groupId === null ? undefined : (await store.groupsById()).get(loan.groupId);
-  const product = (await store.productsById()).get(loan.productId)!;
+  const customer = (await store.customersById()).get(loan.customerId);
   const market = customer ? (await store.marketsById()).get(customer.marketId) : undefined;
   const staff = await store.staffById();
-  const savings = (await store.accounts()).filter(
-    (a) => isOpen(a) && (loan.groupId !== null ? a.groupId === loan.groupId : a.customerId === loan.customerId),
-  );
+  // What the borrower is holding in savings, as a sense of them — never set against the loan.
+  const savings = (await store.cards()).filter((card) => isOpen(card) && card.customerId === loan.customerId);
   return {
     id: loan.id,
     reference: loan.reference,
-    product: product.code,
-    product_name: product.name,
-    borrower_kind: loan.groupId !== null ? "group" : "individual",
-    customer: customer?.fullName ?? group?.name ?? null,
+    kind: loan.kind,
+    kind_name: LOAN_NAMES[loan.kind] ?? loan.kind,
+    customer: customer?.fullName ?? null,
     customer_id: loan.customerId,
-    customer_code: customer?.code ?? group?.code ?? null,
-    group_id: loan.groupId,
+    customer_code: customer?.code ?? null,
     phone: customer?.phone ?? null,
     market: market?.name ?? null,
     amount: loan.amount,
@@ -153,7 +149,7 @@ async function shapeLoan(store: Store, loan: Loan) {
     item_cost: loan.itemCost,
     status: loan.status,
     balance: loan.balance,
-    savings_balance: sum(savings, (a) => a.balance),
+    savings_balance: sum(savings, availableNow),
     created_by: staff.get(loan.createdBy)?.fullName ?? null,
     decided_by: loan.decidedBy === null ? null : (staff.get(loan.decidedBy)?.fullName ?? null),
     decided_at: loan.decidedAt,

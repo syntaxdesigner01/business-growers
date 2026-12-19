@@ -12,27 +12,22 @@ import { isId } from "../validate";
 const STANDING = ["pending", "approved"];
 
 async function shape(store: Store, p: Posting) {
-  const account = (await store.accountsById()).get(p.accountId)!;
-  const product = (await store.productsById()).get(p.productId)!;
-  const customer = p.customerId === null ? undefined : (await store.customersById()).get(p.customerId);
-  const group = p.groupId === null ? undefined : (await store.groupsById()).get(p.groupId);
+  const card = (await store.cardsById()).get(p.cardId);
+  const customer = (await store.customersById()).get(p.customerId);
   const market = customer ? (await store.marketsById()).get(customer.marketId) : undefined;
-  const basket = account.packageId === null ? undefined : (await store.packagesById()).get(account.packageId);
   return {
     id: p.id,
     reference: p.reference,
-    // A corporate posting has a group where the saver's name would be.
-    customer: customer?.fullName ?? group?.name ?? null,
+    customer: customer?.fullName ?? null,
     customer_id: p.customerId,
-    customer_code: customer?.code ?? group?.code ?? null,
-    group_id: p.groupId,
-    account_id: p.accountId,
-    account_no: account.accountNo,
-    product: product.code,
-    product_name: product.name,
+    customer_code: customer?.code ?? null,
+    card_id: p.cardId,
+    card_no: card?.cardNo ?? null,
     collector: (await store.staffById()).get(p.collectorId)?.fullName ?? null,
     collector_id: p.collectorId,
     market: market?.name ?? null,
+    days: p.days,
+    daily_amount: p.dailyAmount,
     amount: p.amount,
     method: p.method,
     channel: p.channel,
@@ -40,8 +35,6 @@ async function shape(store: Store, p: Posting) {
     synced_at: p.syncedAt,
     status: p.status,
     note: p.note,
-    package: basket?.name ?? null,
-    is_package: product.code === "food_basket",
   };
 }
 
@@ -49,8 +42,7 @@ export interface PostingFilters {
   status?: string | null;
   collectorId?: number | null;
   customerId?: number | null;
-  accountId?: number | null;
-  product?: string | null;
+  cardId?: number | null;
   date?: string | null;
   limit?: number | null;
 }
@@ -60,13 +52,8 @@ export async function listPostings(store: Store, filters: PostingFilters = {}) {
   if (filters.status) query = query.where("status", "==", filters.status);
   if (filters.collectorId) query = query.where("collectorId", "==", filters.collectorId);
   if (filters.customerId) query = query.where("customerId", "==", filters.customerId);
-  if (filters.accountId) query = query.where("accountId", "==", filters.accountId);
+  if (filters.cardId) query = query.where("cardId", "==", filters.cardId);
   if (filters.date) query = query.where("postedDay", "==", filters.date);
-  if (filters.product) {
-    const product = (await store.products()).find((p) => p.code === filters.product);
-    if (!product) return [];
-    query = query.where("productId", "==", product.id);
-  }
   const limit = Math.max(1, Math.min(filters.limit ?? 200, 1000));
   const found = await query.orderBy("postedAt", "desc").orderBy("id", "desc").limit(limit).get();
   return Promise.all(found.docs.map((doc) => shape(store, doc.data())));

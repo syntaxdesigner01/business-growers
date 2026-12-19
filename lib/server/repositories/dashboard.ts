@@ -3,8 +3,7 @@ import { AggregateField } from "firebase-admin/firestore";
 import * as refs from "../data/refs";
 import type { Store } from "../data/store";
 import { addDays, dayLabel, monthLabel, shiftMonth, today, weekday } from "../time";
-import { heldTotal } from "./accounts";
-import { heldForPackages, readyCount } from "./catalogue";
+import { cardCounts, commissionTotal, heldTotal, listCards } from "./cards";
 import { customerCounts } from "./customers";
 import { loanCounts, loansOutstanding, paidThisMonth, pendingRemittances, withdrawalCounts } from "./money";
 import { listPostings, pendingCount, totalBetween, totalFor } from "./postings";
@@ -50,7 +49,8 @@ export async function summary(store: Store, range: Range) {
       collected_today: await totalFor(date),
       paid_out: await paidThisMonth(store),
       held: await heldTotal(store),
-      package_held: await heldForPackages(store),
+      /** What the co-op has earned this month: one day for each card that finished or was taken. */
+      commission_month: (await commissionTotal(store, date.slice(0, 7))).amount,
       loans_out: await loansOutstanding(store),
     },
     counts: {
@@ -58,7 +58,9 @@ export async function summary(store: Store, range: Range) {
       pending_postings: await pendingCount(),
       pending_withdrawals: (await withdrawalCounts(store)).pending,
       pending_remittances: await pendingRemittances(store),
-      packages_ready: await readyCount(store),
+      cards: await cardCounts(store),
+      /** Cards one box from their last — the office's "finishing soon" list. */
+      cards_completing: (await listCards(store, { completingIn: 1, status: "active" })).length,
       loans: await loanCounts(store),
     },
     collectors: await collectorPerformance(store, date),
@@ -74,7 +76,6 @@ export async function badges(store: Store) {
     withdrawals: (await withdrawalCounts(store)).pending,
     remittance: await pendingRemittances(store),
     loans: (await loanCounts(store)).pending ?? 0,
-    packages: await readyCount(store),
   };
 }
 
