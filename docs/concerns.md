@@ -35,6 +35,17 @@ something to aim at.
 
 ---
 
+## The indexes are not published to the live project
+
+**Now:** `firestore.indexes.json` describes 14 composite indexes, including every one the
+ledger and the box strip need. The `business-growers` project has never had any published —
+that is what the live dashboard's "Could not load the dashboard, postings, messages" was.
+
+**What closes it:** `npx firebase-tools deploy --only firestore:indexes`, **before** any
+deploy of this code. Without them the ledger 500s on its first read.
+
+---
+
 ## Still open with the client
 
 These are in `context.md` too, repeated here so one file carries everything parked.
@@ -44,4 +55,7 @@ These are in `context.md` too, repeated here so one file carries everything park
 - **Reversal after a roll** is refused — a one-way door the office needs to know about. The
   correction is a fresh entry, not an unwind.
 - **Sunday.** `repositories/dashboard.ts` treats Sunday as a non-contribution day. With
-  days-paid counting that only affects chart buckets, but it should be confirmed.
+  days-paid counting that only affects chart buckets, so it is cosmetic — but confirm whether
+  the co-op collects on Sundays at all.
+- **Dormancy, again.** Worth deciding before launch rather than after: with no expiry, a card
+  abandoned at box 12 holds the co-op's day indefinitely and never shows up anywhere.
