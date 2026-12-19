@@ -193,8 +193,7 @@ export async function deleteStaff(id: number, actorId: number): Promise<void> {
     const links = [
       [refs.customers, ["collectorId", "requestedBy", "approvedBy"]],
       [refs.postings, ["collectorId", "approvedBy"]],
-      [refs.accounts, ["createdBy", "closedBy", "collectorId"]],
-      [refs.groups, ["collectorId", "approvedBy"]],
+      [refs.cards, ["createdBy", "closedBy", "collectorId"]],
       [refs.withdrawals, ["requestedBy", "decidedBy"]],
       [refs.loans, ["createdBy", "decidedBy"]],
       [refs.remittances, ["collectorId", "confirmedBy"]],
@@ -278,10 +277,6 @@ export async function deleteMarket(id: number, actorId: number): Promise<void> {
       throw HttpError.conflict(
         `${market.name} still has ${staffCount} staff and ${customerCount} savers on it. Move them to another market first.`,
       );
-    }
-    // The old database refused this through its foreign key.
-    if ((await tx.query(refs.groups().where("marketId", "==", id).limit(1))).length > 0) {
-      throw HttpError.badRequest("Something you chose is no longer there. Refresh the page and try again.");
     }
     tx.delete(byId(refs.markets, id));
     tx.delete(unique("market-name", market.name));

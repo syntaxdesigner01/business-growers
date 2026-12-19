@@ -2,8 +2,8 @@ import "server-only";
 import type { CollectionReference, DocumentReference } from "firebase-admin/firestore";
 import { db } from "../db";
 import type {
-  Account, AuditEntry, Customer, Group, KycRecord, Loan, Market, Message, Package, Posting, Product, Remittance,
-  Staff, Withdrawal,
+  AuditEntry, Card, Commission, Customer, KycRecord, Loan, Market, Message, Posting, Remittance, Staff,
+  Withdrawal,
 } from "./types";
 
 const collection = <T>(name: string) => () => db().collection(name) as CollectionReference<T>;
@@ -13,10 +13,9 @@ export const staff = collection<Staff>("staff");
 export const staffKyc = collection<KycRecord>("staff_kyc");
 export const customers = collection<Customer>("customers");
 export const customerKyc = collection<KycRecord>("customer_kyc");
-export const groups = collection<Group>("saving_groups");
-export const products = collection<Product>("products");
-export const packages = collection<Package>("packages");
-export const accounts = collection<Account>("accounts");
+export const cards = collection<Card>("cards");
+/** commissions/{cardId}: keyed by the card, so a card can only ever be charged once. */
+export const commissions = collection<Commission>("commissions");
 export const postings = collection<Posting>("postings");
 export const withdrawals = collection<Withdrawal>("withdrawals");
 export const loans = collection<Loan>("loans");

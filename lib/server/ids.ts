@@ -17,8 +17,8 @@ export function reference(prefix: "SAV" | "WDR" | "LN" | "REM", date = today()):
   return `${prefix}-${date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}-${random(REFERENCE_ALPHABET, 8)}`;
 }
 
-/** BG-C-0142 */
-export const code = (kind: "C" | "S" | "A" | "G", number: number) => `BG-${kind}-${String(number).padStart(4, "0")}`;
+/** BG-C-0142 for a saver, BG-S-0007 for staff, BG-K-0142 for a card. */
+export const code = (kind: "C" | "S" | "K", number: number) => `BG-${kind}-${String(number).padStart(4, "0")}`;
 
 /** A 4-character sign-in PIN for a collector. System-generated, never typed by an admin. */
 export function pin(): string {

@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { normalisePhone } from "@/lib/server/config";
 import { code, pin, reference } from "@/lib/server/ids";
-import { earned, flat, isEarly, maturityDate } from "@/lib/server/interest";
+import { flat } from "@/lib/server/interest";
 import { addDays, addHours, addMonths, daysBetween, friendly, isDate, parseWhen, shiftMonth, weekday } from "@/lib/server/time";
-
-const account = { ratePct: 15, principal: 0, balance: 100_000, maturesOn: "2027-01-10" as string | null };
 
 describe("interest", () => {
   it("is flat for the whole term and rounds half up", () => {
@@ -13,26 +11,6 @@ describe("interest", () => {
     expect(flat(1_075, 2)).toBe(22); // 21.5
     expect(flat(0, 15)).toBe(0);
     expect(flat(100_000, 0)).toBe(0);
-  });
-
-  it("pays nothing when an agreed term is broken, and the full rate from the last day", () => {
-    expect(isEarly(account, "2027-01-09")).toBe(true);
-    expect(earned(account, "2027-01-09")).toBe(0);
-    expect(earned(account, "2027-01-10")).toBe(15_000);
-  });
-
-  it("earns at any time where there is no agreed period", () => {
-    expect(earned({ ...account, ratePct: 4, maturesOn: null }, "2026-01-01")).toBe(4_000);
-  });
-
-  it("works a fixed deposit out on the lump sum it opened with", () => {
-    expect(earned({ ...account, principal: 200_000 }, "2027-02-01")).toBe(30_000);
-  });
-
-  it("sets the maturity date from the term", () => {
-    expect(maturityDate("2026-07-10", 6)).toBe("2027-01-10");
-    expect(maturityDate("2026-08-31", 6)).toBe("2027-03-03"); // overflows as PHP did
-    expect(maturityDate("2026-07-10", 0)).toBeNull();
   });
 });
 

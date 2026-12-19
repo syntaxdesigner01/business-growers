@@ -38,14 +38,8 @@ export class Store {
   staffById = () => this.map(refs.staff);
   customers = () => this.all(refs.customers);
   customersById = () => this.map(refs.customers);
-  groups = () => this.all(refs.groups);
-  groupsById = () => this.map(refs.groups);
-  products = async () => [...(await this.all(refs.products))].sort((a, b) => a.sortOrder - b.sortOrder);
-  productsById = () => this.map(refs.products);
-  packages = () => this.all(refs.packages);
-  packagesById = () => this.map(refs.packages);
-  accounts = () => this.all(refs.accounts);
-  accountsById = () => this.map(refs.accounts);
+  cards = () => this.all(refs.cards);
+  cardsById = () => this.map(refs.cards);
   withdrawals = () => this.all(refs.withdrawals);
   loans = () => this.all(refs.loans);
   remittances = () => this.all(refs.remittances);

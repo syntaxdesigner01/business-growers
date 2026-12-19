@@ -7,17 +7,26 @@ export async function allSettings(): Promise<Record<string, string>> {
   return Object.fromEntries(found.docs.map((doc) => [doc.id, String(doc.data().value)]));
 }
 
-async function intSetting(key: string, fallback: number): Promise<number> {
+async function numberSetting(key: string, fallback: number): Promise<number> {
   const value = (await settings().doc(key).get()).data()?.value;
   const number = Number(value);
-  return value === undefined || value.trim() === "" || !Number.isFinite(number) ? fallback : Math.trunc(number);
+  return value === undefined || value.trim() === "" || !Number.isFinite(number) ? fallback : number;
 }
 
-/** How long a saver waits between asking for their money and being paid. */
-export const withdrawalNoticeHours = () => intSetting("withdrawal_notice_hours", 48);
+const intSetting = async (key: string, fallback: number) => Math.trunc(await numberSetting(key, fallback));
 
-/** Smallest amount an account can be opened with. Zero unless the client sets one. */
-export const minOpeningAmount = () => intSetting("min_opening_amount", 0);
+/** Boxes on a card. Snapshotted onto each card at opening, so a change never reshapes one. */
+export const cycleDays = () => intSetting("cycle_days", 31);
+
+/** The smallest daily amount a card can be opened with. */
+export const minDailyAmount = () => intSetting("min_daily_amount", 200);
+
+/** How long a saver waits between asking for their money and being paid. */
+export const withdrawalNoticeDays = () => intSetting("withdrawal_notice_days", 2);
+
+/** Loan rates, flat for the whole term. Snapshotted onto a loan when it is created. */
+export const microCreditRate = () => numberSetting("micro_credit_rate", 4);
+export const businessGoalRate = () => numberSetting("business_goal_rate", 50);
 
 /** role → permission → allowed, as the Roles & permissions screen draws it. */
 export async function permissionMatrix(): Promise<Record<string, Record<string, boolean>>> {

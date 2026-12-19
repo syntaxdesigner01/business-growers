@@ -4,8 +4,7 @@ import type { Role } from "../auth/types";
 
 export type StaffStatus = "pending" | "active" | "on_leave" | "suspended";
 export type CustomerStatus = "pending" | "active" | "paused" | "closed" | "declined";
-export type GroupStatus = "pending" | "active" | "paused" | "closed";
-export type AccountStatus = "pending" | "active" | "matured" | "closed" | "rolled_over" | "cancelled";
+export type CardStatus = "active" | "completed" | "closed" | "cancelled";
 export type PostingStatus = "pending" | "approved" | "reversed";
 export type WithdrawalStatus = "pending" | "approved" | "declined" | "paid";
 export type RemittanceStatus = "pending" | "confirmed" | "short" | "disputed";
@@ -13,7 +12,7 @@ export type LoanStatus = "draft" | "pending" | "approved" | "declined" | "active
 export type Method = "cash" | "transfer";
 export type Channel = "collector" | "office" | "transfer";
 export type MessageChannel = "sms" | "whatsapp" | "in_app";
-export type GroupRole = "member" | "chair" | "secretary" | "treasurer";
+export type LoanKind = "micro_credit" | "business_goal";
 
 /** markets/{id} */
 export interface Market {
@@ -65,82 +64,29 @@ export interface Customer {
   lastPostedAt: string | null;
 }
 
-export interface Membership {
-  role: GroupRole;
-  joinedOn: string;
-  leftOn: string | null;
-  addedBy: number | null;
-}
-
-/** saving_groups/{id}. The roster lives on the group, keyed by customer id. */
-export interface Group {
+/**
+ * cards/{id}: one saver's contribution card. A card is `cycleDays` boxes at a fixed daily
+ * amount; filling the last box completes it, takes the co-op's day and rolls into a new one.
+ * See context.md §The card. The arithmetic lives in lib/server/cards.ts.
+ */
+export interface Card {
   id: number;
-  code: string;
-  name: string;
-  kind: "corporate" | "association";
-  marketId: number | null;
-  contactName: string | null;
-  contactPhone: string | null;
-  collectorId: number | null;
-  status: GroupStatus;
-  approvedBy: number | null;
-  approvedAt: string | null;
-  createdAt: string;
-  members: Record<string, Membership>;
-}
-
-export interface ProductTerm {
-  termMonths: number;
-  ratePct: number;
-  label: string;
-  sortOrder: number;
-}
-
-/** products/{id}. Terms and rates are the agreement and are never edited. */
-export interface Product {
-  id: number;
-  code: string;
-  name: string;
-  family: "savings" | "deposit" | "credit" | "items";
-  holder: "individual" | "group" | "both";
-  requiresTerm: boolean;
-  hasTarget: boolean;
-  withdrawAtWill: boolean;
-  allowRollover: boolean;
-  blurb: string | null;
-  sortOrder: number;
-  active: boolean;
-  terms: ProductTerm[];
-}
-
-/** packages/{id}: the food basket catalogue. */
-export interface Package {
-  id: number;
-  name: string;
+  cardNo: string;
+  customerId: number;
   dailyAmount: number;
-  daysTotal: number;
-  active: boolean;
-  items: { id: number; item: string; quantity: string }[];
-}
-
-/** accounts/{id}: what a saver or a group actually holds. */
-export interface Account {
-  id: number;
-  accountNo: string;
-  productId: number;
-  customerId: number | null;
-  groupId: number | null;
-  packageId: number | null;
-  termMonths: number;
-  ratePct: number;
-  targetAmount: number | null;
-  principal: number;
-  balance: number;
-  interestPaid: number;
+  /** Snapshotted at opening, so changing the setting never reshapes a running card. */
+  cycleDays: number;
+  /** Boxes filled. Moves on posting approval only. */
+  daysPaid: number;
+  /** Paid out so far from this card, by part or in full. */
+  withdrawnAmount: number;
+  commissionAmount: number;
+  commissionTakenAt: string | null;
+  status: CardStatus;
   openedOn: string;
-  maturesOn: string | null;
-  status: AccountStatus;
-  rolledFromAccountId: number | null;
+  completedOn: string | null;
+  rolledFromCardId: number | null;
+  rolledToCardId: number | null;
   collectorId: number | null;
   note: string | null;
   createdBy: number | null;
@@ -151,15 +97,35 @@ export interface Account {
   lastPaidAt: string | null;
 }
 
+/**
+ * commissions/{cardId}: the day the co-op kept, one row per card. The card id is the document
+ * id, so a card can never be charged twice — a second attempt fails the write.
+ */
+export interface Commission {
+  cardId: number;
+  customerId: number;
+  collectorId: number | null;
+  dailyAmount: number;
+  daysPaid: number;
+  amount: number;
+  reason: "cycle_complete" | "withdrawal";
+  withdrawalId: number | null;
+  takenAt: string;
+  takenBy: number | null;
+}
+
 /** postings/{reference}, so a re-sent offline posting lands on the same document. */
 export interface Posting {
   id: number;
   reference: string;
-  accountId: number;
-  productId: number;
-  customerId: number | null;
-  groupId: number | null;
+  cardId: number;
+  customerId: number;
   collectorId: number;
+  /** Boxes this posting fills, at least 1. */
+  days: number;
+  /** The card's daily amount at the time, so amount === days * dailyAmount is checkable here. */
+  dailyAmount: number;
+  /** Worked out by the server from days; never taken from the device. */
   amount: number;
   method: Method;
   channel: Channel;
@@ -175,12 +141,14 @@ export interface Posting {
 export interface Withdrawal {
   id: number;
   reference: string;
-  accountId: number | null;
-  customerId: number | null;
-  groupId: number | null;
-  kind: "maturity" | "at_will" | "early" | "basket_cash_out" | "group_share";
+  cardId: number;
+  customerId: number;
+  /** Whole card or part of one; a part leaves the boxes alone and the card keeps running. */
+  kind: "full" | "partial";
   amount: number;
-  interestAmount: number;
+  /** The day kept when this request was made, or 0 if the card had already paid it. */
+  commissionAmount: number;
+  daysPaid: number;
   method: Method;
   bankName: string | null;
   bankAccountNo: string | null;
@@ -188,6 +156,9 @@ export interface Withdrawal {
   status: WithdrawalStatus;
   noticeAt: string | null;
   payableFrom: string | null;
+  /** A super admin may pay before the notice is up; who and when is kept here. */
+  noticeWaivedBy: number | null;
+  noticeWaivedAt: string | null;
   decidedBy: number | null;
   decidedAt: string | null;
   createdAt: string;
@@ -204,10 +175,10 @@ export interface Repayment {
 export interface Loan {
   id: number;
   reference: string;
-  productId: number;
-  customerId: number | null;
-  groupId: number | null;
+  kind: LoanKind;
+  customerId: number;
   amount: number;
+  /** The rate in force when the loan was created. A running loan is never re-priced. */
   interestRate: number;
   termMonths: number;
   purpose: string | null;
