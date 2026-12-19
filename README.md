@@ -32,6 +32,7 @@ Stop the emulator with `npm run emulator:stop`.
 - [`mobile_responsiveness.md`](docs/mobile_responsiveness.md): how the console was made to fit a phone
 - [`list.md`](docs/list.md): what is done and what is still open
 - [`milestones.md`](docs/milestones.md): progress on the 31-day card rebuild
+- [`concerns.md`](docs/concerns.md): things parked on purpose, to deal with later
 - [`CLAUDE.md`](docs/CLAUDE.md): entry point for Claude Code
 
 ## Signing in

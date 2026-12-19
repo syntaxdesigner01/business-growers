@@ -22,4 +22,4 @@ A savings and credit co-operative platform for Lagos market savers, built around
 - Staff and saver photos are private Cloudinary assets served only through `/api/photos/…` to signed-in staff. Never commit a photo, `.env*` file or key file.
 - After changes: `npm run typecheck`, `npm run lint`, `npm test`, and open every route at 390px and 1440px with a clean console (`node scripts/smoke.mjs`). See "Checks" in project_guide.md.
 - Demo sign-ins are in README.md.
-- What is still open is tracked in `list.md`. The card rebuild's progress is tracked in `milestones.md` — read it before starting work, tick a box only when its checks actually pass.
+- What is still open is tracked in `list.md`. The card rebuild's progress is tracked in `milestones.md` — read it before starting work, tick a box only when its checks actually pass. Decisions parked on purpose are in `concerns.md`.
