@@ -98,7 +98,7 @@ class Component extends DCLogic {
  lastPaid: v.last_paid ? ZD.date(v.last_paid) : 'Nothing yet',
  paid, unpaid: !paid,
  paidLabel: v.paid ? 'Paid \u00b7 ' + ng(v.paid_today) : (queued ? 'Saved on phone \u00b7 ' + ng(queued) : 'Not paid today'),
- pBg: paid ? '#E3F4E6' : '#FFF4E5', pFg: paid ? '#0E5E3F' : '#C2410C',
+ pBg: paid ? '#FBF3D9' : '#FFF4E5', pFg: paid ? '#9A7410' : '#C2410C',
  // A prompt, not a debt: nobody is behind, saving is at the saver's own will.
  quiet: since != null && since>= 7,
  // The ring is just paid-today, not a cycle-progress dial any more.
@@ -142,7 +142,7 @@ class Component extends DCLogic {
  const cSpills = !!cAcct && cdays > cLeft && cdays <= cAcct.cycle_days;
  const cTooMany = !!cAcct && cdays > cAcct.cycle_days;
  const setCol = (o) => set({ col: { ...s.col, ...o } });
- const seg = (on) => ({ pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#0E5E3F' : '#475569', sh: on ? '0 1px 3px rgba(7,23,49,0.12)' : 'none' });
+ const seg = (on) => ({ pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#9A7410' : '#475569', sh: on ? '0 1px 3px rgba(13,13,13,0.12)' : 'none' });
  const lastQueued = s.queued.length ? s.queued[s.queued.length - 1] : null;
  const lastPosted = (s.api.postings || [])[0] || null;
  const last = lastQueued
@@ -150,7 +150,7 @@ class Component extends DCLogic {
  : (lastPosted ? { name: lastPosted.customer, amount: lastPosted.amount, ref: lastPosted.reference, saved: false } : null);
 
  // ---- history (GET /api/collector/history), grouped by day
- const stPill = (st) => ({ approved: ['Approved', '#E3F4E6', '#0E5E3F'], pending: ['Waiting for approval', '#FFF4E5', '#C2410C'], reversed: ['Reversed', '#FDECEA', '#B42318'], saved: ['Saved on phone', '#EEF1F4', '#334155'] }[st] || ['Waiting for approval', '#FFF4E5', '#C2410C']);
+ const stPill = (st) => ({ approved: ['Approved', '#FBF3D9', '#9A7410'], pending: ['Waiting for approval', '#FFF4E5', '#C2410C'], reversed: ['Reversed', '#FDECEA', '#B42318'], saved: ['Saved on phone', '#EEF1F4', '#334155'] }[st] || ['Waiting for approval', '#FFF4E5', '#C2410C']);
  const timeOf = (iso) => {
  const d = new Date(String(iso).replace(' ', 'T'));
  const h = d.getHours();
@@ -200,7 +200,7 @@ class Component extends DCLogic {
  row.amt + ' paid to ' + row.name + '.');
  },
  undo: null,
- tBg: '#E8F3EC', tFg: '#0E5E3F' };
+ tBg: '#FBF3D9', tFg: '#9A7410' };
  });
  const payLeft = payouts.length;
 
@@ -222,11 +222,11 @@ class Component extends DCLogic {
 
  return {
  t: tabsOn, isToday: s.tab === 'today', isSavers: s.tab === 'savers', isHistory: s.tab === 'history', isMe: s.tab === 'me', isHand: s.tab === 'hand', isPay: s.tab === 'payouts',
- nv: (() => { const o = {}; nav.forEach(([k]) => { const on = s.tab === k; o[k] = { fg: on ? '#0E5E3F' : '#64748B', fw: on ? '700' : '500', cur: on ? 'page' : 'false', dot: on ? '#1C8236' : 'transparent', go: () => set({ tab: k, ov: null, sheet: null }) }; }); return o; })(),
- navItems: nav.map(([k, label]) => ({ label, on: s.tab === k, fg: s.tab === k ? '#0E5E3F' : '#64748B', fw: s.tab === k ? '700' : '500', dot: s.tab === k ? '#1C8236' : 'transparent', cur: s.tab === k ? 'page' : 'false', go: () => set({ tab: k, ov: null, sheet: null }) })),
+ nv: (() => { const o = {}; nav.forEach(([k]) => { const on = s.tab === k; o[k] = { fg: on ? '#9A7410' : '#64748B', fw: on ? '700' : '500', cur: on ? 'page' : 'false', dot: on ? '#E3B93C' : 'transparent', go: () => set({ tab: k, ov: null, sheet: null }) }; }); return o; })(),
+ navItems: nav.map(([k, label]) => ({ label, on: s.tab === k, fg: s.tab === k ? '#9A7410' : '#64748B', fw: s.tab === k ? '700' : '500', dot: s.tab === k ? '#E3B93C' : 'transparent', cur: s.tab === k ? 'page' : 'false', go: () => set({ tab: k, ov: null, sheet: null }) })),
  goTab: { today: () => set({ tab: 'today', ov: null }), savers: () => set({ tab: 'savers', ov: null }), history: () => set({ tab: 'history', ov: null }), me: () => set({ tab: 'me', ov: null }), hand: () => set({ tab: 'hand', ov: null }), payouts: () => set({ tab: 'payouts', ov: null }) },
  deskNav: [['today', 'Today', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z'], ['savers', 'My savers', 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M17 11a2.5 2.5 0 1 0 0-5M16 14.2a5 5 0 0 1 5.5 5.3'], ['history', 'History', 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5'], ['hand', 'Hand in cash', 'M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3'], ['payouts', 'To deliver', 'M5 8h14l-1.5 12h-11zM9 8V6a3 3 0 0 1 6 0v2'], ['me', 'My profile', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0']]
- .map(([k, label, icon]) => ({ label, icon, bg: s.tab === k ? '#FFFFFF' : 'transparent', fg: s.tab === k ? '#1F8A3B' : '#334155', fw: s.tab === k ? '700' : '500', sh: s.tab === k ? '0 1px 2px rgba(7,23,49,0.06), 0 4px 12px rgba(7,23,49,0.06)' : 'none', cur: s.tab === k ? 'page' : 'false', badge: k === 'payouts' ? String(payLeft) : '', hasBadge: k === 'payouts' && payLeft> 0, go: () => set({ tab: k, ov: null, sheet: null }) })),
+ .map(([k, label, icon]) => ({ label, icon, bg: s.tab === k ? '#FFFFFF' : 'transparent', fg: s.tab === k ? '#9A7410' : '#334155', fw: s.tab === k ? '700' : '500', sh: s.tab === k ? '0 1px 2px rgba(13,13,13,0.06), 0 4px 12px rgba(13,13,13,0.06)' : 'none', cur: s.tab === k ? 'page' : 'false', badge: k === 'payouts' ? String(payLeft) : '', hasBadge: k === 'payouts' && payLeft> 0, go: () => set({ tab: k, ov: null, sheet: null }) })),
  deskTitle: { today: 'Today', savers: 'My savers', history: 'History', hand: 'Hand in cash', payouts: 'To deliver', me: 'My profile' }[s.tab],
  signOut: () => ZD.logout(),
  meName: (s.api.collector || {}).name || '',
@@ -244,7 +244,7 @@ class Component extends DCLogic {
  + ((s.api.collector && s.api.collector.market) ? ' \u00b7 ' + s.api.collector.market : ''),
  L: { visit: pcm ? 'People wey never pay' : 'Still to visit', collect: pcm ? 'Collect money' : 'Collect', hand: pcm ? 'Submit cash' : 'Hand in cash', add: pcm ? 'Add new saver' : 'Add saver', round: pcm ? 'Today’s round' : 'Today’s round' },
  got: ng(got), gotK: kf(got), target: ng(target), targetK: kf(target), pct: pct + '%', left: ng(Math.max(0, target - got)), paidN: String(paidN), totalN: String(totalN), paidText: paidN + ' of ' + totalN + ' savers paid',
- ring: 'conic-gradient(#3DB54A 0 ' + pct + '%, #E3EEE6 ' + pct + '% 100%)', cash: ng(cash), transfer: ng(transfer), handed: handed ? ng(handed) : '₦0', handPending: !!remittance && remittance.status === 'pending', handNot: !remittance,
+ ring: 'conic-gradient(#E3B93C 0 ' + pct + '%, #F2EADA ' + pct + '% 100%)', cash: ng(cash), transfer: ng(transfer), handed: handed ? ng(handed) : '₦0', handPending: !!remittance && remittance.status === 'pending', handNot: !remittance,
  handConfirmed: !!remittance && remittance.status === 'confirmed',
  handIssue: !!remittance && (remittance.status === 'short' || remittance.status === 'disputed'),
  handIssueLabel: remittance && remittance.status === 'short' ? 'Marked short' : 'Disputed — talk to the office',
@@ -264,7 +264,7 @@ class Component extends DCLogic {
  cTargets: cAccts.map((a) => ({ label: a.card_no + ' \u00b7 ' + ng(a.daily_amount) + ' a day \u00b7 ' + a.days_left + ' left', ...seg(cAcct && a.id === cAcct.id), pick: () => setCol({ aid: a.id, step: 'amount' }) })),
  cAcctName: cAcct ? cAcct.card_no : '',
  // How many days the saver is paying for. Paying ahead is normal, so the chips go past one.
- cChips: [1, 2, 5, 7, 14].map((d) => ({ label: d === 1 ? '1 day' : d + ' days', bg: C.days == String(d) ? '#0E5E3F' : '#FFFFFF', fg: C.days == String(d) ? '#FFFFFF' : '#0B1F3A', bd: C.days == String(d) ? '#0E5E3F' : '#DDE3EA', pick: () => setCol({ days: String(d) }) })),
+ cChips: [1, 2, 5, 7, 14].map((d) => ({ label: d === 1 ? '1 day' : d + ' days', bg: C.days == String(d) ? '#9A7410' : '#FFFFFF', fg: C.days == String(d) ? '#FFFFFF' : '#1A1205', bd: C.days == String(d) ? '#9A7410' : '#DDE3EA', pick: () => setCol({ days: String(d) }) })),
  cAmount: String(C.days == null ? '' : C.days), cAmountT: ng(camt || 0), onCAmount: (e) => setCol({ days: e.target.value.replace(/\D/g, '') }),
  cDown: () => setCol({ days: String(Math.max(1, cdays - 1)) }), cUp: () => setCol({ days: String(cdays + 1) }),
  cLeft: String(cLeft), cSpills, cTooMany,
@@ -295,7 +295,7 @@ class Component extends DCLogic {
  hMethods: ['Office cash', 'Bank transfer'].map((m) => ({ label: m, ...seg(s.hand.method === m), pick: () => set({ hand: { ...s.hand, method: m } }) })),
  hAmount: s.hand.amount === '' ? String(cash) : s.hand.amount, onHAmount: (e) => set({ hand: { ...s.hand, amount: e.target.value.replace(/\D/g, '') } }),
  hDiff: (() => { const a = s.hand.amount === '' ? cash : +s.hand.amount; const d = a - cash; return d === 0 ? 'Matches the cash you collected.' : d < 0 ? ng(-d) + ' short of the cash you collected. Admin will follow up.' : ng(d) + ' more than the cash you collected.'; })(),
- hDiffFg: (() => { const a = s.hand.amount === '' ? cash : +s.hand.amount; return a === cash ? '#0E5E3F' : '#C2410C'; })(),
+ hDiffFg: (() => { const a = s.hand.amount === '' ? cash : +s.hand.amount; return a === cash ? '#9A7410' : '#C2410C'; })(),
  hSubmit: () => {
  if (!navigator.onLine) { set({ error: 'You need network to hand in. Your collections are safe on the phone.' }); return; }
  const amount = +(s.hand.amount === '' ? cash : s.hand.amount);
@@ -324,7 +324,7 @@ class Component extends DCLogic {
  set({ offline: false });
  this.flush();
  },
- offSwitch: { on: s.offline ? 'true' : 'false', track: s.offline ? '#1C8236' : '#CBD5E1', just: s.offline ? 'flex-end' : 'flex-start' },
+ offSwitch: { on: s.offline ? 'true' : 'false', track: s.offline ? '#E3B93C' : '#CBD5E1', just: s.offline ? 'flex-end' : 'flex-start' },
  langs: [['en', 'English'], ['pcm', 'Pidgin']].map(([k, label]) => ({ label, ...seg(s.lang === k), pick: () => set({ lang: k }) })),
  toastOn: !!s.toast, toast: s.toast, closeToast: () => set({ toast: '' }),
  changePin: () => set({ toast: 'Ask the office to reset your PIN. They can do it from Settings.' }),
@@ -429,7 +429,7 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.isSavers) ? (<><div className="zd-h0e8bf78"><div className="zd-h80ebd54"><span className="zd-h697c69a">{"Balogun Market round"}</span>
 <h1 className="zd-serif zd-h7091d4a">{"My savers"}</h1></div>
-<label className="zd-hfa11101"><span className="zd-he8ea237"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
+<label className="zd-hfa11101"><span className="zd-he8ea237"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9A7410" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
 <path d="m20 20-3.5-3.5"></path></svg></span>
 <span className="zd-sr-only">{"Search savers"}</span>
 <input className="zd-h1173569" type="search" value={V(v.sq)} onChange={E(v.onSq)} placeholder="Search name, ID or stall" /></label>
@@ -437,7 +437,7 @@ export default createView(Component, (v) => (
 {" "}
 {T(_f?.off) ? (<><button className="zd-h61909c2" type="button" onClick={E(_f?.pick)}>{`${S(_f?.label)}`}</button></>) : null}</Fragment>))}</div>
 <div className="zd-h126dfab"><div className="zd-only-narrow">{L(v.sList).map((_v, $index) => (<Fragment key={$index}><button className="zd-hca5898c" type="button" onClick={E(_v?.open)}><span className="zd-hd3a43c2"><svg className="zd-hd98eae6" width="42" height="42" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#EEF1F4" strokeWidth="2.4"></circle>
-<circle cx="12" cy="12" r="9" fill="none" stroke="#3DB54A" strokeWidth="2.4" strokeLinecap="round" strokeDasharray={A(_v?.paidDash)}></circle></svg>
+<circle cx="12" cy="12" r="9" fill="none" stroke="#E3B93C" strokeWidth="2.4" strokeLinecap="round" strokeDasharray={A(_v?.paidDash)}></circle></svg>
 <span className="zd-hd4b1861">{`${S(_v?.ini)}`}</span></span>
 {" "}
 <span className="zd-h00b13b9"><span className="zd-h36b89b4">{`${S(_v?.name)}`}</span>
@@ -473,14 +473,14 @@ export default createView(Component, (v) => (
 <div className="zd-h3fa7021"><div className="zd-h7fdddf6"><span className="zd-col"><span className="zd-label-sm2">{"Last 6 market days"}</span>
 <span className="zd-serif zd-h7180e3c">{`${S(v.weekTotal)}`}</span></span>
 <span className="zd-h61848f0">{`Best day ${S(v.weekBest)}`}</span></div>
-<div className="zd-h8180b0a" onMouseMove={E(v.wmk?.onMove)} onClick={E(v.wmk?.onMove)} onMouseLeave={E(v.wmk?.onLeave)}><svg className="zd-ha6aad21" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Collections over the last six market days"><defs><linearGradient id="zdColWaveM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3DB54A" stopOpacity="0.35"></stop>
-<stop offset="1" stopColor="#3DB54A" stopOpacity="0"></stop></linearGradient></defs>
+<div className="zd-h8180b0a" onMouseMove={E(v.wmk?.onMove)} onClick={E(v.wmk?.onMove)} onMouseLeave={E(v.wmk?.onLeave)}><svg className="zd-ha6aad21" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Collections over the last six market days"><defs><linearGradient id="zdColWaveM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E3B93C" stopOpacity="0.35"></stop>
+<stop offset="1" stopColor="#E3B93C" stopOpacity="0"></stop></linearGradient></defs>
 <path d={A(v.warea)} fill="url(#zdColWaveM)"></path>
-<path d={A(v.wline)} fill="none" stroke="#1F8A3B" strokeWidth="2.6" strokeLinecap="round" vectorEffect="non-scaling-stroke"></path></svg>
+<path d={A(v.wline)} fill="none" stroke="#9A7410" strokeWidth="2.6" strokeLinecap="round" vectorEffect="non-scaling-stroke"></path></svg>
 {" "}
-{T(v.wmk?.hasMark) ? (<><span aria-hidden="true" style={css(`position: absolute; top: 0; bottom: 0; left: ${S(v.wmk?.mx)}; border-left: 1.5px dashed #1F8A3B; pointer-events: none`)}></span>
-<span aria-hidden="true" style={css(`position: absolute; left: ${S(v.wmk?.mx)}; top: ${S(v.wmk?.my)}; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #FFFFFF; border: 3.5px solid #1F8A3B; box-sizing: border-box; pointer-events: none`)}></span>
-<span role="status" style={css(`position: absolute; left: ${S(v.wmk?.tipL)}; top: ${S(v.wmk?.tipT)}; transform: translate(-50%, -100%); margin-top: -14px; background: #0B1F3A; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 9px; white-space: nowrap; pointer-events: none`)}><span className="zd-he592cb0">{`${S(v.wmk?.tipLabel)}`}</span>
+{T(v.wmk?.hasMark) ? (<><span aria-hidden="true" style={css(`position: absolute; top: 0; bottom: 0; left: ${S(v.wmk?.mx)}; border-left: 1.5px dashed #9A7410; pointer-events: none`)}></span>
+<span aria-hidden="true" style={css(`position: absolute; left: ${S(v.wmk?.mx)}; top: ${S(v.wmk?.my)}; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #FFFFFF; border: 3.5px solid #9A7410; box-sizing: border-box; pointer-events: none`)}></span>
+<span role="status" style={css(`position: absolute; left: ${S(v.wmk?.tipL)}; top: ${S(v.wmk?.tipT)}; transform: translate(-50%, -100%); margin-top: -14px; background: #1A1205; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 9px; white-space: nowrap; pointer-events: none`)}><span className="zd-he592cb0">{`${S(v.wmk?.tipLabel)}`}</span>
 {`${S(v.wmk?.tipVal)}`}</span></>) : null}</div>
 <div className="zd-h2f6d2e3" aria-hidden="true">{L(v.weekL).map((_w, $index) => (<Fragment key={$index}><span>{`${S(_w?.t)}`}</span></Fragment>))}</div></div>
 <div className="zd-h126dfab"><div className="zd-h030067f"><span className="zd-label-bold">{"Today"}</span>
@@ -617,7 +617,7 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.colOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Collect money" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"×"}</button>
 <span className="zd-serif zd-h2531787">{"Collect money"}</span></div>
-{T(v.cPick) ? (<><div className="zd-hab83a51"><label className="zd-hfa11101"><span className="zd-he8ea237"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0E5E3F" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
+{T(v.cPick) ? (<><div className="zd-hab83a51"><label className="zd-hfa11101"><span className="zd-he8ea237"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9A7410" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
 <path d="m20 20-3.5-3.5"></path></svg></span>
 <span className="zd-sr-only">{"Find a saver"}</span>
 <input className="zd-h4eb0e18" type="search" value={V(v.cq)} onChange={E(v.onCq)} placeholder="Who is paying? Name, ID or stall" /></label>
