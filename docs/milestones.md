@@ -235,6 +235,32 @@ console reads as the same brand as the landing page. Fonts do not change.
 
 **Done when:** the console header matches the landing page's mark.
 
+### [ ] M12 — A door each: super admin, staff, collector
+
+Today `/staff/login` is the one office door: super admin and admin sign in through it, and
+`/collector/login` is the collector's. The client wants the owner's door separate from the
+staff's, so an admin never sees the super admin's sign-in and vice versa.
+
+- [ ] `/admin/login` — the **super admin** only. The account `bootstrap-admin` creates signs in
+      here. A non-super-admin who gets in is refused by role, not just redirected.
+- [ ] `/staff/login` — **admins**. Keeps its URL, so nothing already bookmarked breaks.
+- [ ] `/collector/login` — unchanged.
+- [ ] `lib/server/pages.ts` — `requireRole` sends each role to its own door, and
+      `ZD.loginPath` (the browser's 401 handler) follows the same rule.
+- [ ] `lib/server/api/sign-in.ts` / `app/api/login/*` — a third sign-in route, or one route that
+      checks the role matches the door it came through.
+- [ ] `scripts/bootstrap-admin.ts`, `README.md`, `docs/context.md` — "sign in at /staff/login"
+      becomes "/admin/login" for the super admin.
+- [ ] `scripts/smoke.mjs` — a third door to walk.
+
+**Done when:** a super admin signing in at `/staff/login` is turned away and told where to go,
+an admin at `/admin/login` likewise, and each lands on `/admin`. The seeded demo sign-ins in
+the README still work from their new doors.
+
+**Why last:** it changes how everyone gets in. Doing it while the console is still being
+rebuilt would mean debugging two moving parts at once — and every earlier milestone needs a
+working sign-in to be checked at all.
+
 ---
 
 ## Checked at the end of every milestone
