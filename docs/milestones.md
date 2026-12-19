@@ -1,0 +1,210 @@
+# Milestones — rebuilding as a 31-day thrift card
+
+Where the work is up to. Tick a box only when its **Done when** line is actually true: the
+checks run and pass, not "the code is written". The rules themselves are in `context.md`;
+this file only tracks progress.
+
+Phase 1 replaces the savings engine. Phase 2 rebuilds the console on top of it. They are
+sequential — phase 2 cannot start until the API it consumes exists.
+
+**Accepted for the duration of phase 1:** `/admin` and `/collector` do not work. Phase 1 is
+judged by tests and API routes; the screens are phase 2's job.
+
+---
+
+## Phase 1 — the savings engine
+
+### [x] M1 — The rule, written down and proven
+Rewrite the docs that state the old rules as authority, then build the pure commission module.
+
+- [x] `docs/context.md` — The card, Commission, Postings, Withdrawals; eight products, groups,
+      baskets, rollover and "no fees" removed
+- [x] `docs/CLAUDE.md`, `docs/project_guide.md`, `docs/list.md` brought in line
+- [x] `lib/server/cards.ts` — `commissionDue`, `availableNow`, `grossPaid`, `boxesRemaining`,
+      `payableOnCompletion`, `commissionForDays`, `split`
+- [x] `tests/cards.test.ts`
+
+**Done when:** the worked examples pass to the naira, the boundaries
+(0, 1, 30, 31, 32, 61, 62, 63, 93, 108) pass, and the equivalence property holds —
+walking a saver card by card totals the same as `dailyAmount × ceil(days / 31)`.
+**Status: done.** 70 tests pass, typecheck and lint clean.
+
+*Decided here:* a card that has just rolled and holds zero boxes is charged nothing — the day
+is earned by the saving, not by the card existing.
+
+### [x] M2 — The shapes
+- [x] `data/types.ts` — `Card`, `Commission`; `Posting`, `Withdrawal`, `Loan` reshaped;
+      `Group`, `Membership`, `Product`, `ProductTerm`, `Package`, `Account` deleted
+- [x] `data/refs.ts`, `data/store.ts` — `cards` and `commissions` in, `accounts`/`groups`/
+      `products`/`packages` out
+- [x] `config.ts` — `cycleDays`, `minDailyAmount`, `withdrawalNoticeDays`, `microCreditRate`,
+      `businessGoalRate`; `numberSetting` added so a decimal rate survives
+- [x] `services/settings.ts` — `RETIRED` rebuilt, bounded allow-list, `updateProduct` deleted
+- [x] `interest.ts` trimmed to `flat()` — savings earn nothing, so only loans need it
+- [x] `ids.ts` — `"K"` for cards, `"A"`/`"G"` dropped
+- [x] `tests/settings.test.ts`
+
+**Done when:** `npm run typecheck` names only the call sites M3–M6 will rewrite — that error
+list becomes the work queue, and it should hold no surprises.
+**Status: done.** 73 tests pass, lint clean. The queue, by file:
+
+| | |
+|---|---|
+| rewrite in M3 | `services/accounts.ts` (32), `services/savings.ts` (13) |
+| rewrite in M4 | `services/withdrawals.ts` (10) |
+| rewrite in M5 | `services/customers.ts` (10), `services/loans.ts` (5) |
+| rewrite in M6 | `repositories/accounts.ts` (29), `money.ts` (27), `postings.ts` (12), `customers.ts` (10), `api/routes.ts` (11) |
+| delete in M6 | `repositories/catalogue.ts` (25), `services/groups.ts` (15), `services/packages.ts` (13), `repositories/groups.ts` (11), `repositories/roster.ts` (4) |
+
+No surprises: every file is one the plan already names. The only unplanned edit was
+`services/staff.ts`, which referenced the `accounts` and `saving_groups` collections when
+deleting a staff member or a market.
+
+### [x] M3 — Cards and postings  ← the risky one
+- [x] `services/cards.ts` (replacing `services/accounts.ts`, now deleted) — `openCard`,
+      `takeCommissionWithin`, `completeWithin`, `rollForSpillWithin`, `cancelCard`, `updateCard`
+- [x] `services/savings.ts` — days accumulate on approval, spill across one boundary via the
+      `{reference}~2` id, the roll at box 31 writing `commissions/{cardId}` and the successor
+- [x] `mail/templates.ts` — `savingPosted` speaks in boxes, not balances
+- [x] `tests/cards.emulator.test.ts`
+
+**Done when:** the emulator tests pass, including the two that matter most — the same
+reference sent twice moves `daysPaid` once, and a spill is idempotent on re-send.
+**Status: done.** 14 emulator tests and 73 unit tests pass, lint clean.
+
+*Decided here:*
+- **Pending postings hold their boxes.** Two collections taken before either is approved can
+  no longer together overfill a card; `freeBoxes` counts what is already waiting. Approval
+  carries a second check in case a race slips past it.
+- **The successor card opens at posting time, not approval time**, when a payment spills —
+  the spill half needs a card to point at. The predecessor only completes when its last box is
+  actually approved, so a declined spill leaves an empty card, not a wrong one.
+- **The spill's reference is `{reference}~2`**, derived from the device's own reference, so a
+  phone re-sending the same collection regenerates the same two ids and writes nothing new.
+- **A posting that completed a card cannot be reversed** once the card has rolled.
+
+### [x] M4 — Money going out
+- [x] `services/withdrawals.ts` — payout capped at `availableNow`, commission taken at request,
+      partial withdrawals leaving `daysPaid` intact, 2-day notice with a super-admin waiver
+- [x] `cards.ts` — `commissionCharged` added (see below)
+- [x] `tests/withdrawals.emulator.test.ts`
+
+**Done when:** partial, full, completed-card, notice refused then allowed, waiver, and
+declining a request reversing its commission entry all pass.
+**Status: done.** 12 withdrawal + 14 card emulator tests, 74 unit tests, lint clean.
+
+*Fixed here:* `availableNow` stopped subtracting the co-op's day the moment it was taken,
+because `commissionDue` goes to zero once `commissionTakenAt` is set — so a saver who took a
+part-payout would have been handed the commission back on the next one. `commissionCharged`
+now returns the day whether it is still owed or already kept.
+
+*Decided here:*
+- **A whole-card request closes the card at request time**, not at payment, so nothing can be
+  marked on it while the payout waits. Declining re-opens it (to `completed` if its boxes
+  were full, else `active`).
+- **Declining returns the day**, but only the one that request took — a day the card earned
+  by completing is left alone.
+- **`reopen` refuses a declined request.** The day has gone back, so the saver asks again
+  rather than the office resurrecting a stale figure.
+
+### [ ] M5 — Loans, customers, sync
+- [ ] `services/loans.ts` — `kind` instead of `productId`, rate from settings, snapshotted
+- [ ] `services/customers.ts` — onboarding opens a first card
+- [ ] `services/sync.ts` — `card_id` + `days`, rejecting entries without days
+- [ ] `tests/loans.emulator.test.ts`
+
+**Done when:** a loan takes its rate from settings and changing that setting afterwards does
+not re-price it.
+
+### [ ] M6 — The API surface
+- [ ] `repositories/cards.ts` (replacing `repositories/accounts.ts`), `postings`, `money`,
+      `customers`, `dashboard`
+- [ ] `api/routes.ts` — products/groups/packages/baskets and roll-over removed,
+      `/accounts*` → `/cards*`, `GET /cards/:id/boxes` and `GET /commissions` added
+- [ ] delete `services/packages.ts`, `services/groups.ts`, `repositories/groups.ts`,
+      `repositories/roster.ts`, `repositories/catalogue.ts`
+
+**Done when:** every route in the dispatch table resolves, `tests/api.test.ts` passes, and a
+manual run covers open card → post days → approve → roll → withdraw.
+
+### [ ] M7 — Data and the full pass
+- [ ] `firestore.indexes.json` — `accountId` → `cardId`, plus `commissions` by `takenAt`
+- [ ] delete `scripts/seed-fixture.json`; rewrite `scripts/seed-data.ts` as a generator
+      (a fresh card, several mid-cycle, **one at `daysPaid: 30`**, one completed-and-rolled
+      chain, one saver holding three cards, a pending batch, a reversed posting, two loans)
+
+**Done when:** `npm run emulator && npm run seed && npm run test:emulator && npm test &&
+npm run typecheck && npm run lint` all pass from clean, and approving one more box on the
+seeded `daysPaid: 30` card produces a roll, one commission entry and a successor.
+**Publish the indexes to Firebase before any deploy**, or the ledger 500s on first read.
+
+---
+
+## Phase 2 — the console: cards, and the black/gold brand
+
+### [ ] M8 — Strip what no longer exists
+- [ ] `Admin.tsx`: Settings → Products, Settings → Basket setup, Transactions → Food packages,
+      Users → Groups, the profile basket card, the "fixed deposit" copy — state, fetches and
+      markup, not just the menu entries
+- [ ] `Collector.tsx`: the `/api/packages` block, the dead `/api/package-subscriptions/:id`
+      call, the `packages` block in `/api/collector/payouts`
+
+**Done when:** the console compiles and every remaining menu item opens without hitting a
+dead endpoint. Menu reads: Dashboard · Users (Overview, Customers, Staff, Onboarding, Cards) ·
+Transactions (Overview, Posting ledger, Withdrawals, Marketer remittance) · Loans ·
+Communication · Settings (Overview, Roles, Staff, Markets, General).
+
+### [ ] M9 — Rebuild the sections that change shape
+- [ ] **Cards** (was Accounts) — daily amount, days paid, boxes left, commission due, net
+      available; the open form collapses to one daily amount field; Roll over button gone
+- [ ] **The 31-box strip** from `GET /cards/:id/boxes` — the screen that matches the paper
+      card. The centrepiece, not a detail
+- [ ] Onboarding, Dashboard tiles (commission this month, cards completing soon), Posting
+      ledger (days column), Withdrawals (commission + waive notice), Loans (kind + settings
+      rate), Settings → General
+- [ ] **Collector**: amount field becomes a **days** stepper showing the computed naira; saver
+      rows gain daily amount / days paid / boxes left; the round ring gets a real target;
+      **bump the offline queue's localStorage key** so stale `{account_id, amount}` entries
+      are discarded, not replayed
+
+**Done when:** a card opens to a correct box strip, posting 5 days shows 5 × daily amount, and
+posting across the boundary rolls the card and shows the spill.
+
+### [ ] M10 — The brand migration
+- [ ] Console palette as custom properties in `Admin.css` / `Collector.css`, mapped to the
+      landing page's gold/black/cream (`site.css`, `base.css` `:root`)
+- [ ] The ~10 green/navy hexes replaced with `var(--…)`; the TSX colour maps
+      (`TONE`, status pills, `TONEC`, the active nav item) lifted onto the same tokens
+- [ ] Green image overlays (`rgba(14,94,63,…)`) → black/ink
+- [ ] Record in `design_architecture.md` that `zd-h*` values changed while their names did not
+
+**Done when:** grep finds none of the old hexes in `Admin.css` or `Collector.css`, and the
+console reads as the same brand as the landing page. Fonts do not change.
+
+### [ ] M11 — The logo
+- [ ] Sidebar and collector point at `/assets/img/site/logo.png`
+- [ ] A correctly sized asset rather than the 80–104px site lock-up squashed into a 38px box
+
+**Done when:** the console header matches the landing page's mark.
+
+---
+
+## Checked at the end of every milestone
+
+```bash
+npm run typecheck && npm run lint && npm test
+```
+
+and, from M3 onward:
+
+```bash
+npm run emulator && npm run seed && npm run test:emulator
+```
+
+## Still open with the client
+
+- **Dormancy**: a saver stops at box 12 and never comes back. Does the co-op ever close the
+  card and take its day? Today it sits forever.
+- **Reversal after a roll** is refused — a one-way door the office needs to know about.
+- **Sunday**: `repositories/dashboard.ts` treats Sunday as a non-contribution day. With
+  days-paid counting that only affects chart buckets.
