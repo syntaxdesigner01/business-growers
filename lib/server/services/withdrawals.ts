@@ -1,93 +1,100 @@
 import "server-only";
 import { HttpError } from "../api/errors";
-import { withdrawalNoticeHours } from "../config";
+import { availableNow } from "../cards";
+import { withdrawalNoticeDays } from "../config";
 import * as refs from "../data/refs";
-import type { Method, Withdrawal, WithdrawalStatus } from "../data/types";
+import type { Card, Method, Withdrawal, WithdrawalStatus } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
 import { reference } from "../ids";
-import { earned, isEarly } from "../interest";
 import { addHours, friendly, instant, now } from "../time";
 import { isId, text } from "../validate";
-import { findProduct, lockAccount } from "./accounts";
+import { lockCard, takeCommissionWithin } from "./cards";
 
-// Money going out: a saver or a group asks, the office approves, then it is paid.
-// There is no fee, and notice is 48 hours from the moment of asking: the request can be
-// approved straight away but not paid until the time is up. Breaking a term early returns the
-// principal with no interest, and no penalty.
+// Money going out: a saver asks, the office approves, then it is paid.
+//
+// A saver may take a whole card or part of one. The co-op's day is kept when the request is
+// MADE, so the figure the saver is quoted is the figure they are paid; declining the request
+// puts it back. Notice is two days — the office can approve at once, and a super admin may
+// waive the wait. See context.md §Withdrawals.
 
 const { byId } = refs;
 
 export interface WithdrawalRequest {
-  accountId: number;
+  cardId: number;
   amount: number;
   method: Method;
   bankName: string | null;
   bankAccountNo: string | null;
-  allowEarly: boolean;
 }
 
 export async function requestWithdrawal(data: WithdrawalRequest, actorId: number) {
+  const noticeDays = await withdrawalNoticeDays();
   return transaction(async (tx) => {
-    if (!isId(data.accountId)) throw HttpError.badRequest("Choose which account the money comes out of.");
-    const account = await lockAccount(tx, data.accountId);
-    if (account.status !== "active" && account.status !== "matured") {
-      throw HttpError.badRequest("That account is already closed.");
+    if (!isId(data.cardId)) throw HttpError.badRequest("Choose which card the money comes off.");
+    const card = await lockCard(tx, data.cardId);
+    if (card.status !== "active" && card.status !== "completed") {
+      throw HttpError.badRequest("That card is already closed.");
     }
-    const { amount } = data;
+    const available = availableNow(card);
+    if (available < 1) throw HttpError.badRequest("There is nothing on that card to take.");
+
+    const amount = Math.trunc(Number(data.amount));
     if (!Number.isSafeInteger(amount) || amount < 1) throw HttpError.badRequest("Enter how much the saver wants.");
-    if (amount > account.balance) throw HttpError.badRequest("That is more than the account holds.");
-
-    const product = await findProduct(tx, account.productId);
-    const early = isEarly(account);
-    if (early && !product.withdrawAtWill && !data.allowEarly) {
-      throw HttpError.conflict(
-        `${product.name} runs to ${account.maturesOn}. Taking the money now pays the balance with no interest — confirm to go ahead.`,
-      );
+    if (amount > available) {
+      throw HttpError.badRequest(`That card has ₦${available.toLocaleString("en-US")} on it to take.`);
     }
-
-    // Interest is paid only when the whole account is taken out. A part leaves it running.
-    const full = amount === account.balance;
-    const interest = full && !early ? earned(account) : 0;
-    const kind: Withdrawal["kind"] = early
-      ? "early"
-      : full && account.maturesOn !== null
-        ? "maturity"
-        : product.code === "food_basket"
-          ? "basket_cash_out"
-          : "at_will";
 
     const stamp = now();
-    const payableFrom = addHours(stamp, await withdrawalNoticeHours());
     const id = await tx.next("withdrawals");
     const ref = reference("WDR");
+    // The day is kept now, so the saver is quoted what they will actually be paid.
+    const commission = takeCommissionWithin(tx, card, "withdrawal", actorId, id);
+    const full = amount === available;
+
     tx.create(byId(refs.withdrawals, id), {
       id,
       reference: ref,
-      accountId: account.id,
-      customerId: account.customerId,
-      groupId: account.groupId,
-      kind,
+      cardId: card.id,
+      customerId: card.customerId,
+      kind: full ? "full" : "partial",
       amount,
-      interestAmount: interest,
+      commissionAmount: commission,
+      daysPaid: card.daysPaid,
       method: data.method,
       bankName: text(data.bankName, 80),
       bankAccountNo: text(data.bankAccountNo, 20),
       requestedBy: actorId,
       status: "pending",
       noticeAt: stamp,
-      payableFrom,
+      payableFrom: addHours(stamp, noticeDays * 24),
+      noticeWaivedBy: null,
+      noticeWaivedAt: null,
       decidedBy: null,
       decidedAt: null,
       createdAt: stamp,
     });
+
+    // Taking the whole card winds it up now, so nothing more can be marked on it while the
+    // payout waits. Declining the request puts it back.
+    if (full) {
+      tx.update(byId(refs.cards, card.id), { status: "closed", closedAt: stamp, closedBy: actorId, updatedAt: stamp });
+    }
+
     tx.audit(actorId, "withdrawal.request", `withdrawal:${id}`, {
       reference: ref,
+      card: card.cardNo,
       amount,
-      interest,
-      kind,
-      payable_from: payableFrom,
+      commission,
+      kind: full ? "full" : "partial",
     });
-    return { id, reference: ref, amount, interest, payout: amount + interest, kind, payable_from: payableFrom };
+    return {
+      id,
+      reference: ref,
+      amount,
+      commission,
+      kind: full ? "full" : ("partial" as const),
+      payable_from: addHours(stamp, noticeDays * 24),
+    };
   });
 }
 
@@ -97,12 +104,50 @@ async function lock(tx: Tx, id: number): Promise<Withdrawal> {
   return withdrawal;
 }
 
-export async function decide(id: number, status: Extract<WithdrawalStatus, "approved" | "declined">, actorId: number) {
+/** Puts back a day kept for a request that is not going ahead. A card's own day is left alone. */
+async function returnCommission(tx: Tx, withdrawal: Withdrawal, card: Card): Promise<void> {
+  if (withdrawal.commissionAmount < 1) return;
+  const kept = await tx.get(refs.commissions().doc(String(card.id)));
+  if (!kept || kept.withdrawalId !== withdrawal.id) return;
+  tx.delete(refs.commissions().doc(String(card.id)));
+  tx.update(byId(refs.cards, card.id), { commissionAmount: 0, commissionTakenAt: null });
+}
+
+export async function decide(
+  id: number,
+  status: Extract<WithdrawalStatus, "approved" | "declined">,
+  actorId: number,
+  waiveNotice = false,
+) {
   await transaction(async (tx) => {
     const withdrawal = await lock(tx, id);
     if (withdrawal.status === "paid") throw HttpError.conflict("That payout was already made.");
-    tx.update(byId(refs.withdrawals, id), { status, decidedBy: actorId, decidedAt: now() });
-    tx.audit(actorId, `withdrawal.${status}`, `withdrawal:${id}`, { reference: withdrawal.reference });
+    const stamp = now();
+
+    if (status === "declined") {
+      const card = await lockCard(tx, withdrawal.cardId);
+      await returnCommission(tx, withdrawal, card);
+      // A whole-card request wound the card up; declining it opens the card again.
+      if (withdrawal.kind === "full" && card.status === "closed") {
+        tx.update(byId(refs.cards, card.id), {
+          status: card.daysPaid >= card.cycleDays ? "completed" : "active",
+          closedAt: null,
+          closedBy: null,
+          updatedAt: stamp,
+        });
+      }
+    }
+
+    tx.update(byId(refs.withdrawals, id), {
+      status,
+      decidedBy: actorId,
+      decidedAt: stamp,
+      ...(waiveNotice && status === "approved" ? { noticeWaivedBy: actorId, noticeWaivedAt: stamp } : {}),
+    });
+    tx.audit(actorId, `withdrawal.${status}`, `withdrawal:${id}`, {
+      reference: withdrawal.reference,
+      ...(waiveNotice && status === "approved" ? { notice_waived: true } : {}),
+    });
   });
 }
 
@@ -113,43 +158,49 @@ export async function reopen(id: number, actorId: number) {
     if (withdrawal.status === "paid") {
       throw HttpError.conflict("That payout was already made, so it cannot go back to pending.");
     }
+    if (withdrawal.status === "declined") {
+      throw HttpError.conflict("That request was declined. The saver has to ask again.");
+    }
     tx.update(byId(refs.withdrawals, id), { status: "pending", decidedBy: null, decidedAt: null });
     tx.audit(actorId, "withdrawal.reopen", `withdrawal:${id}`);
   });
 }
 
 /**
- * The money actually leaves. The notice period is enforced here, and this is where the
- * balance comes down — read and written in one unit, so two payouts cannot both spend it.
+ * The money actually leaves. The notice is enforced here, and this is where the card's total
+ * comes down — read and written in one unit, so two payouts cannot both spend it.
  */
 export async function pay(id: number, actorId: number) {
   await transaction(async (tx) => {
     const withdrawal = await lock(tx, id);
     if (withdrawal.status === "paid") return;
     if (withdrawal.status !== "approved") throw HttpError.conflict("Approve the request before paying it.");
-    if (withdrawal.payableFrom !== null && instant(withdrawal.payableFrom) > Date.now()) {
+    if (
+      withdrawal.noticeWaivedAt === null &&
+      withdrawal.payableFrom !== null &&
+      instant(withdrawal.payableFrom) > Date.now()
+    ) {
       throw HttpError.conflict(
-        `The 48 hours' notice is not up yet. This can be paid from ${friendly(withdrawal.payableFrom)}.`,
+        `The notice is not up yet. This can be paid from ${friendly(withdrawal.payableFrom)}.`,
       );
     }
 
-    if (withdrawal.accountId !== null) {
-      const account = await lockAccount(tx, withdrawal.accountId);
-      if (account.balance < withdrawal.amount) {
-        throw HttpError.conflict("The account no longer holds that much. Check the balance.");
-      }
-      tx.update(byId(refs.accounts, account.id), {
-        balance: account.balance - withdrawal.amount,
-        interestPaid: account.interestPaid + withdrawal.interestAmount,
-        updatedAt: now(),
-      });
+    const card = await lockCard(tx, withdrawal.cardId);
+    // A part-payout leaves the boxes alone: what is left is still what was paid in, less the
+    // co-op's day, less whatever has already gone out.
+    if (availableNow(card) < withdrawal.amount) {
+      throw HttpError.conflict("That card no longer holds that much. Check it again.");
     }
 
+    tx.update(byId(refs.cards, card.id), {
+      withdrawnAmount: card.withdrawnAmount + withdrawal.amount,
+      updatedAt: now(),
+    });
     tx.update(byId(refs.withdrawals, id), { status: "paid", decidedBy: actorId, decidedAt: now() });
     tx.audit(actorId, "withdrawal.pay", `withdrawal:${id}`, {
       reference: withdrawal.reference,
+      card: card.cardNo,
       amount: withdrawal.amount,
-      interest: withdrawal.interestAmount,
     });
   });
 }
