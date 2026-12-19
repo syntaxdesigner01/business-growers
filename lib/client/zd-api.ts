@@ -138,7 +138,7 @@ function send(method: string, path: string, body?: unknown, params?: Record<stri
       // A session that timed out: take the user back to the right sign-in page. A failed login
       // is also a 401, but it is bad credentials, not an expired session.
       if (response.status === 401 && path.indexOf("/api/login/") !== 0) {
-        const login = ZD.loginPath || document.body.dataset.login || "/staff/login";
+        const login = ZD.loginPath || document.body.dataset.login || lastDoor();
         if (location.pathname !== login) location.href = login;
       }
       throw failed(response, payload);
@@ -294,9 +294,39 @@ const queue = {
   },
 };
 
+/**
+ * Three doors now — the super admin's, the office's and the collector's — and a signed-out
+ * visitor to /admin cannot be told apart until they sign in. So the browser remembers the door
+ * that last worked on this device and goes back to it. A first-ever visit gets the staff door,
+ * which is the common case and the one that offers links to the other two.
+ */
+const DOOR_KEY = "bg-door";
+const DOORS = ["/admin/login", "/staff/login", "/collector/login"];
+
+function lastDoor(): string {
+  try {
+    const kept = window.localStorage.getItem(DOOR_KEY);
+    return kept && DOORS.indexOf(kept) !== -1 ? kept : "/staff/login";
+  } catch {
+    // Private mode, or storage turned off. The default is a working answer, not an error.
+    return "/staff/login";
+  }
+}
+
 export const ZD = {
   /** Where a signed-out visitor goes when a call comes back 401. Each page sets its own. */
   loginPath: "",
+
+  /** Called once a sign-in has actually succeeded, never on a failed attempt. */
+  rememberDoor(path: string): void {
+    try {
+      if (DOORS.indexOf(path) !== -1) window.localStorage.setItem(DOOR_KEY, path);
+    } catch {
+      // Not being able to remember is not worth failing a sign-in over.
+    }
+  },
+
+  lastDoor,
 
   session,
 

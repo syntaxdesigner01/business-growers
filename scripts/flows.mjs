@@ -45,7 +45,7 @@ const wide = () => document.documentElement.scrollWidth <= window.innerWidth + 1
 
 // ---- Admin: every section and sub-tab
 {
-  const { page, seen, context } = await open("/staff/login", ["superadmin@businessgrowers.local", "super12345"]);
+  const { page, seen, context } = await open("/admin/login", ["superadmin@businessgrowers.local", "super12345"]);
   const tabs = await page.evaluate(() => {
     // the same map the console builds its tabs from
     return Object.entries({

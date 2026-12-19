@@ -276,23 +276,23 @@ and a little width, so the 410×360 lock-up is never stretched.
 **40×40 square** since they were written. Squashed all along, on the two pages a new saver and
 every staff member sees first.
 
-### [ ] M12 — A door each: super admin, staff, collector
+### [x] M12 — A door each: super admin, staff, collector
 
 Today `/staff/login` is the one office door: super admin and admin sign in through it, and
 `/collector/login` is the collector's. The client wants the owner's door separate from the
 staff's, so an admin never sees the super admin's sign-in and vice versa.
 
-- [ ] `/admin/login` — the **super admin** only. The account `bootstrap-admin` creates signs in
+- [x] `/admin/login` — the **super admin** only. The account `bootstrap-admin` creates signs in
       here. A non-super-admin who gets in is refused by role, not just redirected.
-- [ ] `/staff/login` — **admins**. Keeps its URL, so nothing already bookmarked breaks.
-- [ ] `/collector/login` — unchanged.
-- [ ] `lib/server/pages.ts` — `requireRole` sends each role to its own door, and
+- [x] `/staff/login` — **admins**. Keeps its URL, so nothing already bookmarked breaks.
+- [x] `/collector/login` — unchanged.
+- [x] `lib/server/pages.ts` — `requireRole` sends each role to its own door, and
       `ZD.loginPath` (the browser's 401 handler) follows the same rule.
-- [ ] `lib/server/api/sign-in.ts` / `app/api/login/*` — a third sign-in route, or one route that
+- [x] `lib/server/api/sign-in.ts` / `app/api/login/*` — a third sign-in route, or one route that
       checks the role matches the door it came through.
-- [ ] `scripts/bootstrap-admin.ts`, `README.md`, `docs/context.md` — "sign in at /staff/login"
+- [x] `scripts/bootstrap-admin.ts`, `README.md`, `docs/context.md` — "sign in at /staff/login"
       becomes "/admin/login" for the super admin.
-- [ ] `scripts/smoke.mjs` — a third door to walk.
+- [x] `scripts/smoke.mjs` — a third door to walk.
 
 **Done when:** a super admin signing in at `/staff/login` is turned away and told where to go,
 an admin at `/admin/login` likewise, and each lands on `/admin`. The seeded demo sign-ins in
@@ -301,6 +301,44 @@ the README still work from their new doors.
 **Why last:** it changes how everyone gets in. Doing it while the console is still being
 rebuilt would mean debugging two moving parts at once — and every earlier milestone needs a
 working sign-in to be checked at all.
+
+**Status: done.** `tests/doors.emulator.test.ts` covers three doors × three roles plus the
+disclosure case; 112 emulator and 74 unit tests pass; smoke, sections and guards all clear.
+Confirmed in a browser:
+
+| | |
+|---|---|
+| super admin at `/admin/login` | → `/admin` |
+| super admin at `/staff/login` | refused — *"That account signs in at /admin/login"* |
+| admin at `/staff/login` | → `/admin` |
+| admin at `/admin/login` | refused — *"That account signs in at /staff/login"* |
+| **wrong password** for the super admin at the staff door | *"That email and password do not match"* — **byte-identical** to an address nobody holds |
+| sign out | each role lands back at its own door |
+| signed-out `/admin` | the remembered door; a fresh device gets `/staff/login` |
+
+*Decided here:* the secret is checked **before** the door, so only someone who already has the
+password is ever told which door is theirs. A wrong password reads the same whether the account
+exists or not, which is what keeps the new message from being an account-existence oracle. The
+test asserts the two messages are equal rather than merely both failing.
+
+*Two bugs the tests caught, not the browser:*
+- The hash was first keyed to the **account's role**, so a collector's four-character PIN was
+  accepted as a *password* at an office door. It follows the **door** now: an office door asks
+  for a password, and a collector has none.
+- `createView` re-applied its `login` argument on **every render**, overwriting the precise door
+  the console sets once it knows who is signed in. A super admin's expired session would have
+  gone to the staff door and been refused. Applied once now.
+
+*Also fixed:* logout sent **everyone** to `/staff/login`, collectors included; and the
+password-reset email link did the same, so a super admin would have set a new password and then
+been turned away by the page they landed on. Both follow the role.
+
+---
+
+## Phase 2 is complete.
+
+The engine is the 31-day card, the console is built on it and wears the right brand, and each
+role has its own door.
 
 ---
 

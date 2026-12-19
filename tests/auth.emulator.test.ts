@@ -5,6 +5,7 @@ import { POST as confirmReset } from "@/app/api/auth/confirm-collector-reset/rou
 import { POST as forgot } from "@/app/api/auth/forgot-password/route";
 import { POST as resetPassword } from "@/app/api/auth/reset-password/route";
 import { POST as loginAdmin } from "@/app/api/login/admin/route";
+import { POST as loginSuperAdmin } from "@/app/api/login/super-admin/route";
 import { POST as loginCollector } from "@/app/api/login/collector/route";
 import { POST as logout } from "@/app/api/logout/route";
 import { GET as session } from "@/app/api/session/route";
@@ -65,9 +66,11 @@ class Browser {
     return browser;
   }
 
+  /** The super admin, through the super admin's own door — there is one per role now. */
   static async admin(email = SUPER, password = "super12345") {
     const browser = await Browser.open();
-    expect((await browser.call(loginAdmin, { email, password })).status).toBe(200);
+    const door = email === SUPER ? loginSuperAdmin : loginAdmin;
+    expect((await browser.call(door, { email, password })).status).toBe(200);
     return browser;
   }
 
@@ -93,7 +96,7 @@ describe("sign in", () => {
   it("signs an admin in with PHP's own password hash and starts a session", async () => {
     const browser = await Browser.open();
     const before = browser.csrf;
-    const result = await browser.call(loginAdmin, { email: SUPER.toUpperCase(), password: "super12345" });
+    const result = await browser.call(loginSuperAdmin, { email: SUPER.toUpperCase(), password: "super12345" });
 
     expect(result.data.redirect).toBe("/admin");
     expect(result.data.staff).toMatchObject({ code: "BG-S-0001", role: "super_admin", is_super: true });
@@ -153,7 +156,7 @@ describe("sign in", () => {
   it("refuses a CSRF token from before signing in", async () => {
     const browser = await Browser.open();
     const old = browser.csrf;
-    await browser.call(loginAdmin, { email: SUPER, password: "super12345" });
+    await browser.call(loginSuperAdmin, { email: SUPER, password: "super12345" });
     browser.cookies.set("bg_csrf", old);
     browser.csrf = old;
     expect(await browser.call(logout, {})).toMatchObject({ status: 403, code: "csrf" });

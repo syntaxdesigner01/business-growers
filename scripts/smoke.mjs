@@ -10,9 +10,12 @@ import { chromium } from "playwright-core";
 const BASE = process.argv[2] ?? "http://localhost:3123";
 const WIDTHS = [390, 1440];
 
-const PUBLIC = ["/", "/about", "/contact", "/privacy", "/staff/login", "/collector/login"];
+const PUBLIC = ["/", "/about", "/contact", "/privacy", "/admin/login", "/staff/login", "/collector/login"];
+// A door each: the super admin's, the office's and the collector's. Each account is signed in
+// through the one it belongs to — the wrong door is refused, which door-rules.emulator covers.
 const SIGN_IN = {
-  admin: { page: "/staff/login", fill: { email: "superadmin@businessgrowers.local", password: "super12345" }, lands: "/admin" },
+  "super admin": { page: "/admin/login", fill: { email: "superadmin@businessgrowers.local", password: "super12345" }, lands: "/admin" },
+  admin: { page: "/staff/login", fill: { email: "admin@businessgrowers.local", password: "admin12345" }, lands: "/admin" },
   collector: { page: "/collector/login", fill: { email: "ifunanya@businessgrowers.local", pin: "1234" }, lands: "/collector" },
 };
 

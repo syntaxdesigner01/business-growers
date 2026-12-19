@@ -24,7 +24,7 @@ page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice
 page.on("pageerror", (e) => errors.push("exception: " + e.message));
 page.on("response", (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url().replace(BASE, "")}`); });
 
-await page.goto(`${BASE}/staff/login`);
+await page.goto(`${BASE}/admin/login`);
 await page.fill('input[type="email"]', "superadmin@businessgrowers.local");
 await page.fill('input[type="password"]', "super12345");
 await page.getByRole("button", { name: /^sign in/i }).first().click();

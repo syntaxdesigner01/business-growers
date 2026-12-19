@@ -77,8 +77,13 @@ class Component extends DCLogic {
   reload() {
     const parts = [
       { label: 'the console basics', get: () => ZD.get('/api/bootstrap'),
-        patch: (b) => ({ me: b.staff, badges: b.badges, markets: b.markets, settings: b.settings,
-          permissions: b.permissions, states: b.states }) },
+        patch: (b) => {
+          // Now that we know whose session this is, an expiry goes back to their own door
+          // rather than whichever one this device last used.
+          if (b.staff) ZD.loginPath = b.staff.is_super ? '/admin/login' : '/staff/login';
+          return { me: b.staff, badges: b.badges, markets: b.markets, settings: b.settings,
+            permissions: b.permissions, states: b.states };
+        } },
       { label: 'the dashboard', get: () => ZD.get('/api/dashboard', { range: this.state.chart }),
         patch: (d) => this.dashPatch(d) },
       { label: 'customers', get: () => ZD.get('/api/customers'),
