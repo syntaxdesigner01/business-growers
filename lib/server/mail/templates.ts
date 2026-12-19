@@ -203,17 +203,19 @@ export function customerApproved(name: string, accounts: string[]): Mail {
   };
 }
 
-/** Money was approved into a saver's account. Nothing is ever deducted. */
-export function savingPosted(name: string, amount: number, product: string, balance: number): Mail {
+/** Boxes were filled on a saver's card. */
+export function savingPosted(name: string, amount: number, cardNo: string, days: number, boxesLeft: number): Mail {
+  const filled = days === 1 ? "1 day" : `${days} days`;
+  const left = boxesLeft === 0 ? "Your card is full." : `${boxesLeft} ${boxesLeft === 1 ? "day" : "days"} left on it.`;
   return {
     subject: `${naira(amount)} received — Business Growers`,
     text:
-      `Hi ${name}, we received ${naira(amount)} into your ${product}.\n\nYour balance is now ${naira(balance)}.\n\n` +
-      `No fees — we only charge for the SMS alert.\n\nSmall small, e go gather.`,
+      `Hi ${name}, we marked ${filled} on card ${cardNo} — ${naira(amount)}.\n\n${left}\n\n` +
+      `Small small, e go gather.`,
     html: shell(
       "Savings received",
-      `Hi ${name}, we received your savings — nothing deducted, as always.`,
-      factsTable([["Account", product], ["Amount received", naira(amount)], ["Balance now", naira(balance)]]),
+      `Hi ${name}, we marked ${filled} on your card.`,
+      factsTable([["Card", cardNo], ["Days marked", filled], ["Amount", naira(amount)], ["Days left", String(boxesLeft)]]),
       appUrl("/"),
       "Visit our website",
     ),

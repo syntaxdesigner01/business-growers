@@ -1,26 +1,32 @@
 import "server-only";
 import { HttpError } from "../api/errors";
+import { boxesRemaining, split } from "../cards";
 import * as refs from "../data/refs";
-import type { Account, Channel, Method, Posting } from "../data/types";
+import type { Card, Channel, Method, Posting } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
 import { bigId, reference as newReference } from "../ids";
 import { queueEmail } from "../mail/queue";
 import { savingPosted } from "../mail/templates";
 import { now } from "../time";
 import { isId, mustExist, text } from "../validate";
-import { lockAccount, withBalance } from "./accounts";
+import { completeWithin, lockCard, rollForSpillWithin } from "./cards";
 
-// Postings: recording money coming in, and approving or reversing it. A posting always names
-// its account, arrives pending, and moves the balance only once approved. Nothing is ever
-// deleted. There is no "days covered" and nobody is ever behind.
+// Postings: marking boxes on a card. A posting says which card and HOW MANY DAYS; the amount
+// is worked out here as days × the card's daily amount, never taken from the device. Postings
+// arrive pending and fill boxes only once approved. Nothing is ever deleted.
+//
+// Nobody is ever behind: an unfilled box is simply a day not yet paid for.
 
 const { byId } = refs;
 const REFERENCE = /^[A-Za-z0-9-]{1,24}$/;
+/** The second half of a payment that ran past the last box. Derived, so a re-send repeats it. */
+const SPILL = (reference: string) => `${reference}~2`;
 
 export interface NewPosting {
-  accountId: number;
+  cardId: number;
   collectorId: number;
-  amount: number;
+  /** Boxes the saver is paying for. More than the card has left spills onto the next card. */
+  days: number;
   method: Method;
   channel: Channel;
   /** Lagos time. The caller decides what an unreadable or future time means. */
@@ -28,20 +34,38 @@ export interface NewPosting {
   note: string | null;
   /** Made on the collector's device while offline; the same one twice is the same posting. */
   reference: string | null;
-  /** Only meaningful on a group's account: which member handed the money in. */
-  customerId: number | null;
 }
 
 /**
- * Who handed the money in. On an individual account it is the holder. On a group's account a
- * member may be named, but only one on the roster now.
+ * Boxes nothing is waiting on. Pending postings hold their boxes, so two collections taken
+ * before either is approved cannot together overfill a card.
  */
-async function payer(tx: Tx, account: Account, named: number | null): Promise<number | null> {
-  if (account.customerId !== null) return account.customerId;
-  if (named === null || named < 1) return null;
-  const member = (await tx.get(byId(refs.groups, account.groupId!)))?.members[String(named)];
-  if (!member || member.leftOn !== null) throw HttpError.badRequest("That person is not on this group's roster.");
-  return named;
+async function freeBoxes(tx: Tx, card: Card): Promise<number> {
+  const pending = await tx.query(
+    refs.postings().where("cardId", "==", card.id).where("status", "==", "pending"),
+  );
+  return Math.max(0, boxesRemaining(card) - pending.reduce((sum, row) => sum + row.days, 0));
+}
+
+function entry(card: Card, days: number, reference: string, data: NewPosting): Posting {
+  return {
+    id: bigId(),
+    reference,
+    cardId: card.id,
+    customerId: card.customerId,
+    collectorId: data.collectorId,
+    days,
+    dailyAmount: card.dailyAmount,
+    amount: days * card.dailyAmount,
+    method: data.method,
+    channel: data.channel,
+    postedAt: data.postedAt,
+    postedDay: data.postedAt.slice(0, 10),
+    syncedAt: now(),
+    status: "pending",
+    approvedBy: null,
+    note: text(data.note),
+  };
 }
 
 export async function post(data: NewPosting, actorId: number) {
@@ -49,61 +73,53 @@ export async function post(data: NewPosting, actorId: number) {
     throw HttpError.badRequest("That reference is not valid.");
   }
   return transaction(async (tx) => {
-    if (!isId(data.accountId)) throw HttpError.badRequest("Choose which account the money is going into.");
-    const account = await lockAccount(tx, data.accountId);
-    if (account.status !== "active" && account.status !== "matured") {
-      throw HttpError.badRequest("That account is closed, so nothing can be paid into it.");
-    }
-    if (!Number.isSafeInteger(data.amount) || data.amount < 1) {
-      throw HttpError.badRequest("Enter the amount collected.");
-    }
+    if (!isId(data.cardId)) throw HttpError.badRequest("Choose which card the money is going on.");
 
+    // Before anything else: the same reference twice is the same collection, re-sent.
     if (data.reference !== null) {
       const existing = await tx.get(refs.postings().doc(data.reference));
-      if (existing) return { id: existing.id, reference: existing.reference, duplicate: true };
+      if (existing) return { id: existing.id, reference: existing.reference, days: existing.days, duplicate: true };
     }
-    const reference = data.reference ?? newReference("SAV", data.postedAt);
 
-    const customerId = await payer(tx, account, data.customerId);
+    const card = await lockCard(tx, data.cardId);
+    if (card.status !== "active") throw HttpError.badRequest("That card is closed, so nothing can go on it.");
+
+    const days = Math.trunc(Number(data.days));
+    if (!Number.isSafeInteger(days) || days < 1) throw HttpError.badRequest("Say how many days this covers.");
+    if (days > card.cycleDays) {
+      throw HttpError.badRequest(`A saver can pay up to ${card.cycleDays} days at a time.`);
+    }
+    const free = await freeBoxes(tx, card);
+    if (free < 1) throw HttpError.conflict("That card is full and waiting on approval.");
+
     await mustExist(tx, byId(refs.staff, data.collectorId));
-    const customer = customerId === null ? null : await tx.get(byId(refs.customers, customerId));
-    const holder = account.customerId !== null
-      ? customer?.fullName
-      : (await tx.get(byId(refs.groups, account.groupId!)))?.name;
+    const reference = data.reference ?? newReference("SAV", data.postedAt);
+    const { onThisCard, spill } = split(free, days);
 
-    const id = bigId();
-    tx.create(refs.postings().doc(reference), {
-      id,
-      reference,
-      accountId: account.id,
-      productId: account.productId,
-      customerId,
-      groupId: account.groupId,
-      collectorId: data.collectorId,
-      amount: data.amount,
-      method: data.method,
-      channel: data.channel,
-      postedAt: data.postedAt,
-      postedDay: data.postedAt.slice(0, 10),
-      syncedAt: now(),
-      status: "pending",
-      approvedBy: null,
-      note: text(data.note),
-    });
-
-    if (!account.lastPaidAt || data.postedAt > account.lastPaidAt) {
-      tx.update(byId(refs.accounts, account.id), { lastPaidAt: data.postedAt });
+    const postings = [entry(card, onThisCard, reference, data)];
+    if (spill > 0) {
+      // The card will fill up, so the one that follows it opens now and takes the rest.
+      const next = await rollForSpillWithin(tx, card, actorId);
+      postings.push(entry(next, spill, SPILL(reference), data));
     }
+    for (const posting of postings) tx.create(refs.postings().doc(posting.reference), posting);
+
+    if (!card.lastPaidAt || data.postedAt > card.lastPaidAt) {
+      tx.update(byId(refs.cards, card.id), { lastPaidAt: data.postedAt });
+    }
+    const customer = await tx.get(byId(refs.customers, card.customerId));
     if (customer && (!customer.lastPostedAt || data.postedAt > customer.lastPostedAt)) {
       tx.update(byId(refs.customers, customer.id), { lastPostedAt: data.postedAt });
     }
-    tx.audit(actorId, "posting.create", `posting:${id}`, {
+
+    tx.audit(actorId, "posting.create", `posting:${postings[0].id}`, {
       reference,
-      amount: data.amount,
-      account: account.accountNo,
-      holder: holder ?? "",
+      days,
+      amount: days * card.dailyAmount,
+      card: card.cardNo,
+      spilled: spill,
     });
-    return { id, reference, duplicate: false };
+    return { id: postings[0].id, reference, days: onThisCard, spill, duplicate: false };
   });
 }
 
@@ -120,26 +136,32 @@ export async function approve(postingId: number, actorId: number): Promise<void>
     if (posting.status === "reversed") {
       throw HttpError.conflict("That posting was reversed. Post a new collection instead.");
     }
-    const account = await lockAccount(tx, posting.accountId);
-    const balance = account.balance + posting.amount;
+    // By id, never by query: a query inside a transaction sees only what is already saved, so
+    // two approvals racing on the same card could both read the same day count.
+    const card = await lockCard(tx, posting.cardId);
+    const daysPaid = card.daysPaid + posting.days;
+    if (daysPaid > card.cycleDays) {
+      throw HttpError.conflict(
+        `Card ${card.cardNo} only has ${boxesRemaining(card)} days left. Decline this posting and take it again.`,
+      );
+    }
 
     tx.update(refs.postings().doc(posting.reference), { status: "approved", approvedBy: actorId });
-    tx.update(byId(refs.accounts, account.id), withBalance(account, balance));
-    tx.audit(actorId, "posting.approve", `posting:${postingId}`, { reference: posting.reference });
+    tx.update(byId(refs.cards, card.id), { daysPaid, updatedAt: now() });
+    tx.audit(actorId, "posting.approve", `posting:${postingId}`, { reference: posting.reference, days: posting.days });
 
-    // A "we got your savings" note to the payer named on the posting, if anyone was.
-    if (posting.customerId === null) return;
+    if (daysPaid === card.cycleDays) await completeWithin(tx, { ...card, daysPaid }, actorId);
+
     const customer = await tx.get(byId(refs.customers, posting.customerId));
     if (!customer) return;
-    const product = (await tx.get(byId(refs.products, account.productId)))!;
     queueEmail(tx, { audience: `customer:${customer.id}`, to: customer.email, actorId }, () =>
-      savingPosted(customer.fullName, posting.amount, product.name, balance),
+      savingPosted(customer.fullName, posting.amount, card.cardNo, posting.days, card.cycleDays - daysPaid),
     );
   });
 }
 
 /** The newest posting still standing, ignoring the one being taken away. */
-async function latestWithout(tx: Tx, field: "accountId" | "customerId", value: number, reference: string) {
+async function latestWithout(tx: Tx, field: "cardId" | "customerId", value: number, reference: string) {
   const rows = await tx.query(
     refs.postings()
       .where(field, "==", value)
@@ -150,23 +172,29 @@ async function latestWithout(tx: Tx, field: "accountId" | "customerId", value: n
   return rows.find((row) => row.reference !== reference)?.postedAt ?? null;
 }
 
-/** Marks a posting reversed, taking the money back off if it had been added. */
+/** Marks a posting reversed, emptying its boxes again if they had been filled. */
 async function takeBack(tx: Tx, posting: Posting, actorId: number, note: string | null): Promise<void> {
-  const account = await lockAccount(tx, posting.accountId);
-  const lastPaidAt = await latestWithout(tx, "accountId", account.id, posting.reference);
-  const customer = posting.customerId === null ? null : await tx.get(byId(refs.customers, posting.customerId));
-  const lastPostedAt = customer
-    ? await latestWithout(tx, "customerId", customer.id, posting.reference)
-    : null;
+  const card = await lockCard(tx, posting.cardId);
+  // Unwinding a completed card would mean giving back a day the co-op has earned and undoing
+  // a card that may already hold money. The office corrects that with a fresh entry instead.
+  if (posting.status === "approved" && card.status !== "active") {
+    throw HttpError.conflict(
+      `Card ${card.cardNo} has already finished its cycle, so this posting cannot be taken back.`,
+    );
+  }
+  const lastPaidAt = await latestWithout(tx, "cardId", card.id, posting.reference);
+  const customer = await tx.get(byId(refs.customers, posting.customerId));
+  const lastPostedAt = customer ? await latestWithout(tx, "customerId", customer.id, posting.reference) : null;
 
   tx.update(refs.postings().doc(posting.reference), {
     status: "reversed",
     approvedBy: actorId,
     note: note ?? posting.note,
   });
-  tx.update(byId(refs.accounts, account.id), {
+  tx.update(byId(refs.cards, card.id), {
     lastPaidAt,
-    ...(posting.status === "approved" ? withBalance(account, Math.max(0, account.balance - posting.amount)) : {}),
+    updatedAt: now(),
+    ...(posting.status === "approved" ? { daysPaid: Math.max(0, card.daysPaid - posting.days) } : {}),
   });
   if (customer) tx.update(byId(refs.customers, customer.id), { lastPostedAt });
 }
@@ -183,7 +211,7 @@ export async function decline(postingId: number, actorId: number, note: string |
   });
 }
 
-/** Takes an approved posting back off the account. The record stays, marked reversed. */
+/** Takes an approved posting back off the card. The record stays, marked reversed. */
 export async function reverse(postingId: number, actorId: number, note: string | null): Promise<void> {
   const kept = text(note);
   await transaction(async (tx) => {
