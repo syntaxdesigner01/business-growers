@@ -43,9 +43,14 @@ function wrap(authorise: (request: NextRequest) => Promise<unknown>, handler: Ha
   };
 }
 
+/**
+ * APP_DEBUG=1 sends the real error back to the caller, which the browser console prints.
+ * It works in production too, because a live site is sometimes the only place a fault appears —
+ * so it is a deliberate switch to turn off again, not a setting to leave on.
+ */
 function debugInfo(error: unknown): Record<string, unknown> {
   try {
-    if (env().APP_DEBUG !== "1" || env().VERCEL_ENV === "production") return {};
+    if (env().APP_DEBUG !== "1") return {};
   } catch {
     return {};
   }

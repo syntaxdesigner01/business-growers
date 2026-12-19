@@ -72,6 +72,9 @@ function unreachable(): ApiError {
 function failed(response: Response, payload: Json): ApiError {
   const error: ApiError = new Error(payload.error || "Something went wrong. Please try again.");
   error.status = response.status;
+  // The screen shows people a sentence they can act on; the real reason, when the server is
+  // willing to send one (APP_DEBUG), goes to the browser console for whoever is debugging.
+  if (payload.debug) console.error(`[bg-api] ${response.status} ${response.url}:`, payload.debug);
   return error;
 }
 

@@ -15,7 +15,9 @@
     "firebase:connect": "node scripts/firebase.mjs connect",
     "firebase:check": "node scripts/firebase.mjs check",
     "firebase:rules": "node scripts/firebase.mjs rules",
-    "seed": "node --env-file=.env.local scripts/seed.ts"
+    "seed": "node --env-file=.env.local scripts/seed.ts",
+    "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.ts",
+    "bootstrap:admin:live": "node --env-file=.env.local --env-file=.env.firebase.local scripts/bootstrap-admin.ts --force"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

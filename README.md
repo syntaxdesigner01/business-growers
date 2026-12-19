@@ -44,3 +44,22 @@ The seed data creates these accounts. **Change them before anything goes live.**
 | Collector | `/collector/login` | `ifunanya@businessgrowers.local` / PIN `1234` |
 
 Savers never sign in. The public site exists to win them over; the office reaches them by SMS and email.
+
+### Your own super admin
+
+The demo accounts are for the emulator only. To make a real one, put the details in `.env.local`:
+
+```
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=something-long
+ADMIN_NAME=Your Name
+ADMIN_PHONE=            # optional
+```
+
+Then `npm run bootstrap:admin`, and sign in at `/staff/login`. That writes to the emulator. For the
+real project, run `npm run firebase:connect` first (see `docs/project_guide.md`) and then
+`npm run bootstrap:admin:live` — it reads the service account from `.env.firebase.local` and
+ignores `FIRESTORE_EMULATOR_HOST`. It names the project before writing, so you can check.
+Running it again resets that account's password and signs out its open sessions, which is the way
+back in if the password is lost. The app itself never reads these settings, so you can clear them
+once you are in.

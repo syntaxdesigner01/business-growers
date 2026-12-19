@@ -24,15 +24,23 @@ export function db(): Firestore {
   return getFirestore();
 }
 
-export async function databaseStatus(): Promise<{ ok: boolean }> {
+export async function databaseStatus(): Promise<{ ok: boolean; error?: string }> {
   try {
     const read = db().collection("settings").limit(1).get();
     const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), 10000).unref());
     await Promise.race([read, timeout]);
     return { ok: true };
   } catch (error) {
-    // The detail goes to the log, never to the caller.
-    console.error("[bg-db]", error instanceof Error ? error.message : error);
-    return { ok: false };
+    const message = error instanceof Error ? error.message : String(error);
+    // The detail goes to the log, and to /health only while APP_DEBUG is on.
+    console.error("[bg-db]", message);
+    let debug = false;
+    try {
+      debug = env().APP_DEBUG === "1";
+    } catch {
+      // The settings are the problem; say so rather than hiding it behind a bare "not ok".
+      debug = true;
+    }
+    return debug ? { ok: false, error: message } : { ok: false };
   }
 }
