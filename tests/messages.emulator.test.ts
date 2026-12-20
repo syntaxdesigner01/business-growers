@@ -18,7 +18,7 @@ beforeAll(async () => {
   await fetch(`${base}/databases/(default)/documents`, { method: "DELETE" });
   await seed(db());
   office = await Browser.signIn("superadmin@businessgrowers.local", "super12345");
-  admin = await Browser.signIn("admin@businessgrowers.local", "admin12345");
+  admin = await Browser.signIn("admin@businessgrowers.local", "admin12345", "admin");
 });
 
 const mailed = () => vi.mocked(sendMail).mock.calls.at(-1)![2] as string;

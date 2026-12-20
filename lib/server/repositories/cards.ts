@@ -2,7 +2,7 @@ import "server-only";
 import { availableNow, boxesRemaining, commissionCharged, grossPaid, payableOnCompletion } from "../cards";
 import { postings } from "../data/refs";
 import { countBy, matches, sum, type Store } from "../data/store";
-import type { Card } from "../data/types";
+import { stands, type Card, type Posting } from "../data/types";
 import { isId } from "../validate";
 
 // What savers hold. Every row carries its daily amount, how many boxes are filled and what
@@ -123,7 +123,7 @@ export async function boxesOf(store: Store, id: number) {
   }[] = [];
   for (const doc of found.docs) {
     const p = doc.data();
-    if (p.status === "reversed") continue;
+    if (!stands(p.status)) continue;
     for (let i = 0; i < p.days && boxes.length < card.cycleDays; i += 1) {
       boxes.push({
         box: boxes.length + 1,
@@ -138,7 +138,22 @@ export async function boxesOf(store: Store, id: number) {
   while (boxes.length < card.cycleDays) {
     boxes.push({ box: boxes.length + 1, status: "empty", posting_id: null, reference: null, posted_at: null, collector: null });
   }
-  return { ...(await shape(store, card)), boxes };
+  // The same postings as a list, newest first — the boxes say which day, this says what was
+  // handed over and by whom. A reversal shows here but fills no box.
+  // Named `marked`, not `postings`: that name is the collection ref this function calls above.
+  const marked = found.docs
+    .map((doc) => doc.data() as Posting)
+    .sort((a, b) => b.postedAt.localeCompare(a.postedAt) || b.id - a.id)
+    .map((p) => ({
+      id: p.id,
+      reference: p.reference,
+      days: p.days,
+      amount: p.amount,
+      posted_at: p.postedAt,
+      status: p.status,
+      collector: staff.get(p.collectorId)?.fullName ?? null,
+    }));
+  return { ...(await shape(store, card)), boxes, postings: marked };
 }
 
 /** The cards a collector can mark, by saver, so the app can ask "which card?". */

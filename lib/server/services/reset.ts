@@ -12,7 +12,7 @@ import { pin as newPin } from "../ids";
 import { emailStaff } from "../mail/queue";
 import { adminResetLink, appUrl, collectorResetLink, pinConfirmed } from "../mail/templates";
 import { findStaff, findStaffByEmail, staffRef, type Staff } from "../staff/staff";
-import { signInKey } from "./sign-in";
+import { DOORS, signInKey } from "./sign-in";
 
 // Credential recovery. Two separate flows:
 //  - Admins: self-service — an emailed link to pick a new password.
@@ -70,7 +70,9 @@ export async function forgotAdminPassword(email: string): Promise<void> {
 
   await emailStaff(
     staff,
-    (secret) => adminResetLink(staff.fullName, `${appUrl("/staff/login")}?reset=${secret(token)}`),
+    // The link has to open the door this account actually signs in at: a super admin sent to
+    // the staff page would set a new password and then be refused by it.
+    (secret) => adminResetLink(staff.fullName, `${appUrl(DOORS[staff.role])}?reset=${secret(token)}`),
     staff.id,
   );
 }

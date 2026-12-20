@@ -180,4 +180,4 @@ if (result.reset) {
 }
 
 console.log(`${result.reset ? "Password reset for" : "Created"} super admin ${result.code} (${admin.email}).`);
-console.log("Sign in at /staff/login.");
+console.log("Sign in at /admin/login — the super admin door.");

@@ -111,7 +111,37 @@ const CARDS: { saver: number; daily: number; daysPaid: number; note?: string; ro
   { saver: 2, daily: 5000, daysPaid: 25 },
 ];
 
+/**
+ * Every collection the app owns. Seeding writes its own documents by id, so anything the app
+ * created since the last seed — a staff member added through the console, a card opened by hand —
+ * would survive while `counters` was reset underneath it, and the next record created would be
+ * handed an id that is already taken. So a seed empties these first: it is a reset, not a merge.
+ */
+const OWNED = [
+  "audit_log", "cards", "commissions", "counters", "customer_kyc", "customers", "loans", "markets",
+  "messages", "postings", "remittances", "role_permissions", "sessions", "settings", "staff",
+  "staff_kyc", "uniques", "withdrawals",
+];
+
+async function empty(db: Firestore): Promise<number> {
+  let removed = 0;
+  for (const collection of OWNED) {
+    // Pages of 300, because a batch takes 500 writes and a collection may hold far more.
+    for (;;) {
+      const page = await db.collection(collection).limit(300).get();
+      if (page.empty) break;
+      const batch = db.batch();
+      page.docs.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+      removed += page.size;
+      if (page.size < 300) break;
+    }
+  }
+  return removed;
+}
+
 export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> {
+  const cleared = await empty(db);
   const writes: [string, string, object][] = [];
   const put = (collection: string, id: string | number, document: object) =>
     writes.push([collection, String(id), document]);
@@ -347,6 +377,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   });
 
   // ---- loans ----
+  const REPAID = 26_000; // the one repayment recorded against the running loan below
   const loans = [
     { id: 1, kind: "micro_credit", customer: 2, amount: 150_000, rate: 4, term: 6, status: "active" },
     { id: 2, kind: "business_goal", customer: 8, amount: 400_000, rate: 50, term: 12, status: "pending" },
@@ -364,7 +395,10 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       itemDescription: l.kind === "business_goal" ? "Deep freezer" : null,
       itemCost: l.kind === "business_goal" ? 400_000 : null,
       status: l.status,
-      balance: l.status === "active" ? l.amount + Math.round((l.amount * l.rate) / 100) : 0,
+      // What is still owed: principal plus the flat interest, less what has come back. The
+      // repayment below has to come off here too, or the books show a loan nobody has repaid
+      // sitting beside a repayment that never happened.
+      balance: l.status === "active" ? l.amount + Math.round((l.amount * l.rate) / 100) - REPAID : 0,
       createdBy: 2,
       decidedBy: l.status === "active" ? 1 : null,
       decidedAt: l.status === "active" ? stamp : null,
@@ -431,10 +465,15 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   put("settings", "office_email", { value: "[email address]" });
   put("settings", "office_phone", { value: "[Phone number]" });
 
+  // Every counter the services allocate from. One left out means the next record created
+  // through the app starts from 1 and lands on top of a seeded one — tests/counters.test.ts
+  // fails if this list and the code ever drift apart.
   const counters: Record<string, number> = {
     cards: cardId,
     card_numbers: cardNo,
     customers: SAVERS.length,
+    customer_codes: SAVERS.length,
+    markets: MARKETS.length,
     staff: STAFF.length,
     staff_codes: STAFF.length,
     loans: loans.length,
@@ -456,5 +495,5 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     }
   }
   if (pending > 0) await batch.commit();
-  return `Seeded ${writes.length} documents: ${SAVERS.length} savers, ${cardId} cards, as at ${asOf}.`;
+  return `Cleared ${cleared} documents, seeded ${writes.length}: ${SAVERS.length} savers, ${cardId} cards, as at ${asOf}.`;
 }

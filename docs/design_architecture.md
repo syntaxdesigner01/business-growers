@@ -112,7 +112,31 @@ All values below are the ones actually used across the views.
 | `red` | `#B42318` | Declined, far behind, suspend/delete |
 | `black` | `#262626` | Staff chart's "collected" bars (the client asked to keep black + orange there) |
 
-The client has moved the brand to **black, gold & white** (tokens in `base.css` `:root`: gold `#E3B93C`, black `#0D0D0D`, ink `#1A1205`). The public pages and sign-in pages are done; the tables above still describe the green used by Admin and Collector until they are migrated. Image overlays are green (`rgba(14,94,63,…)`), not black.
+The brand is **black, gold & white** (tokens in `base.css` `:root`: gold `#E3B93C`, black
+`#0D0D0D`, ink `#1A1205`). **Admin and Collector were migrated in phase 2 (M10)**, so the green
+table above is history — kept only to explain what the old hexes meant. What each role became:
+
+| Was (green) | Is now | Role |
+|---|---|---|
+| `#0E5E3F` | `#9A7410` deep gold | brand colour as text or accent on a light ground |
+| `#1C8236` | `#E3B93C` gold | primary button — **with `#1A1205` ink on it, never white** |
+| `#1F8A3B` | `#9A7410` | links, active nav text |
+| `#3DB54A` | `#F0C94D` | bright accent, chart fills |
+| `#E3F4E6` | `#FBF3D9` soft | chips, icon tiles |
+| `#CFE8D6` | `#EBD99A` line | borders on tinted surfaces |
+| `#F4FBF5` `#F4F7F5` `#EEF2EF` | `#FAF7EE` cream | app backgrounds |
+| `#0B1F3A` navy | `#1A1205` ink | headings and body text |
+| `rgba(14,94,63,…)` | `rgba(26,18,5,…)` | image overlays |
+
+Two rules that are easy to get wrong:
+
+- **Gold is a light colour.** Anything gold as a background takes ink text. A selected chip or
+  pill is therefore *ink with cream text*, not gold with white — deep gold behind white reaches
+  only 4.3:1, which fails AA at 14px.
+- **The `zd-h*` names did not change, only their values.** Those names are a hash of their own
+  declarations, so strictly they drift once a colour moves; there is no generator in the repo and
+  they are hand-maintained already, so renaming thousands of classes would have bought nothing.
+  Treat the name as an opaque id from here on.
 
 ### Type
 

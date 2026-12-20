@@ -138,7 +138,7 @@ function send(method: string, path: string, body?: unknown, params?: Record<stri
       // A session that timed out: take the user back to the right sign-in page. A failed login
       // is also a 401, but it is bad credentials, not an expired session.
       if (response.status === 401 && path.indexOf("/api/login/") !== 0) {
-        const login = ZD.loginPath || document.body.dataset.login || "/staff/login";
+        const login = ZD.loginPath || document.body.dataset.login || lastDoor();
         if (location.pathname !== login) location.href = login;
       }
       throw failed(response, payload);
@@ -165,9 +165,10 @@ function withSession(method: string, path: string, body?: unknown, params?: Reco
 // reference generated on the device, then pushed to POST /api/sync later. The server keys on
 // that reference, so sending a batch twice is harmless.
 
-// A fresh store name for the account-based posting shape, so an old queued row (customer_id and
-// days_covered, no account_id) is never resurrected to fail at sync with a confusing error.
-const DB_NAME = "zion-delight-v2";
+// A fresh store name every time the queued shape changes, so a row written by an older build is
+// never resurrected to fail at sync. v3 carries {card_id, days}; v2 carried {account_id, amount},
+// which the server now refuses by name rather than guessing how many boxes it meant.
+const DB_NAME = "zion-delight-v3";
 const STORE = "postings";
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -206,7 +207,7 @@ function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequ
     .catch(() => null);
 }
 
-const LOCAL_KEY = "zd-queue-v2";
+const LOCAL_KEY = "zd-queue-v3";
 
 function localRows(): Json[] {
   try {
@@ -293,9 +294,39 @@ const queue = {
   },
 };
 
+/**
+ * Three doors now — the super admin's, the office's and the collector's — and a signed-out
+ * visitor to /admin cannot be told apart until they sign in. So the browser remembers the door
+ * that last worked on this device and goes back to it. A first-ever visit gets the staff door,
+ * which is the common case and the one that offers links to the other two.
+ */
+const DOOR_KEY = "bg-door";
+const DOORS = ["/admin/login", "/staff/login", "/collector/login"];
+
+function lastDoor(): string {
+  try {
+    const kept = window.localStorage.getItem(DOOR_KEY);
+    return kept && DOORS.indexOf(kept) !== -1 ? kept : "/staff/login";
+  } catch {
+    // Private mode, or storage turned off. The default is a working answer, not an error.
+    return "/staff/login";
+  }
+}
+
 export const ZD = {
   /** Where a signed-out visitor goes when a call comes back 401. Each page sets its own. */
   loginPath: "",
+
+  /** Called once a sign-in has actually succeeded, never on a failed attempt. */
+  rememberDoor(path: string): void {
+    try {
+      if (DOORS.indexOf(path) !== -1) window.localStorage.setItem(DOOR_KEY, path);
+    } catch {
+      // Not being able to remember is not worth failing a sign-in over.
+    }
+  },
+
+  lastDoor,
 
   session,
 
@@ -324,6 +355,13 @@ export const ZD = {
   },
 
   /** ₦12,400 — money is whole naira everywhere. */
+  /**
+   * Whether a posting still counts towards a card, a round or a total. Mirrors `stands` in
+   * lib/server/data/types.ts — a declined posting (the money never came) and a reversed one
+   * (an approved entry taken back) both stop counting, and neither is ever deleted.
+   */
+  stands: (status: unknown) => status === "pending" || status === "approved",
+
   money: (naira: unknown) => "₦" + Math.round(Number(naira) || 0).toLocaleString("en-NG"),
 
   /** ₦1.2m / ₦94k — for chart labels and tight cards. */

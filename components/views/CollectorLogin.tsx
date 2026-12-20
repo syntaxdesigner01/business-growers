@@ -37,8 +37,8 @@ class Component extends DCLogic {
  return;
  }
  this.setState({ busy: true, error: '' });
- ZD.login(admin ? 'admin' : 'collector', body)
- .then((data) => { location.href = data.redirect; })
+ ZD.login('collector', body)
+ .then((data) => { ZD.rememberDoor(location.pathname); location.href = data.redirect; })
  .catch((e) => this.setState({ busy: false, error: e.message, pin: admin ? s.pin : ['', '', '', ''] }));
  }
  renderVals() {
@@ -139,8 +139,9 @@ export default createView(Component, (v) => (
 <div className="zd-hc53de75"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"></path>
 <path d="m9 12 2 2 4-4"></path></svg>
 <span>{`${S(v.secureNote)}`}</span></div>
-<p className="zd-hb181e8c">{"Office staff? "}
-<a className="zd-fw-600" href="/staff/login">{"Sign in here"}</a></p></form></>) : null}
+<p className="zd-hb181e8c">{"Office admin? "}
+<a className="zd-fw-600" href="/staff/login">{"Sign in here"}</a>{" · Super admin? "}
+<a className="zd-fw-600" href="/admin/login">{"Sign in here"}</a></p></form></>) : null}
 {" "}
 {T(v.isConfirmReset) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>

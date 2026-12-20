@@ -161,14 +161,21 @@ export class DCLogic extends React.Component<Any, Any> {
 
 /**
  * Wraps a screen's logic class and template into the component a page renders. `login` is where a
- * signed-out visitor is sent when the server answers 401.
+ * signed-out visitor is sent when the server answers 401 — a starting point only. A screen that
+ * learns who is signed in may set `ZD.loginPath` itself afterwards (the console does, once it
+ * knows whether this is the super admin), so this is applied on the first render and not on
+ * every one, which would undo it.
  */
 export function createView(Component: ComponentType<Any> & { template?: unknown }, template: (v: Any) => ReactNode, login?: string) {
   Component.template = template;
   return function View() {
     const ref = useRef<Any>(null);
     const [, tick] = useReducer((n: number) => n + 1, 0);
-    if (login) ZD.loginPath = login;
+    const applied = useRef(false);
+    if (login && !applied.current) {
+      applied.current = true;
+      ZD.loginPath = login;
+    }
     useEffect(() => {
       const instance = ref.current;
       if (instance) instance.__notify = tick;

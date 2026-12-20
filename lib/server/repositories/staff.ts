@@ -1,7 +1,7 @@
 import "server-only";
 import { postings } from "../data/refs";
 import { compareText, type Store } from "../data/store";
-import type { Staff } from "../data/types";
+import { stands, type Staff } from "../data/types";
 import { isId } from "../validate";
 
 const ROLE_ORDER = ["super_admin", "admin", "collector"];
@@ -56,7 +56,7 @@ export async function collectorPerformance(store: Store, date: string) {
   const paid = new Map<number, Set<number>>();
   for (const doc of day.docs) {
     const posting = doc.data();
-    if (posting.status === "reversed") continue;
+    if (!stands(posting.status)) continue;
     collected.set(posting.collectorId, (collected.get(posting.collectorId) ?? 0) + posting.amount);
     if (posting.customerId !== null) {
       paid.set(posting.collectorId, (paid.get(posting.collectorId) ?? new Set()).add(posting.customerId));

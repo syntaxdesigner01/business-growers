@@ -1,5 +1,6 @@
 import "server-only";
 import { availableNow } from "../cards";
+import { flat } from "../interest";
 import { countBy, sum, type Store } from "../data/store";
 import type { Loan, Remittance, Withdrawal } from "../data/types";
 import { instant, today } from "../time";
@@ -182,6 +183,30 @@ export async function loanCounts(store: Store): Promise<Record<string, number>> 
 
 export const loansOutstanding = async (store: Store) =>
   sum((await store.loans()).filter((l) => l.status === "active"), (l) => l.balance);
+
+/** A loan that money actually went out on. A draft or a declined application is not lending. */
+const LENT = ["active", "repaid", "defaulted"];
+
+/**
+ * The lending side of the books. `charged` is the interest written onto a loan when it was
+ * disbursed — what the co-op stands to earn on it. `repaid` is what has actually come back,
+ * principal and interest together: the repayment ledger does not split them, so neither does
+ * this. Anything that reads as earnings must come from `commissions`, which is unambiguous.
+ */
+export async function lending(store: Store) {
+  const loans = (await store.loans()).filter((l) => LENT.includes(l.status));
+  const repaid = loans.filter((l) => l.status === "repaid");
+  return {
+    lent: sum(loans, (l) => l.amount),
+    lent_count: loans.length,
+    charged: sum(loans, (l) => flat(l.amount, l.interestRate)),
+    repaid_back: sum(loans, (l) => sum(l.repayments, (r) => r.amount)),
+    repaid_count: repaid.length,
+    active_count: loans.filter((l) => l.status === "active").length,
+    defaulted_count: loans.filter((l) => l.status === "defaulted").length,
+    outstanding: sum(loans.filter((l) => l.status === "active"), (l) => l.balance),
+  };
+}
 
 /** Which of the 7 KYC parts are complete, for the progress panel. */
 export function kycProgress(kyc: Loan["kyc"]) {

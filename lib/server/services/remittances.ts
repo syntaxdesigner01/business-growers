@@ -1,7 +1,7 @@
 import "server-only";
 import { HttpError } from "../api/errors";
 import * as refs from "../data/refs";
-import type { Method, RemittanceStatus } from "../data/types";
+import { stands, type Method, type RemittanceStatus } from "../data/types";
 import { transaction } from "../data/tx";
 import { reference } from "../ids";
 import { isDate, now, today } from "../time";
@@ -34,7 +34,7 @@ export async function handIn(
     const round = await tx.query(
       refs.postings().where("collectorId", "==", collectorId).where("postedDay", "==", roundDate),
     );
-    const expected = round.reduce((total, p) => total + (p.status === "reversed" ? 0 : p.amount), 0);
+    const expected = round.reduce((total, p) => total + (stands(p.status) ? p.amount : 0), 0);
 
     const id = await tx.next("remittances");
     const ref = reference("REM", roundDate);

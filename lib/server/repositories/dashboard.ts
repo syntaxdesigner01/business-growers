@@ -5,7 +5,7 @@ import type { Store } from "../data/store";
 import { addDays, dayLabel, monthLabel, shiftMonth, today, weekday } from "../time";
 import { cardCounts, commissionTotal, heldTotal, listCards } from "./cards";
 import { customerCounts } from "./customers";
-import { loanCounts, loansOutstanding, paidThisMonth, pendingRemittances, withdrawalCounts } from "./money";
+import { lending, loanCounts, loansOutstanding, owedToSavers, paidThisMonth, pendingRemittances, withdrawalCounts } from "./money";
 import { listPostings, pendingCount, totalBetween, totalFor } from "./postings";
 import { collectorPerformance } from "./staff";
 
@@ -52,6 +52,25 @@ export async function summary(store: Store, range: Range) {
       /** What the co-op has earned this month: one day for each card that finished or was taken. */
       commission_month: (await commissionTotal(store, date.slice(0, 7))).amount,
       loans_out: await loansOutstanding(store),
+    },
+    /**
+     * The books. The co-op's own money is the day it keeps on each card — that is the whole of
+     * its income from savings, and `commissions` records every one. Everything else here is
+     * either money it is holding for savers (not income) or money it has lent and expects back.
+     *
+     * There is no "profit" figure, and that is deliberate: nothing in the system records an
+     * expense — no salaries, rent or bad debt — so a profit line would just be income wearing a
+     * different name, and would be believed.
+     */
+    books: {
+      kept_month: await commissionTotal(store, date.slice(0, 7)),
+      kept_all: await commissionTotal(store),
+      collected_month: await totalBetween(`${date.slice(0, 7)}-01`, date),
+      paid_out_month: await paidThisMonth(store),
+      held_for_savers: await heldTotal(store),
+      owed_to_savers: await owedToSavers(store),
+      waiting_to_collect: (await listCards(store, { status: "completed" })).length,
+      lending: await lending(store),
     },
     counts: {
       customers: await customerCounts(store),

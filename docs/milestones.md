@@ -173,7 +173,7 @@ seeded `daysPaid: 30` card produces a roll, one commission entry and a successor
 
 ## Phase 2 — the console: cards, and the black/gold brand
 
-### [ ] M8 — Strip what no longer exists
+### [x] M8 — Strip what no longer exists
 - [ ] `Admin.tsx`: Settings → Products, Settings → Basket setup, Transactions → Food packages,
       Users → Groups, the profile basket card, the "fixed deposit" copy — state, fetches and
       markup, not just the menu entries
@@ -183,9 +183,26 @@ seeded `daysPaid: 30` card produces a roll, one commission entry and a successor
 **Done when:** the console compiles and every remaining menu item opens without hitting a
 dead endpoint. Menu reads: Dashboard · Users (Overview, Customers, Staff, Onboarding, Cards) ·
 Transactions (Overview, Posting ledger, Withdrawals, Marketer remittance) · Loans ·
-Communication · Settings (Overview, Roles, Staff, Markets, General).
+Communication · Settings (Overview, Roles, Staff, Markets).
+**Status: done.** 972 lines removed, 57 added. `scripts/smoke.mjs` all clear at 390px and
+1440px; `scripts/sections.mjs` (new) walks all 19 console sections clean. 74 unit and 102
+emulator tests pass.
 
-### [ ] M9 — Rebuild the sections that change shape
+*Found by testing, not by the compiler:*
+- A **`groups is not defined`** exception on every console load — a hub tile still referenced
+  the deleted list. The build compiled it happily; `smoke.mjs` caught it.
+- Deleting the food-packages markup **also deleted the whole communication composer**, which
+  sits between two sections without a `v.v?.<section>` gate of its own, so "delete up to the
+  next gate" ran straight through it. Restored. SMS and Email render again.
+
+*Added:* `scripts/sections.mjs`, which opens every section and fails on console errors, 4xx
+responses or a section that renders almost nothing. Both bugs above would have reached the
+live site without it.
+
+*Left for M9:* Users → Cards still reads the dead `accounts` shape, so it shows an empty
+table. It is the first thing M9 rebuilds.
+
+### [x] M9 — Rebuild the sections that change shape
 - [ ] **Cards** (was Accounts) — daily amount, days paid, boxes left, commission due, net
       available; the open form collapses to one daily amount field; Roll over button gone
 - [ ] **The 31-box strip** from `GET /cards/:id/boxes` — the screen that matches the paper
@@ -200,8 +217,27 @@ Communication · Settings (Overview, Roles, Staff, Markets, General).
 
 **Done when:** a card opens to a correct box strip, posting 5 days shows 5 × daily amount, and
 posting across the boundary rolls the card and shows the spill.
+**Status: done.** Verified against the seeded data in a real browser:
 
-### [ ] M10 — The brand migration
+| | |
+|---|---|
+| Cards screen | 22 rows, ₦468,900 held, 21 running, ₦200 kept; "Finishing soon" lists 2 |
+| Box strip | BG-K-0001 — 31 boxes, 30 filled, 1 empty, each naming its collector and date, with 7 postings listed under it |
+| Collector round | target **₦13,700** — the daily amounts on the round, not the collector's own figure |
+| Days stepper | 1 day = ₦200 · 5 days = ₦1,000 · 40 days refused with "Up to 31 days at a time" |
+| A real collection | 3 days queued in `zion-delight-v3`, synced, stored as `days: 3, dailyAmount: 200, amount: 600` |
+
+74 unit tests, 102 emulator tests, `smoke.mjs` all clear, `sections.mjs` clean but for the
+Loan book warning parked in `concerns.md`.
+
+*Fixed on the way past:* the collector app built an error message for every failure and
+rendered it nowhere — a failed collection looked like nothing at all. It shows now.
+
+*Caught by testing:* the box-strip endpoint's posting list was first written as
+`const postings`, which shadows the collection ref the same function calls three lines above —
+a temporal dead zone error that surfaced only as a failed request, never as a stack trace.
+
+### [x] M10 — The brand migration
 - [ ] Console palette as custom properties in `Admin.css` / `Collector.css`, mapped to the
       landing page's gold/black/cream (`site.css`, `base.css` `:root`)
 - [ ] The ~10 green/navy hexes replaced with `var(--…)`; the TSX colour maps
@@ -211,12 +247,114 @@ posting across the boundary rolls the card and shows the spill.
 
 **Done when:** grep finds none of the old hexes in `Admin.css` or `Collector.css`, and the
 console reads as the same brand as the landing page. Fonts do not change.
+**Status: done.** No colour with a green bias remains in either stylesheet or either view —
+checked by channel (green above red and blue), not against a list, which is what caught the
+near-neutral tints a list would have missed. 74 unit, 102 emulator tests, smoke all clear.
 
-### [ ] M11 — The logo
+*Done rule-aware, not as a find-and-replace.* A green behind white text is a primary surface:
+those 37 rules became **gold with ink text**, because gold is light and white on it does not
+carry. A blind hex swap would have produced white-on-gold everywhere.
+
+*Fixed while looking at it:* the card dialogs had borrowed `zd-h029b413` — which is the **danger
+alert** style, red on pink. The box strip was rendering as an error panel. There is now a plain
+`.zd-dialog`, and the modal scrim's navy went to ink.
+
+*Decided here:* a selected chip or pill is **ink with cream text**, not gold with white. Deep
+gold behind white is 4.3:1, which fails AA at 14px. Recorded in `design_architecture.md`, whose
+green token table is now marked as history with a was/is mapping beside it.
+
+### [x] M11 — The logo
 - [ ] Sidebar and collector point at `/assets/img/site/logo.png`
 - [ ] A correctly sized asset rather than the 80–104px site lock-up squashed into a 38px box
 
 **Done when:** the console header matches the landing page's mark.
+**Status: done.** The sidebar, the collector's side nav and phone header, and the email preview
+all load `/assets/img/site/logo.png`. Every box that holds a mark gained `object-fit: contain`
+and a little width, so the 410×360 lock-up is never stretched.
+
+*Pre-existing bug fixed here:* both sign-in pages had been holding the same 410×360 image in a
+**40×40 square** since they were written. Squashed all along, on the two pages a new saver and
+every staff member sees first.
+
+### [x] M12 — A door each: super admin, staff, collector
+
+Today `/staff/login` is the one office door: super admin and admin sign in through it, and
+`/collector/login` is the collector's. The client wants the owner's door separate from the
+staff's, so an admin never sees the super admin's sign-in and vice versa.
+
+- [x] `/admin/login` — the **super admin** only. The account `bootstrap-admin` creates signs in
+      here. A non-super-admin who gets in is refused by role, not just redirected.
+- [x] `/staff/login` — **admins**. Keeps its URL, so nothing already bookmarked breaks.
+- [x] `/collector/login` — unchanged.
+- [x] `lib/server/pages.ts` — `requireRole` sends each role to its own door, and
+      `ZD.loginPath` (the browser's 401 handler) follows the same rule.
+- [x] `lib/server/api/sign-in.ts` / `app/api/login/*` — a third sign-in route, or one route that
+      checks the role matches the door it came through.
+- [x] `scripts/bootstrap-admin.ts`, `README.md`, `docs/context.md` — "sign in at /staff/login"
+      becomes "/admin/login" for the super admin.
+- [x] `scripts/smoke.mjs` — a third door to walk.
+
+**Done when:** a super admin signing in at `/staff/login` is turned away and told where to go,
+an admin at `/admin/login` likewise, and each lands on `/admin`. The seeded demo sign-ins in
+the README still work from their new doors.
+
+**Why last:** it changes how everyone gets in. Doing it while the console is still being
+rebuilt would mean debugging two moving parts at once — and every earlier milestone needs a
+working sign-in to be checked at all.
+
+**Status: done.** `tests/doors.emulator.test.ts` covers three doors × three roles plus the
+disclosure case; 112 emulator and 74 unit tests pass; smoke, sections and guards all clear.
+Confirmed in a browser:
+
+| | |
+|---|---|
+| super admin at `/admin/login` | → `/admin` |
+| super admin at `/staff/login` | refused — *"That account signs in at /admin/login"* |
+| admin at `/staff/login` | → `/admin` |
+| admin at `/admin/login` | refused — *"That account signs in at /staff/login"* |
+| **wrong password** for the super admin at the staff door | *"That email and password do not match"* — **byte-identical** to an address nobody holds |
+| sign out | each role lands back at its own door |
+| signed-out `/admin` | the remembered door; a fresh device gets `/staff/login` |
+
+*Decided here:* the secret is checked **before** the door, so only someone who already has the
+password is ever told which door is theirs. A wrong password reads the same whether the account
+exists or not, which is what keeps the new message from being an account-existence oracle. The
+test asserts the two messages are equal rather than merely both failing.
+
+*Two bugs the tests caught, not the browser:*
+- The hash was first keyed to the **account's role**, so a collector's four-character PIN was
+  accepted as a *password* at an office door. It follows the **door** now: an office door asks
+  for a password, and a collector has none.
+- `createView` re-applied its `login` argument on **every render**, overwriting the precise door
+  the console sets once it knows who is signed in. A super admin's expired session would have
+  gone to the staff door and been refused. Applied once now.
+
+*Also fixed:* logout sent **everyone** to `/staff/login`, collectors included; and the
+password-reset email link did the same, so a super admin would have set a new password and then
+been turned away by the page they landed on. Both follow the role.
+
+---
+
+## After phase 2
+
+**Cards is a section of its own.** It sat under Users as a sub-tab; it is what the co-op does,
+so it is a top-level item between Users and Transactions, with its own icon, badge and hero. A
+section with no sub-tabs is now its own view generally — the rule Dashboard already followed —
+rather than Dashboard being special-cased.
+
+**A counter the seed never set.** Onboarding a saver worked, but the new saver was handed
+`BG-C-0001` — a code a seeded saver already had. `createCustomer` allocates from
+`counters/customer_codes`, which the M7 seed rewrite did not write, so it started from 1.
+`counters/markets` was missing too, and that one was worse: adding a market would have been
+handed id 1 and **overwritten Balogun Market**. `tests/counters.test.ts` now reads the counter
+names out of the services and out of the seed and fails if the two ever drift apart.
+
+---
+
+## Phase 2 is complete.
+
+The engine is the 31-day card, the console is built on it and wears the right brand, and each
+role has its own door.
 
 ---
 

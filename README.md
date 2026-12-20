@@ -19,6 +19,7 @@ npm run dev
 | What | Where |
 |---|---|
 | Website | http://localhost:3000 |
+| Super admin login → console | /admin/login → /admin |
 | Staff login → console | /staff/login → /admin |
 | Collector login → app | /collector/login → /collector |
 | Health | /health |
@@ -39,9 +40,12 @@ Stop the emulator with `npm run emulator:stop`.
 
 The seed data creates these accounts. **Change them before anything goes live.**
 
+**A door each.** A role may only sign in through its own; offered at another it is turned away
+and told where to go.
+
 | Who | Sign in at | Credentials |
 |---|---|---|
-| Super admin | `/staff/login` | `superadmin@businessgrowers.local` / `super12345` |
+| Super admin | `/admin/login` | `superadmin@businessgrowers.local` / `super12345` |
 | Admin | `/staff/login` | `admin@businessgrowers.local` / `admin12345` |
 | Collector | `/collector/login` | `ifunanya@businessgrowers.local` / PIN `1234` |
 
@@ -58,7 +62,7 @@ ADMIN_NAME=Your Name
 ADMIN_PHONE=            # optional
 ```
 
-Then `npm run bootstrap:admin`, and sign in at `/staff/login`. That writes to the emulator. For the
+Then `npm run bootstrap:admin`, and sign in at `/admin/login`. That writes to the emulator. For the
 real project, run `npm run firebase:connect` first (see `docs/project_guide.md`) and then
 `npm run bootstrap:admin:live` — it reads the service account from `.env.firebase.local` and
 ignores `FIRESTORE_EMULATOR_HOST`. It names the project before writing, so you can check.

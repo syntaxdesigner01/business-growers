@@ -2,10 +2,15 @@ import { NextRequest } from "next/server";
 import { expect } from "vitest";
 import { POST as loginAdmin } from "@/app/api/login/admin/route";
 import { POST as loginCollector } from "@/app/api/login/collector/route";
+import { POST as loginSuperAdmin } from "@/app/api/login/super-admin/route";
+import { POST as logoutRoute } from "@/app/api/logout/route";
 import { GET as session } from "@/app/api/session/route";
 import { dispatch } from "@/lib/server/api/routes";
 
 export type Handler = (request: NextRequest) => Promise<Response>;
+
+/** Which door. `true`/`false` are kept so older call sites still read sensibly. */
+export type Door = "super_admin" | "admin" | "collector" | boolean;
 
 export class Browser {
   cookies = new Map<string, string>();
@@ -34,6 +39,17 @@ export class Browser {
     return { status: response.status, ...json };
   }
 
+  /** Knocks on one sign-in door. Those are route files, so they are not in the dispatch table. */
+  door(kind: "super_admin" | "admin" | "collector", body: Record<string, string>) {
+    const handler = kind === "collector" ? loginCollector : kind === "admin" ? loginAdmin : loginSuperAdmin;
+    return this.send(handler as Handler, "POST", "/api/login", body);
+  }
+
+  /** Signs out. Another route file, so it does not go through the dispatch table either. */
+  signOut() {
+    return this.send(logoutRoute as Handler, "POST", "/api/logout");
+  }
+
   api(method: string, path: string, body?: unknown) {
     const segments = path.split("?")[0].slice(1).split("/");
     return this.send(async (request) => (await dispatch(request, segments))!, method, `/api${path}`, body);
@@ -48,16 +64,22 @@ export class Browser {
     return browser;
   }
 
-  static async signIn(email: string, secret: string, collector = false) {
+  /**
+   * Signs in through the door that role belongs to. There are three now, and a role offered at
+   * the wrong one is refused — so the caller says which, rather than this guessing.
+   */
+  static async signIn(email: string, secret: string, door: Door = "super_admin") {
+    const kind: Door = door === true ? "collector" : door === false ? "admin" : door;
+    const handler = kind === "collector" ? loginCollector : kind === "admin" ? loginAdmin : loginSuperAdmin;
     const browser = new Browser();
     await browser.send(session as Handler, "GET", "/api/session");
     const result = await browser.send(
-      (collector ? loginCollector : loginAdmin) as Handler,
+      handler as Handler,
       "POST",
       "/api/login",
-      collector ? { email, pin: secret } : { email, password: secret },
+      kind === "collector" ? { email, pin: secret } : { email, password: secret },
     );
-    expect(result.status).toBe(200);
+    expect(result.status, `${email} at the ${kind} door`).toBe(200);
     return browser;
   }
 }

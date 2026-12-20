@@ -46,6 +46,23 @@ deploy of this code. Without them the ledger 500s on its first read.
 
 ---
 
+## The Loan book renders a read-only field
+
+**Now:** opening Loans → Loan book logs *"You provided a `value` prop to a form field without
+an `onChange` handler. This will render a read-only field."* The control it names takes its
+value but can never be changed, so whatever it is meant to collect cannot be typed in.
+
+**Why it is here and not fixed:** it predates the card rebuild — the same warning appears on
+`main`, so it is not something phase 1 or M8 introduced. Fixing it under cover of a milestone
+about deleting dead sections would have hidden an unrelated change in that diff.
+
+**What closes it:** find the control in the loan-book markup of
+[Admin.tsx](../components/views/Admin.tsx), decide whether it is meant to be editable — give it
+an `onChange` — or genuinely read-only — give it `defaultValue`, or render it as text.
+`scripts/sections.mjs` reports it on every run until then.
+
+---
+
 ## Still open with the client
 
 These are in `context.md` too, repeated here so one file carries everything parked.
@@ -59,3 +76,29 @@ These are in `context.md` too, repeated here so one file carries everything park
   the co-op collects on Sundays at all.
 - **Dormancy, again.** Worth deciding before launch rather than after: with no expiry, a card
   abandoned at box 12 holds the co-op's day indefinitely and never shows up anywhere.
+
+---
+
+## Nothing imports savers or staff from a spreadsheet
+
+**Now:** there is no CSV import anywhere in the product — no route, no screen, no service. The
+only way a saver or a staff member is created is one at a time, through *Users → Onboarding* or
+*Settings → Staff management*.
+
+**Why:** it was never specified. The end-to-end run went looking for it on the strength of the
+office expecting it to exist, and found nothing to test.
+
+**What closes it:** four decisions, none of them technical:
+
+1. **Columns.** For savers, the onboarding form needs name, phone, market, collector and a daily
+   amount; for staff, name, phone, email, role, market and a daily target. A file is only as
+   useful as its narrowest required column.
+2. **Duplicates.** A phone number can belong to one saver and one staff member only (`uniques`
+   enforces it). Does a clashing row stop the whole file, or is it skipped and reported?
+3. **Pending or active.** An imported saver could arrive verified, like one the office adds, or
+   pending, like one a collector sends in. The second is safer and slower.
+4. **Cards.** Does a daily amount in the file open a card on import, or does the office still
+   open each one by hand? Opening cards in bulk puts money rules behind a spreadsheet.
+
+Until those are settled, an import would be a fast way to put bad records into a financial
+ledger that never hard-deletes anything.

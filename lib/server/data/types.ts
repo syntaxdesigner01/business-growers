@@ -5,7 +5,15 @@ import type { Role } from "../auth/types";
 export type StaffStatus = "pending" | "active" | "on_leave" | "suspended";
 export type CustomerStatus = "pending" | "active" | "paused" | "closed" | "declined";
 export type CardStatus = "active" | "completed" | "closed" | "cancelled";
-export type PostingStatus = "pending" | "approved" | "reversed";
+/**
+ * A posting is declined when the money never came, and reversed when an approved one is taken
+ * back off the card. Both leave the boxes empty, but they are different events and the ledger
+ * must not call one the other. Neither is ever deleted.
+ */
+export type PostingStatus = "pending" | "approved" | "declined" | "reversed";
+
+/** Whether a posting still counts towards a card, a round or a total. */
+export const stands = (status: PostingStatus) => status === "pending" || status === "approved";
 export type WithdrawalStatus = "pending" | "approved" | "declined" | "paid";
 export type RemittanceStatus = "pending" | "confirmed" | "short" | "disputed";
 export type LoanStatus = "draft" | "pending" | "approved" | "declined" | "active" | "repaid" | "defaulted";

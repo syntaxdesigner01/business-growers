@@ -2,7 +2,7 @@ import "server-only";
 import { HttpError } from "../api/errors";
 import { boxesRemaining, split } from "../cards";
 import * as refs from "../data/refs";
-import type { Card, Channel, Method, Posting } from "../data/types";
+import { stands, type Card, type Channel, type Method, type Posting } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
 import { bigId, reference as newReference } from "../ids";
 import { queueEmail } from "../mail/queue";
@@ -133,8 +133,12 @@ export async function approve(postingId: number, actorId: number): Promise<void>
   await transaction(async (tx) => {
     const posting = await lockPosting(tx, postingId);
     if (posting.status === "approved") return;
-    if (posting.status === "reversed") {
-      throw HttpError.conflict("That posting was reversed. Post a new collection instead.");
+    if (!stands(posting.status)) {
+      throw HttpError.conflict(
+        posting.status === "declined"
+          ? "That posting was declined. Post a new collection instead."
+          : "That posting was reversed. Post a new collection instead.",
+      );
     }
     // By id, never by query: a query inside a transaction sees only what is already saved, so
     // two approvals racing on the same card could both read the same day count.
@@ -172,8 +176,14 @@ async function latestWithout(tx: Tx, field: "cardId" | "customerId", value: numb
   return rows.find((row) => row.reference !== reference)?.postedAt ?? null;
 }
 
-/** Marks a posting reversed, emptying its boxes again if they had been filled. */
-async function takeBack(tx: Tx, posting: Posting, actorId: number, note: string | null): Promise<void> {
+/** Takes a posting off the card, emptying its boxes again if they had been filled. */
+async function takeBack(
+  tx: Tx,
+  posting: Posting,
+  outcome: "declined" | "reversed",
+  actorId: number,
+  note: string | null,
+): Promise<void> {
   const card = await lockCard(tx, posting.cardId);
   // Unwinding a completed card would mean giving back a day the co-op has earned and undoing
   // a card that may already hold money. The office corrects that with a fresh entry instead.
@@ -187,7 +197,7 @@ async function takeBack(tx: Tx, posting: Posting, actorId: number, note: string 
   const lastPostedAt = customer ? await latestWithout(tx, "customerId", customer.id, posting.reference) : null;
 
   tx.update(refs.postings().doc(posting.reference), {
-    status: "reversed",
+    status: outcome,
     approvedBy: actorId,
     note: note ?? posting.note,
   });
@@ -206,7 +216,7 @@ export async function decline(postingId: number, actorId: number, note: string |
     if (posting.status === "approved") {
       throw HttpError.conflict("That posting is already approved. Reverse it instead.");
     }
-    await takeBack(tx, posting, actorId, kept);
+    await takeBack(tx, posting, "declined", actorId, kept);
     tx.audit(actorId, "posting.decline", `posting:${postingId}`, { reference: posting.reference, note: kept });
   });
 }
@@ -217,7 +227,7 @@ export async function reverse(postingId: number, actorId: number, note: string |
   await transaction(async (tx) => {
     const posting = await lockPosting(tx, postingId);
     if (posting.status === "reversed") return;
-    await takeBack(tx, posting, actorId, kept);
+    await takeBack(tx, posting, "reversed", actorId, kept);
     tx.audit(actorId, "posting.reverse", `posting:${postingId}`, { reference: posting.reference, note: kept });
   });
 }

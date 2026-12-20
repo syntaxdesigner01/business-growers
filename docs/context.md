@@ -16,10 +16,11 @@ Business Growers is a thrift and credit co-operative for Lagos market people: tr
 | Person | Page(s) | Device |
 |---|---|---|
 | Public / would-be saver | `/`, `/about`, `/contact`, `/privacy` — one responsive page each | any |
-| Admin & Super admin | `/staff/login` → `/admin` | desktop |
+| Super admin | `/admin/login` → `/admin` | desktop |
+| Admin | `/staff/login` → `/admin` | desktop |
 | Collector | `/collector/login` → `/collector` — the same page on a phone or a desktop | mostly phone, often offline |
 
-**Super admin vs admin.** Super admin can do everything, including staff management, roles & permissions, loan approval and settings. An admin runs the day-to-day work (verification, postings, withdrawals, remittance). The header has a *Super Admin / Admin* toggle in the design to preview both views. Permissions are a matrix (`role_permissions` table, *Settings → Roles & permissions* screen).
+**Super admin vs admin.** They sign in at different doors — `/admin/login` is the owner's, `/staff/login` the office's — and an account offered at the wrong one is refused and told where to go. Super admin can do everything, including staff management, roles & permissions, loan approval and settings. An admin runs the day-to-day work (verification, postings, withdrawals, remittance). The header has a *Super Admin / Admin* toggle in the design to preview both views. Permissions are a matrix (`role_permissions` table, *Settings → Roles & permissions* screen).
 
 ## Core rules
 

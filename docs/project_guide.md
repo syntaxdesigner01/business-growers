@@ -56,7 +56,8 @@ npm run dev                       # http://localhost:3000
 | URL | Screen |
 |---|---|
 | `/` `/about` `/contact` `/privacy` | Public pages (rendered on the server) |
-| `/staff/login` | Office sign-in |
+| `/admin/login` | Super admin sign-in |
+| `/staff/login` | Admin sign-in |
 | `/collector/login` | Collector sign-in |
 | `/admin` | Admin & super admin console |
 | `/collector` | Collector app (phone and desktop, one view) |

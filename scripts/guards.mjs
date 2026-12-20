@@ -1,7 +1,8 @@
 // Role guards and chart markers.   node scripts/guards.mjs [baseUrl]
+//   BROWSER=chrome node scripts/guards.mjs    — as smoke.mjs and sections.mjs take it
 import { chromium } from "playwright-core";
 const BASE = process.argv[2] ?? "http://localhost:3123";
-const b = await chromium.launch({ channel: "msedge" });
+const b = await chromium.launch({ channel: process.env.BROWSER === "chrome" ? "chrome" : "msedge" });
 let bad = 0;
 const say = (ok, t) => { console.log(`${ok ? "  ok " : "  !! "} ${t}`); if (!ok) bad++; };
 

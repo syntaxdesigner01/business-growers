@@ -1,7 +1,7 @@
 import "server-only";
 import { postings } from "../data/refs";
 import { compareText, countBy, matches, sum, type Store } from "../data/store";
-import type { Customer } from "../data/types";
+import { stands, type Customer } from "../data/types";
 import { daysBetween } from "../time";
 import { isId } from "../validate";
 import { availableNow } from "../cards";
@@ -91,7 +91,7 @@ export async function roundFor(store: Store, collectorId: number, date: string) 
   const paidToday = new Map<number, number>();
   for (const doc of day.docs) {
     const p = doc.data();
-    if (p.status === "reversed") continue;
+    if (!stands(p.status)) continue;
     paidToday.set(p.customerId, (paidToday.get(p.customerId) ?? 0) + p.amount);
   }
   const held = await openByCustomer(store);

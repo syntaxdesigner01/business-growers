@@ -11,7 +11,16 @@ class Component extends DCLogic {
  constructor(props) {
  super(props);
  const resetToken = new URLSearchParams(location.search).get('reset');
- this.state = { step: resetToken ? 'setPassword' : 'login', role: 'admin', showPw: false, email: '', password: '', phone: '', pin: ['', '', '', ''], error: '', busy: false,
+ // One screen, two doors. The path says whose: /admin/login is the owner's, /staff/login the
+ // office's. The server checks the same thing again and refuses a mismatch.
+ const superAdmin = location.pathname.indexOf('/admin/login') === 0;
+ // A signed-out visitor to /admin is sent to the staff door, because the server cannot know
+ // whose account it is. If this device last signed in through the owner's door, move them on.
+ // Only from the staff door, only with no reset token, so it can never bounce.
+ if (!superAdmin && !resetToken && ZD.lastDoor() === '/admin/login') {
+ location.replace('/admin/login' + location.search);
+ }
+ this.state = { step: resetToken ? 'setPassword' : 'login', role: superAdmin ? 'super_admin' : 'admin', showPw: false, email: '', password: '', phone: '', pin: ['', '', '', ''], error: '', busy: false,
    resetToken, fpEmail: '', fpError: '', fpBusy: false, spPassword: '', spConfirm: '', spError: '' };
  this.boxes = [];
  }
@@ -19,7 +28,7 @@ class Component extends DCLogic {
  submit() {
  const s = this.state;
  if (s.busy) return;
- const admin = s.role === 'admin';
+ const admin = s.role !== 'collector';
  const body = admin
  ? { email: s.email.trim(), password: s.password }
  : { email: s.email.trim(), pin: s.pin.join('') };
@@ -29,8 +38,10 @@ class Component extends DCLogic {
  return;
  }
  this.setState({ busy: true, error: '' });
- ZD.login(admin ? 'admin' : 'collector', body)
- .then((data) => { location.href = data.redirect; })
+ // The route is /api/login/super-admin; the role is super_admin. Spelled out rather than
+ // transformed, so a reader can see which address each door posts to.
+ ZD.login(s.role === 'super_admin' ? 'super-admin' : 'admin', body)
+ .then((data) => { ZD.rememberDoor(location.pathname); location.href = data.redirect; })
  .catch((e) => this.setState({ busy: false, error: e.message, pin: admin ? s.pin : ['', '', '', ''] }));
  }
  forgotSubmit() {
@@ -54,7 +65,9 @@ class Component extends DCLogic {
  }
  renderVals() {
  const s = this.state;
- const admin = s.role === 'admin';
+ // This screen is never the collector's door, so "admin" here means "not a collector" —
+ // the super admin uses the same email + password form as an office admin.
+ const admin = s.role !== 'collector';
  const go = (step) => () => this.setState({ step, error: '' });
  const typeDigit = (i) => (e) => {
  const digit = (e.target.value || '').replace(/\D/g, '').slice(-1);
@@ -78,10 +91,16 @@ class Component extends DCLogic {
  spConfirm: s.spConfirm, spOnConfirm: (e) => this.setState({ spConfirm: e.target.value, spError: '' }),
  spHasError: !!s.spError, spError: s.spError, spSubmitLabel: s.busy ? 'Saving…' : 'Set new password',
  spSubmit: () => this.spSubmit(),
- intro: admin ? 'Sign in to manage savers, collectors and payouts.' : 'Sign in to start today\u2019s collection round.',
+ intro: s.role === 'super_admin'
+ ? 'The owner\u2019s sign-in. Everything in the co-op, including staff and settings.'
+ : 'Sign in to manage savers, collectors and payouts.',
  forgotLabel: admin ? 'Forgot password?' : 'Forgot PIN?',
- secureNote: admin ? 'Only office staff can sign in here. Savers never need an account.' : 'Every collection you record is checked by the office.',
- doneText: admin ? 'Taking you to the admin dashboard\u2026' : 'Taking you to today\u2019s collection route\u2026',
+ secureNote: s.role === 'super_admin'
+ ? 'The super admin account only. Admins sign in at the staff page.'
+ : 'Office admins sign in here. Savers never need an account.',
+ doneText: 'Taking you to the admin dashboard\u2026',
+ eyebrow: s.role === 'super_admin' ? 'Super admin sign in' : 'Staff sign in',
+ isSuper: s.role === 'super_admin', isStaff: s.role === 'admin',
  pwType: s.showPw ? 'text' : 'password',
  pwLabel: s.showPw ? 'Hide password' : 'Show password',
  pwHidden: !s.showPw, pwShown: s.showPw,
@@ -129,7 +148,7 @@ export default createView(Component, (v) => (
 <div className="zd-h2eb90c4">{"500+ savers · 15 markets"}</div></div>
 <div className="zd-login-card zd-h1b62365">{T(v.isLogin) ? (<><form className="zd-h9926c03"><div className="zd-h60496a0"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="m8 12 3 3 5-6"></path></svg>
-{"Staff sign in"}</span>
+{`${S(v.eyebrow)}`}</span>
 <h1 className="zd-h70d27d4">{"Welcome "}
 <span className="zd-ink-green">{"back"}</span></h1>
 <p className="zd-he96c39b">{`${S(v.intro)}`}</p></div>
@@ -160,7 +179,11 @@ export default createView(Component, (v) => (
 <div className="zd-hc53de75"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"></path>
 <path d="m9 12 2 2 4-4"></path></svg>
 <span>{`${S(v.secureNote)}`}</span></div>
-<p className="zd-hb181e8c">{"Collecting in the market? "}
+<p className="zd-hb181e8c">{T(v.isStaff) ? (<><span>{"Super admin? "}
+<a className="zd-fw-600" href="/admin/login">{"Sign in here"}</a>{" · "}</span></>) : null}
+{T(v.isSuper) ? (<><span>{"Office admin? "}
+<a className="zd-fw-600" href="/staff/login">{"Sign in here"}</a>{" · "}</span></>) : null}
+{"Collecting in the market? "}
 <a className="zd-fw-600" href="/collector/login">{"Sign in here"}</a></p></form></>) : null}
 {" "}
 {T(v.isSetPassword) ? (<><div className="zd-h9926c03"><span className="zd-h0a7d9e4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3B93C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
