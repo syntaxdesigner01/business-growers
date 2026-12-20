@@ -102,3 +102,27 @@ office expecting it to exist, and found nothing to test.
 
 Until those are settled, an import would be a fast way to put bad records into a financial
 ledger that never hard-deletes anything.
+
+---
+
+## The live project has no permission matrix, no markets and no settings
+
+**Now:** `businessgrow.com.ng` serves, signs the owner in and reads every API cleanly, but its
+database holds nothing but that one super admin: 0 markets, 0 staff, 0 savers, 0 settings, and
+**no `role_permissions`**.
+
+**Why it matters:** `can()` ([auth/permissions.ts](../lib/server/auth/permissions.ts)) fails
+closed — it reads `role_permissions/{role}` and treats a missing field as "no". So as the project
+stands, a collector could not post a collection or request a saver, and an admin could not approve
+a payout or confirm a remittance. Only the super admin can do anything. Failing closed is right;
+the project has simply never been given its matrix, because `npm run seed` writes it and the seed
+refuses to run outside the emulator (it carries the demo passwords).
+
+Settings are safer: every one has a fallback in [config.ts](../lib/server/config.ts), so the rules
+in force are already correct (31 boxes, ₦200 minimum, 2 days' notice, 4% and 50%). Writing them is
+what makes *Settings* show the figures rather than nothing.
+
+**What closes it:** `npm run bootstrap:config:live`, once. It writes only those two collections,
+is safe to re-run, and leaves any figure the office has changed alone. Then the markets each
+collector walks have to be added from *Settings → Markets setup* — they are the co-op's own data,
+not something a script should invent — and a saver cannot be onboarded until one exists.
