@@ -140,8 +140,8 @@ class Component extends DCLogic {
   }
   openCard(id) {
     // The list carries no per-box detail, so the card being opened is fetched on its own.
-    this.setState({ cardSel: id, cardBoxes: null, rowMenu: null });
-    ZD.get('/api/cards/' + id + '/boxes').then((data) => this.setState({ cardBoxes: data }));
+    this.setState({ cardSel: id, rowMenu: null });
+    return ZD.get('/api/cards/' + id + '/boxes').then((data) => this.setState({ cardBoxes: data }));
   }
   closeCard() {
     this.setState({ cardSel: null, cardBoxes: null });
@@ -670,19 +670,38 @@ class Component extends DCLogic {
     const boxes = boxReady ? (boxCard.boxes || []).map((b) => ({
       n: String(b.box),
       filled: b.status === 'filled', waiting: b.status === 'pending', empty: b.status === 'empty',
-      bg: b.status === 'filled' ? '#E3B93C' : b.status === 'pending' ? '#FFF4E5' : '#FFFFFF',
-      bd: b.status === 'filled' ? '#E3B93C' : b.status === 'pending' ? '#C2410C' : '#DDE3EA',
-      fg: b.status === 'filled' ? '#1A1205' : b.status === 'pending' ? '#C2410C' : '#94A3B8',
+      // Marked is gold, waiting on approval is edged in black so it reads as "not yet", and a
+      // day nobody has paid for is plain white — the three states of a box on a paper card.
+      bg: b.status === 'filled' ? '#E3B93C' : '#FFFFFF',
+      bd: b.status === 'filled' ? '#E3B93C' : b.status === 'pending' ? '#0D0D0D' : '#DDE3EA',
+      fg: b.status === 'filled' ? '#1A1205' : b.status === 'pending' ? '#0D0D0D' : '#94A3B8',
       title: b.status === 'empty' ? 'Box ' + b.box + ' \u2014 not marked yet'
         : 'Box ' + b.box + ' \u2014 ' + (b.status === 'filled' ? 'marked' : 'waiting on approval')
           + ' ' + ZD.date(b.posted_at) + (b.collector ? ' by ' + b.collector : ''),
     })) : [];
+    // Acting on a contribution from inside the card. The strip is re-read first so the boxes
+    // change under the office's eyes, then the whole screen reloads for the totals.
+    const boxAct = (postingId, action, note) => () => {
+      if (s.busy) return;
+      this.setState({ busy: 'bx' + postingId, apiError: '' });
+      ZD.post('/api/postings/' + postingId + '/' + action)
+        .then(() => this.openCard(s.cardSel))
+        .then(() => this.reload())
+        .then(() => this.setState({ busy: '', cardToast: note }))
+        .catch((e) => this.setState({ busy: '', apiError: e.message }));
+    };
     const boxPostings = boxReady ? (boxCard.postings || []).map((p) => ({
       ref: p.reference, days: p.days + (p.days === 1 ? ' day' : ' days'), amount: ng(p.amount),
       when: ZD.date(p.posted_at), who: p.collector || 'Office',
       st: p.status === 'approved' ? 'Marked' : p.status === 'pending' ? 'Waiting' : 'Taken back',
+      waiting: p.status === 'pending', marked: p.status === 'approved',
+      busy: s.busy === 'bx' + p.id,
+      approve: boxAct(p.id, 'approve', p.days + (p.days === 1 ? ' day' : ' days') + ' marked on this card.'),
+      decline: boxAct(p.id, 'decline', 'That collection was declined. No boxes were marked.'),
+      reverse: boxAct(p.id, 'reverse', 'Taken back. Those boxes are empty again.'),
       ...(() => { const [b, f] = pill(p.status === 'approved' ? 'approved' : p.status === 'pending' ? 'pending' : 'dormant'); return { sBg: b, sFg: f }; })(),
     })) : [];
+    const boxWaiting = boxPostings.filter((p) => p.waiting).length;
 
     // ---- opening a card. One number: what the saver puts in each day.
     const nc = s.newCard;
@@ -1463,6 +1482,16 @@ class Component extends DCLogic {
       boxDays: boxReady ? boxCard.days_paid + ' of ' + boxCard.cycle_days : '',
       boxAvailable: boxReady ? ng(boxCard.available) : '',
       boxCommission: boxReady ? ng(boxCard.commission) : '',
+      // What the office asks about a card: how much is on it, how far it has to go, and
+      // whether anything is sitting there waiting on them.
+      boxPaidIn: boxReady ? ng(boxCard.paid_in) : '',
+      boxLeft: boxReady ? String(boxCard.days_left) : '',
+      boxOpened: boxReady ? ZD.date(boxCard.opened_on) : '',
+      boxLastPaid: boxReady ? (boxCard.last_paid ? ZD.date(boxCard.last_paid) : 'Nothing yet') : '',
+      boxStatus: boxReady ? boxCard.status : '',
+      boxWaitingCount: String(boxWaiting),
+      boxHasWaiting: boxWaiting > 0,
+      boxWaitingNote: boxWaiting === 1 ? '1 collection is waiting on you' : boxWaiting + ' collections are waiting on you',
       boxes, boxPostings, boxNoPostings: boxReady && boxPostings.length === 0,
       closeBoxes: () => this.closeCard(),
       // opening a card
@@ -2479,9 +2508,10 @@ export default createView(Component, (v) => (
 {T(_q?.done) ? (<><span className="zd-h062abd0">{"Verified"}</span></>) : null}</div></Fragment>))}</aside></div></div></>) : null}
 {" "}
 {" "}
-{T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
+{T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
 <h1 className="zd-hc2d679a">{"Cards"}</h1>
 <span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>
+<button className="zd-h7978d49" type="button" onClick={E(v.openNewCard)}>{"+ Open a card"}</button></div>
 {T(v.cardToastOn) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.cardToast)}`}</span>
 <button className="zd-h2d45222" type="button" onClick={E(v.cardCloseToast)} aria-label="Dismiss">{"×"}</button></div></>) : null}
 <div className="zd-h4bcace5"><div className="zd-h3042955"><div className="zd-h3716bb1"><span className="zd-hea370ac">{"Held for savers"}</span>
@@ -2493,8 +2523,7 @@ export default createView(Component, (v) => (
 {" "}
 <div className="zd-h47e7517"><div className="zd-hab46e25"><select className="zd-only-narrow zd-hbcf9dfa" id="card-filter" aria-label="Filter cards" value={V(v.cardFilterValue)} onChange={E(v.cardFilterPick)}>{L(v.cardOptions).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
 <div className="zd-only-wide zd-hdc519df" role="group" aria-label="Filter cards">{L(v.cardChips).map((_c, $index) => (<Fragment key={$index}><button type="button" onClick={E(_c?.pick)} aria-pressed={A(_c?.on)} style={css(`cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; min-height: 42px; border-radius: 999px; border: 1.5px solid ${_c?.on ? '#1A1205' : '#DDE3EA'}; background: ${_c?.on ? '#1A1205' : '#FFFFFF'}; color: ${_c?.on ? '#FAF7EE' : '#334155'}`)}>{`${S(_c?.label)} `}
-<span className="zd-h96884bd">{`${S(_c?.count)}`}</span></button></Fragment>))}</div>
-<button className="zd-h250eedc" type="button" onClick={E(v.openNewCard)}>{"+ Open a card"}</button></div></div>
+<span className="zd-h96884bd">{`${S(_c?.count)}`}</span></button></Fragment>))}</div></div></div>
 {" "}
 <div className="zd-h1cb0073"><table className="zd-table"><thead><tr><th className="zd-th">{"CARD"}</th>
 <th className="zd-th">{"SAVER"}</th>
@@ -2516,8 +2545,10 @@ export default createView(Component, (v) => (
 {T(_r?.owing) ? (<><span className="zd-label-sm">{"when they collect"}</span></>) : null}</span></td>
 <td className="zd-td" data-l="CAN COLLECT">{`${S(_r?.available)}`}</td>
 <td className="zd-td" data-l="STATUS"><span className="zd-pill" style={css(`background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.st)}`}</span></td>
-<td className="zd-h9ee973f"><button className="zd-hb594dc7" type="button" aria-label={A(_r?.menuLabel)} aria-expanded={A(_r?.expanded)} onClick={E(_r?.toggle)}>{"⋯"}</button>
-{T(_r?.menuOpen) ? (<><div className="zd-haac40d4" role="menu">{L(_r?.acts).map((_a, $index) => (<Fragment key={$index}><button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_a?.fn)} style={css(`color: ${S(_a?.fg)}`)}>{`${S(_a?.label)}`}</button></Fragment>))}</div></>) : null}</td></tr></Fragment>))}</tbody></table>
+<td className="zd-hfffd6c0"><button className="zd-hb594dc7" type="button" aria-label={A(_r?.menuLabel)} aria-expanded={A(_r?.expanded)} onClick={E(_r?.toggle)}>{"⋯"}</button>
+{T(_r?.menuOpen) ? (<><div className="zd-h34eab25" role="menu">{L(_r?.acts).map((_a, $index) => (<Fragment key={$index}><button type="button" role="menuitem" onClick={E(_a?.fn)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: ${S(_a?.fg)}; padding: 10px 12px; width: 100%; text-align: left; border-radius: 10px; white-space: nowrap`)}>{`${S(_a?.label)}`}</button></Fragment>))}
+<div className="zd-h10f0292"></div>
+<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table>
 {T(v.noCards) ? (<><div className="zd-h49411b6">{"No cards yet. Open one for a saver and the collector can start marking it."}</div></>) : null}</div>
 {" "}
 {T(v.hasCompleting) ? (<><div className="zd-acct-mat"><h3 className="zd-h6afef79">{"Finishing soon"}</h3>
@@ -2537,24 +2568,35 @@ export default createView(Component, (v) => (
 <h2 className="zd-hc2d679a">{`${S(v.boxHolder)}`}</h2>
 <span className="zd-ha5e900e">{`${S(v.boxDaily)} a day · ${S(v.boxDays)} boxes marked`}</span></div>
 {T(v.boxLoading) ? (<><div className="zd-h49411b6">{"Opening the card…"}</div></>) : null}
-{T(v.boxReady) ? (<><div className="zd-h3042955"><div className="zd-h3716bb1"><span className="zd-hea370ac">{"Can collect"}</span>
+{T(v.boxReady) ? (<><div className="zd-h3042955"><div className="zd-h3716bb1"><span className="zd-hea370ac">{"Paid in"}</span>
+<span className="zd-h1c7b083">{`${S(v.boxPaidIn)}`}</span></div>
+<div className="zd-h3716bb1"><span className="zd-hea370ac">{"Can collect"}</span>
 <span className="zd-h1c7b083">{`${S(v.boxAvailable)}`}</span></div>
 <div className="zd-h3716bb1"><span className="zd-hea370ac">{"Co-op keeps"}</span>
-<span className="zd-h1c7b083">{`${S(v.boxCommission)}`}</span></div></div>
+<span className="zd-h1c7b083">{`${S(v.boxCommission)}`}</span></div>
+<div className="zd-h3716bb1"><span className="zd-hea370ac">{"Days left"}</span>
+<span className="zd-h1c7b083">{`${S(v.boxLeft)}`}</span></div></div>
+<div className="zd-box-facts"><span>{`Opened ${S(v.boxOpened)}`}</span>
+<span>{`Last marked ${S(v.boxLastPaid)}`}</span></div>
+{T(v.boxHasWaiting) ? (<><div className="zd-box-waiting" role="status">{`${S(v.boxWaitingNote)}`}</div></>) : null}
 <div className="zd-card-boxes" role="list" aria-label="The 31 boxes">{L(v.boxes).map((_b, $index) => (<Fragment key={$index}><span className="zd-card-box" role="listitem" title={A(_b?.title)} style={css(`background: ${S(_b?.bg)}; border-color: ${S(_b?.bd)}; color: ${S(_b?.fg)}`)}>{`${S(_b?.n)}`}</span></Fragment>))}</div>
-<span className="zd-box-legend">{"Filled = marked · outlined amber = waiting on approval · plain = empty"}</span>
+<span className="zd-box-legend">{"Gold = marked · black outline = waiting on approval · plain = not paid for yet"}</span>
 <div className="zd-h1cb0073"><table className="zd-table"><thead><tr><th className="zd-th">{"REFERENCE"}</th>
 <th className="zd-th">{"DAYS"}</th>
 <th className="zd-th">{"AMOUNT"}</th>
 <th className="zd-th">{"WHEN"}</th>
 <th className="zd-th">{"COLLECTOR"}</th>
-<th className="zd-th">{"STATUS"}</th></tr></thead>
+<th className="zd-th">{"STATUS"}</th>
+<th className="zd-th"></th></tr></thead>
 <tbody>{L(v.boxPostings).map((_p, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="REFERENCE">{`${S(_p?.ref)}`}</td>
 <td className="zd-td" data-l="DAYS">{`${S(_p?.days)}`}</td>
 <td className="zd-td" data-l="AMOUNT">{`${S(_p?.amount)}`}</td>
 <td className="zd-td" data-l="WHEN">{`${S(_p?.when)}`}</td>
 <td className="zd-td" data-l="COLLECTOR">{`${S(_p?.who)}`}</td>
-<td className="zd-td" data-l="STATUS"><span className="zd-pill" style={css(`background: ${S(_p?.sBg)}; color: ${S(_p?.sFg)}`)}>{`${S(_p?.st)}`}</span></td></tr></Fragment>))}</tbody></table>
+<td className="zd-td" data-l="STATUS"><span className="zd-pill" style={css(`background: ${S(_p?.sBg)}; color: ${S(_p?.sFg)}`)}>{`${S(_p?.st)}`}</span></td>
+<td className="zd-td zd-box-acts">{T(_p?.waiting) ? (<><button className="zd-box-ok" type="button" disabled={A(_p?.busy)} onClick={E(_p?.approve)}>{"Approve"}</button>
+<button className="zd-box-no" type="button" disabled={A(_p?.busy)} onClick={E(_p?.decline)}>{"Decline"}</button></>) : null}
+{T(_p?.marked) ? (<><button className="zd-box-no" type="button" disabled={A(_p?.busy)} onClick={E(_p?.reverse)}>{"Take back"}</button></>) : null}</td></tr></Fragment>))}</tbody></table>
 {T(v.boxNoPostings) ? (<><div className="zd-h49411b6">{"Nothing marked on this card yet."}</div></>) : null}</div></>) : null}
 <button className="zd-ha72fcb7" type="button" onClick={E(v.closeBoxes)}>{"Close"}</button></div></div></>) : null}
 {" "}
