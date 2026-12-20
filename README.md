@@ -62,7 +62,8 @@ ADMIN_NAME=Your Name
 ADMIN_PHONE=            # optional
 ```
 
-Then `npm run bootstrap:admin`, and sign in at `/admin/login`. That writes to the emulator. For the
+**Node 24** (`.nvmrc`) — `nvm use` first, or the `.ts` scripts stop with a note telling
+you so. Then `npm run bootstrap:admin`, and sign in at `/admin/login`. That writes to the emulator. For the
 real project, run `npm run firebase:connect` first (see `docs/project_guide.md`) and then
 `npm run bootstrap:admin:live` — it reads the service account from `.env.firebase.local` and
 ignores `FIRESTORE_EMULATOR_HOST`. It names the project before writing, so you can check.
