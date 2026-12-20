@@ -431,10 +431,15 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   put("settings", "office_email", { value: "[email address]" });
   put("settings", "office_phone", { value: "[Phone number]" });
 
+  // Every counter the services allocate from. One left out means the next record created
+  // through the app starts from 1 and lands on top of a seeded one — tests/counters.test.ts
+  // fails if this list and the code ever drift apart.
   const counters: Record<string, number> = {
     cards: cardId,
     card_numbers: cardNo,
     customers: SAVERS.length,
+    customer_codes: SAVERS.length,
+    markets: MARKETS.length,
     staff: STAFF.length,
     staff_codes: STAFF.length,
     loans: loans.length,

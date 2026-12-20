@@ -335,6 +335,22 @@ been turned away by the page they landed on. Both follow the role.
 
 ---
 
+## After phase 2
+
+**Cards is a section of its own.** It sat under Users as a sub-tab; it is what the co-op does,
+so it is a top-level item between Users and Transactions, with its own icon, badge and hero. A
+section with no sub-tabs is now its own view generally — the rule Dashboard already followed —
+rather than Dashboard being special-cased.
+
+**A counter the seed never set.** Onboarding a saver worked, but the new saver was handed
+`BG-C-0001` — a code a seeded saver already had. `createCustomer` allocates from
+`counters/customer_codes`, which the M7 seed rewrite did not write, so it started from 1.
+`counters/markets` was missing too, and that one was worse: adding a market would have been
+handed id 1 and **overwritten Balogun Market**. `tests/counters.test.ts` now reads the counter
+names out of the services and out of the seed and fails if the two ever drift apart.
+
+---
+
 ## Phase 2 is complete.
 
 The engine is the 31-day card, the console is built on it and wears the right brand, and each

@@ -11,7 +11,7 @@ import { chromium } from "playwright-core";
 const BASE = process.argv[2] ?? "http://localhost:3123";
 const SECTIONS = [
   ["dashboard", "dashboard"], ["people", "overview"], ["people", "customers"], ["people", "team"],
-  ["people", "onboarding"], ["people", "savings"], ["tx", "overview"], ["tx", "ledger"],
+  ["people", "onboarding"], ["cards", "cards"], ["tx", "overview"], ["tx", "ledger"],
   ["tx", "withdrawals"], ["tx", "remittance"], ["credit", "kyc"], ["credit", "loans"],
   ["comm", "overview"], ["comm", "sms"], ["comm", "email"],
   ["settings", "overview"], ["settings", "roles"], ["settings", "staff"], ["settings", "markets"],

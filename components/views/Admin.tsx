@@ -242,20 +242,22 @@ class Component extends DCLogic {
     const codeSentFor = (id) => !!s.codeSent && s.codeSent.staffId === id && !s.codeSent.sending && !s.codeSent.error && (s.codeSentSecondsLeft || 0) > 0;
     const secs = {
       dashboard: { title: 'Dashboard', subs: [] },
-      people: { title: 'Users', subs: [['overview', 'Overview'], ['customers', 'Customers'], ['team', 'Staff'], ['onboarding', 'Onboarding'], ['savings', 'Cards']] },
+      people: { title: 'Users', subs: [['overview', 'Overview'], ['customers', 'Customers'], ['team', 'Staff'], ['onboarding', 'Onboarding']] },
+      // Cards stands on its own: it is what the co-op does, not a corner of Users.
+      cards: { title: 'Cards', subs: [] },
       tx: { title: 'Transactions', subs: [['overview', 'Overview'], ['ledger', 'Posting ledger'], ['withdrawals', 'Withdrawals'], ['remittance', 'Marketer remittance']] },
       credit: { title: 'Loans', subs: [['kyc', 'New application'], ['loans', 'Loan book']] },
       comm: { title: 'Communication', subs: [['overview', 'Overview'], ['sms', 'SMS'], ['email', 'Email']] },
       settings: { title: 'Settings', subs: [['overview', 'Overview'], ['roles', 'Roles & permissions'], ['staff', 'Staff management'], ['markets', 'Markets setup']] }
     };
-    const secOf = {}, titles = { dashboard: 'Dashboard', overview: 'Overview' };
+    const secOf = {}, titles = { dashboard: 'Dashboard', cards: 'Cards', overview: 'Overview' };
     Object.keys(secs).forEach((k) => secs[k].subs.forEach(([sk, lbl]) => { if (sk !== 'overview') { secOf[sk] = k; titles[sk] = lbl; } }));
     const others = {
       roles: ['Settings', 'Choose what Admins and Agents can see and do, with simple on/off permissions.'],
       staff: ['Settings', 'Add or deactivate staff accounts, assign markets, and reset passwords or collector PINs.']
     };
     const sec = (!isSuper && s.sec === 'settings') ? 'dashboard' : s.sec;
-    const view = sec === 'dashboard' ? 'dashboard' : s.sub;
+    const view = secs[sec] && secs[sec].subs.length === 0 ? sec : s.sub;
     const go = {}, bg = {}, fg = {}, fw = {}, cur = {}, v = {}, sh = {};
     Object.keys(secs).forEach((k) => {
       const on = sec === k;
@@ -274,7 +276,7 @@ class Component extends DCLogic {
     // Tapping a nav target also dismisses the phone off-canvas sidebar (a no-op on desktop,
     // where navOpen is always false).
     Object.keys(go).forEach((k) => { const jump = go[k]; const leaf = !secs[k] || !secs[k].subs.length; go[k] = () => { jump(); if (leaf) this.closeNav(); }; });
-    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'savings', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets'].forEach((k) => { v[k] = view === k; });
+    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'cards', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets'].forEach((k) => { v[k] = view === k; });
     // The drawer's sub-lists: a section is expanded when it is the one you are in,
     // so no extra state is held and the 900px block can hide them outright.
     const navSubs = {};
@@ -965,9 +967,7 @@ class Component extends DCLogic {
         H({ title: 'Staff', desc: 'Admins and collectors, their markets and today’s round.', stat: String(staffAll.length), statLabel: 'staff', trend: staffAll.filter((x) => x.leave).length + ' on leave', trendBad: true, key: 'team', cta: 'Open staff', icon: 'badge', tone: 'navy',
           segs: [['Collectors', Math.max(1, staffAll.filter((x) => x.isCol).length), '#9A7410'], ['Admins', Math.max(0.01, staffAll.filter((x) => !x.isCol).length), '#F0C94D']], facts: [[String(staffAll.filter((x) => !x.leave && !x.susp).length), 'on duty today'], [ZD.shortMoney(dashTotals.collected_today), 'collected today'], [(collectors.reduce((a, c) => a + c.expRaw, 0) ? Math.round(collectors.reduce((a, c) => a + c.gotRaw, 0) / collectors.reduce((a, c) => a + c.expRaw, 0) * 100) : 0) + '%', 'of today’s target']], quick: ['+ Add staff', (() => this.setState({ sec: 'people', sub: 'onboarding', ob: { step: 1, type: 'staff', pkg: 'none', mk: {} } }))] }),
         H({ title: 'Onboarding', desc: 'Add a new customer or staff member in three steps.', stat: vqRaw.filter(([, n]) => !s.vq[n]).length + '', statLabel: 'waiting for verification', key: 'onboarding', cta: 'Start onboarding', icon: 'plus', tone: 'amber',
-          segs: [['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#F2B233'], ['Active', Math.max(1, s.api.custCounts.active || 0), '#CBD5E1']], facts: [[String(custs.length), 'savers in total'], ['Generated', 'customer IDs'], ['2 min', 'average to add']] }),
-        H({ title: 'Cards', desc: 'Every card a saver is running \u2014 31 boxes at one daily amount.', stat: ZD.shortMoney(s.api.cardHeld || 0), statLabel: 'held for savers', trend: completingSoon.length + ' finishing soon', key: 'savings', cta: 'Open cards', icon: 'wallet', tone: 'teal',
-          segs: [['Running', Math.max(1, cardCounts.active || 0), '#9A7410'], ['Waiting to collect', Math.max(0.01, cardCounts.completed || 0), '#F2B233'], ['Collected', Math.max(0.01, cardCounts.closed || 0), '#CBD5E1']], facts: [[String(cards.length), 'cards in all'], [String(completingSoon.length), 'finishing soon'], [ng((s.api.commission || {}).amount || 0), 'the co-op has kept']] })
+          segs: [['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#F2B233'], ['Active', Math.max(1, s.api.custCounts.active || 0), '#CBD5E1']], facts: [[String(custs.length), 'savers in total'], ['Generated', 'customer IDs'], ['2 min', 'average to add']] })
       ],
       tx: [
         H({ title: 'Posting ledger', desc: 'Every daily contribution posted by collectors.', stat: String(lAll.filter((r) => r.date === ZD.date(ZD.today())).length), statLabel: 'postings today', trend: ZD.shortMoney(dashTotals.collected_today), key: 'ledger', cta: 'Open ledger', icon: 'ledger', tone: 'green',
@@ -1070,6 +1070,7 @@ class Component extends DCLogic {
     Object.keys(hubs).forEach((k) => hubs[k].forEach((h) => { h.ch = CHS[h.title] || CH0; }));
     const BANNERS = {
       people: { img: '/assets/img/market-woman-stall.jpg', alt: 'Market woman arranging pepper and tomatoes at her stall', pos: 'center 35%', note: 'Every saver, every collector', title: 'Users', chips: [[String(s.api.custCounts.active || 0), 'active savers'], [String(staffAll.length), 'staff'], [String(vqOpen.length), 'to verify']] },
+      cards: { img: '/assets/img/plantain-seller.jpg', alt: 'Plantain seller counting out her bunches', pos: 'center 40%', note: 'Small small, e go gather', title: 'Cards', chips: [[String(cardCounts.active || 0), 'running'], [String(cardCounts.completed || 0), 'to collect'], [ZD.shortMoney(s.api.cardHeld || 0), 'held']] },
       tx: { img: '/assets/img/fruit-seller-naira.jpg', alt: 'Fruit seller counting naira notes at his stall', pos: 'center 40%', note: 'Money in, money out', title: 'Transactions', chips: [[ZD.shortMoney(dashTotals.collected_today), 'collected today'], [String(pendN), 'withdrawals waiting'], [String((s.api.completing || []).length), 'cards finishing']] },
       credit: { img: '/assets/img/food-seller-grill.jpg', alt: 'Food seller turning grilled meat at a roadside stall', pos: 'center 40%', note: 'Lend with care', title: 'Loans', chips: [[String(lnActive.length), 'active loans'], [ng(lnActive.reduce((a, l) => a + l.owedRaw, 0)), 'still owed'], [String(lnReqs.filter((q) => q.pending).length), 'waiting for approval']] },
       comm: { img: '/assets/img/mother-daughter-shop.jpg', alt: 'Mother at her shop front with her daughter', pos: 'center 30%', note: 'Talk to them like family', title: 'Communication', chips: [[String(s.api.msgStats.units_this_month || 0), 'SMS units this month'], [String((s.api.messages || []).length), 'messages'], [String(s.api.custCounts.active || 0), 'savers reachable']] },
@@ -1484,7 +1485,7 @@ class Component extends DCLogic {
         this.act('newcard', () => ZD.post('/api/cards', { customer_id: ncSaver.id, daily_amount: ncNum }),
           'Card opened for ' + ncSaver.name + ' at ' + ng(ncNum) + ' a day.');
       },
-      go, bg, fg, fw, cur, v, sh, tabs, hasTabs: sec !== 'dashboard',
+      go, bg, fg, fw, cur, v, sh, tabs, hasTabs: tabs.length > 0,
       hub: hubs[sec] || [], hubIntro: intros[sec] ? { title: intros[sec][0], sub: intros[sec][1] } : { title: '', sub: '' },
       signOut: () => ZD.logout(),
       // Drawer visibility only — the structural classes stay static in the markup and the
@@ -1508,7 +1509,10 @@ class Component extends DCLogic {
         ? (s.api.commission.cards === 1 ? '1 card in all' : s.api.commission.cards + ' cards in all')
         : 'no cards charged yet',
       owedToSavers: ng(s.api.owedToSavers || 0),
-      crumb: sec === 'dashboard' ? new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : secs[sec].title + ' / ' + titles[view],
+      // A leaf section is its own view, so "Cards / Cards" would just repeat itself.
+      crumb: sec === 'dashboard'
+        ? new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        : view === sec ? secs[sec].title : secs[sec].title + ' / ' + titles[view],
       isSuper, roleLabel: isSuper ? 'Super Admin' : 'Admin',
       roles: [['super', 'Super Admin'], ['admin', 'Admin']].map(([k, label]) => ({ label, on: s.role === k, off: s.role !== k, pick: () => this.setState({ role: k }) })),
       viewTitle: secs[sec].title,
@@ -1592,6 +1596,7 @@ export default createView(Component, (v) => (
 <span className="zd-he102441">{`${S(v.activeCustomers)}`}</span>
 <svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
 {T(v.openPeople) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsPeople).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<button type="button" onClick={E(v.go?.cards)} aria-current={A(v.cur?.cards)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.cards)}; color: ${S(v.fg?.cards)}; font-weight: ${S(v.fw?.cards)}; box-shadow: ${S(v.sh?.cards)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path><path d="M6.5 14.5h3M12.5 14.5h2"></path></svg>{"Cards"}<span className="zd-he102441">{`${S(v.cardRunning)}`}</span></button>
 <button type="button" onClick={E(v.go?.tx)} aria-current={A(v.cur?.tx)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.tx)}; box-shadow: ${S(v.sh?.tx)}; color: ${S(v.fg?.tx)}; font-weight: ${S(v.fw?.tx)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 3l4 4-4 4"></path>
 <path d="M3 7h18M7 21l-4-4 4-4"></path>
 <path d="M21 17H3"></path></svg>
@@ -1748,7 +1753,7 @@ export default createView(Component, (v) => (
 <span className="zd-h9e9b12d"><button className="zd-h49e9051" type="button" onClick={E(v.go?.withdrawals)}>{"Review withdrawals"}
 <span className="zd-h01100c0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span></button>
 {" "}
-<button className="zd-he45798c" type="button" onClick={E(v.go?.savings)}>{"Cards"}</button></span></div></div>
+<button className="zd-he45798c" type="button" onClick={E(v.go?.cards)}>{"Cards"}</button></span></div></div>
 <div className="zd-h6c8f9e4"><div className="zd-hce9f073"><span className="zd-hab9f819">{"Total savings held"}</span>
 {" "}
 <span className="zd-h8ce5991">{`${S(v.heldTotal)}`}</span>
@@ -1772,13 +1777,13 @@ export default createView(Component, (v) => (
 <span className="zd-h8ce5991">{`${S(v.commissionMonth)}`}</span>
 {" "}
 <span className="zd-h1ecf559">{`${S(v.commissionNote)}`}
-<button className="zd-h0847e88" type="button" onClick={E(v.go?.savings)}>{"Cards →"}</button></span></div>
+<button className="zd-h0847e88" type="button" onClick={E(v.go?.cards)}>{"Cards →"}</button></span></div>
 <div className="zd-hc7b64f0"><span className="zd-hab9f819">{"Cards finishing soon"}</span>
 {" "}
 <span className="zd-h8ce5991">{`${S(v.completingCount)}`}</span>
 {" "}
 <span className="zd-h1ecf559">{"a box or two from the last"}
-<button className="zd-h0847e88" type="button" onClick={E(v.go?.savings)}>{"See them →"}</button></span></div>
+<button className="zd-h0847e88" type="button" onClick={E(v.go?.cards)}>{"See them →"}</button></span></div>
 <div className="zd-hc7b64f0"><span className="zd-hab9f819">{"Waiting to go out"}</span>
 {" "}
 <span className="zd-h8ce5991">{`${S(v.owedToSavers)}`}</span>
@@ -2474,7 +2479,7 @@ export default createView(Component, (v) => (
 {T(_q?.done) ? (<><span className="zd-h062abd0">{"Verified"}</span></>) : null}</div></Fragment>))}</aside></div></div></>) : null}
 {" "}
 {" "}
-{T(v.v?.savings) ? (<><div className="zd-h7722cf2"><div className="zd-he799f88"><span className="zd-hf27de16">{"Users"}</span>
+{T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
 <h1 className="zd-hc2d679a">{"Cards"}</h1>
 <span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>
 {T(v.cardToastOn) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.cardToast)}`}</span>
