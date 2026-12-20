@@ -65,7 +65,9 @@ class Component extends DCLogic {
  }
  renderVals() {
  const s = this.state;
- const admin = s.role === 'admin';
+ // This screen is never the collector's door, so "admin" here means "not a collector" —
+ // the super admin uses the same email + password form as an office admin.
+ const admin = s.role !== 'collector';
  const go = (step) => () => this.setState({ step, error: '' });
  const typeDigit = (i) => (e) => {
  const digit = (e.target.value || '').replace(/\D/g, '').slice(-1);
