@@ -10,7 +10,7 @@ import "@/lib/client/zd-charts";
 class Component extends DCLogic {
  constructor(props) {
  super(props);
- this.state = { tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, codes: {}, lang: 'en', offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
+ this.state = { tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
  api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [] } },
  queued: [], error: '', busy: false };
  }
@@ -117,7 +117,7 @@ class Component extends DCLogic {
  // The round's target is the collector's own, off their staff record — there is no
  // agreed daily amount to add up across savers, so nobody is ever "behind".
  const target = round.target;
- const cash = (s.api.postings || []).filter((q) => q.method === 'cash' && q.status !== 'reversed').reduce((a, q) => a + q.amount, 0)
+ const cash = (s.api.postings || []).filter((q) => q.method === 'cash' && ZD.stands(q.status)).reduce((a, q) => a + q.amount, 0)
  + s.queued.filter((q) => (q.method || 'cash') === 'cash').reduce((a, q) => a + q.amount, 0);
  const transfer = Math.max(0, got - cash);
  const paidN = savers.filter((v) => v.paid).length;
@@ -143,14 +143,20 @@ class Component extends DCLogic {
  const cTooMany = !!cAcct && cdays > cAcct.cycle_days;
  const setCol = (o) => set({ col: { ...s.col, ...o } });
  const seg = (on) => ({ pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#9A7410' : '#475569', sh: on ? '0 1px 3px rgba(13,13,13,0.12)' : 'none' });
- const lastQueued = s.queued.length ? s.queued[s.queued.length - 1] : null;
- const lastPosted = (s.api.postings || [])[0] || null;
+ // The receipt is always the collection just taken, found by the reference the device wrote.
+ // Never "the newest posting in the list": the list is newest-first by the time it was posted,
+ // so an earlier entry from this round would be read back to the wrong saver.
+ const mine = s.lastRef || null;
+ const lastQueued = mine ? (s.queued.find((q) => q.reference === mine) || null) : null;
+ const lastPosted = mine ? ((s.api.postings || []).find((p) => p.reference === mine) || null) : null;
  const last = lastQueued
  ? { name: ((s.api.savers || []).find((v) => (v.cards || []).some((c) => c.id === lastQueued.card_id)) || {}).name || 'Saver', amount: lastQueued.amount, ref: lastQueued.reference, saved: true }
- : (lastPosted ? { name: lastPosted.customer, amount: lastPosted.amount, ref: lastPosted.reference, saved: false } : null);
+ : (lastPosted ? { name: lastPosted.customer, amount: lastPosted.amount, ref: lastPosted.reference, saved: false }
+ // Sent, and the round has not come back yet: show what was written, not nothing.
+ : (mine && s.lastShot ? { ...s.lastShot, saved: false } : null));
 
  // ---- history (GET /api/collector/history), grouped by day
- const stPill = (st) => ({ approved: ['Approved', '#FBF3D9', '#9A7410'], pending: ['Waiting for approval', '#FFF4E5', '#C2410C'], reversed: ['Reversed', '#FDECEA', '#B42318'], saved: ['Saved on phone', '#EEF1F4', '#334155'] }[st] || ['Waiting for approval', '#FFF4E5', '#C2410C']);
+ const stPill = (st) => ({ approved: ['Approved', '#FBF3D9', '#9A7410'], pending: ['Waiting for approval', '#FFF4E5', '#C2410C'], declined: ['Not approved', '#FDECEA', '#B42318'], reversed: ['Reversed', '#FDECEA', '#B42318'], saved: ['Saved on phone', '#EEF1F4', '#334155'] }[st] || ['Waiting for approval', '#FFF4E5', '#C2410C']);
  const timeOf = (iso) => {
  const d = new Date(String(iso).replace(' ', 'T'));
  const h = d.getHours();
@@ -169,7 +175,7 @@ class Component extends DCLogic {
  const day = String(q.posted_at).slice(0, 10);
  if (day === todayKey) return;
  if (!dayGroups[day]) { dayGroups[day] = { total: 0, rows: [] }; dayOrder.push(day); }
- dayGroups[day].total += q.status === 'reversed' ? 0 : q.amount;
+ dayGroups[day].total += ZD.stands(q.status) ? q.amount : 0;
  dayGroups[day].rows.push(mkPost(q));
  });
  const histDays = dayOrder.slice(0, 7).map((day) => [ZD.date(day), dayGroups[day].total, dayGroups[day].rows]);
@@ -281,7 +287,8 @@ class Component extends DCLogic {
  // amount out again from the card and the days, and never trusts what is sent.
  ZD.queue.add({ card_id: cAcct.id, days: cdays, customer_id: cs.id2, amount: camt,
  method: C.method === 'Transfer' ? 'transfer' : 'cash' })
- .then(() => { set({ col: { ...s.col, step: 'done' }, sms: false }); return this.flush(); })
+ .then((row) => { set({ col: { ...s.col, step: 'done' }, sms: false, lastRef: row.reference,
+ lastShot: { name: cs.name, amount: camt, ref: row.reference } }); return this.flush(); })
  .catch((e) => set({ error: e.message }));
  },
  last: last ? { amt: ng(last.amount), ref: last.ref, name: last.name, into: cAcct ? cAcct.card_no : 'their card',
@@ -289,7 +296,7 @@ class Component extends DCLogic {
  st: stPill(last.saved ? 'saved' : 'pending')[0], sBg: stPill(last.saved ? 'saved' : 'pending')[1],
  sFg: stPill(last.saved ? 'saved' : 'pending')[2], offline: last.saved }
  : { amt: '', ref: '', name: '', into: '', method: '', days: '', st: '', sBg: '', sFg: '', offline: false },
- smsSent: s.sms, smsNot: !s.sms, sendSms: () => set({ sms: true }), collectNext: () => set({ col: { step: 'pick', sid: null, q: '', days: '1', method: 'Cash' }, sms: false }),
+ smsSent: s.sms, smsNot: !s.sms, sendSms: () => set({ sms: true }), collectNext: () => set({ col: { step: 'pick', sid: null, q: '', days: '1', method: 'Cash' }, sms: false, lastRef: null, lastShot: null }),
  // hand in
  handOpen: s.ov === 'hand', openHand: () => set({ tab: 'hand', ov: null }), openHandOv: () => set({ ov: 'hand' }),
  hMethods: ['Office cash', 'Bank transfer'].map((m) => ({ label: m, ...seg(s.hand.method === m), pick: () => set({ hand: { ...s.hand, method: m } }) })),
