@@ -355,6 +355,13 @@ export const ZD = {
   },
 
   /** ₦12,400 — money is whole naira everywhere. */
+  /**
+   * Whether a posting still counts towards a card, a round or a total. Mirrors `stands` in
+   * lib/server/data/types.ts — a declined posting (the money never came) and a reversed one
+   * (an approved entry taken back) both stop counting, and neither is ever deleted.
+   */
+  stands: (status: unknown) => status === "pending" || status === "approved",
+
   money: (naira: unknown) => "₦" + Math.round(Number(naira) || 0).toLocaleString("en-NG"),
 
   /** ₦1.2m / ₦94k — for chart labels and tight cards. */

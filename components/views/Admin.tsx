@@ -341,12 +341,15 @@ class Component extends DCLogic {
     const daysOf = {};
     (s.api.customers || []).forEach((c) => { daysOf[c.name] = c.days_paid; });
     const row = (p) => {
-      const status = p.status === 'reversed' ? 'declined' : p.status;
-      const [b, f] = pill(status);
+      // Declined and reversed are different events and the ledger says which: the money never
+      // came, or an approved entry was taken back. Both share the red pill.
+      const status = p.status;
+      const [b, f] = pill(status === 'reversed' ? 'declined' : status);
       const d = daysOf[p.customer] || 0;
       return { id: p.id, ref: p.reference, cust: p.customer, col: p.collector, date: ZD.date(p.posted_at),
         method: p.method === 'transfer' ? 'Transfer' : 'Cash', amt: ng(p.amount), raw: p.amount,
-        status, label: status === 'declined' ? 'Reversed' : status[0].toUpperCase() + status.slice(1),
+        status, label: status[0].toUpperCase() + status.slice(1),
+        isOff: status === 'declined' || status === 'reversed',
         sBg: b, sFg: f, day: String(d), dash: ((d / 30) * 56.55).toFixed(1) + ' 57',
         ringC: d > 20 ? '#E3B93C' : (d > 14 ? '#F2B233' : '#9A7410'),
         isPending: p.status === 'pending', isApproved: p.status === 'approved',
@@ -358,7 +361,7 @@ class Component extends DCLogic {
              ['Decline posting', {}, 'r', 'x', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/decline'), 'Posting declined.')]]
           : p.status === 'approved'
             ? [['Reverse posting', {}, 'r', 'undo', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/reverse'), 'Posting reversed.')]]
-            : [['Already reversed', {}, 'n', 'check', null]]) };
+            : [[p.status === 'declined' ? 'Already declined' : 'Already reversed', {}, 'n', 'check', null]]) };
     };
     const lAll = (s.api.postings || []).map(row);
     const recent = lAll.filter((r) => s.saveTab === 'all' || r.status === s.saveTab).slice(0, 6);
@@ -371,7 +374,7 @@ class Component extends DCLogic {
     const custs = (s.api.customers || []).map((c, i) => {
       const key = statusKey[c.status] || c.status;
       const [b, f] = pill(key);
-      const pays = (s.api.postings || []).filter((p) => p.customer_id === c.id && p.status !== 'reversed')
+      const pays = (s.api.postings || []).filter((p) => p.customer_id === c.id && ZD.stands(p.status))
         .slice(0, 3).map((p) => ({ d: ZD.date(p.posted_at), a: ng(p.amount) }));
       // A saver is described by the cards they hold and what they put in each day.
       const nCards = c.cards || 0;
@@ -702,7 +705,8 @@ class Component extends DCLogic {
     const boxPostings = boxReady ? (boxCard.postings || []).map((p) => ({
       ref: p.reference, days: p.days + (p.days === 1 ? ' day' : ' days'), amount: ng(p.amount),
       when: ZD.date(p.posted_at), who: p.collector || 'Office',
-      st: p.status === 'approved' ? 'Marked' : p.status === 'pending' ? 'Waiting' : 'Taken back',
+      st: p.status === 'approved' ? 'Marked' : p.status === 'pending' ? 'Waiting'
+        : p.status === 'declined' ? 'Declined' : 'Taken back',
       waiting: p.status === 'pending', marked: p.status === 'approved',
       busy: s.busy === 'bx' + p.id,
       picked: s.boxSel === p.id,
@@ -713,7 +717,7 @@ class Component extends DCLogic {
            ['Decline it', {}, 'r', 'x', boxAct(p.id, 'decline', 'That collection was declined. No boxes were marked.')]]
         : p.status === 'approved'
           ? [['Take it back', {}, 'r', 'undo', boxAct(p.id, 'reverse', 'Taken back. Those boxes are empty again.')]]
-          : [['Already taken back', {}, 'n', 'check', null]]),
+          : [[p.status === 'declined' ? 'Already declined' : 'Already taken back', {}, 'n', 'check', null]]),
     })) : [];
     const boxWaiting = boxPostings.filter((p) => p.waiting).length;
 
@@ -831,7 +835,7 @@ class Component extends DCLogic {
     const dayIndex = {}; postingDays.forEach((d, i) => { dayIndex[d] = i; });
     const byCollector = {};
     (s.api.postings || []).forEach((q) => {
-      if (q.status === 'reversed') return;
+      if (!ZD.stands(q.status)) return;
       if (!byCollector[q.collector]) byCollector[q.collector] = postingDays.map(() => 0);
       byCollector[q.collector][dayIndex[String(q.posted_at).slice(0, 10)]] += q.amount;
     });
@@ -1004,7 +1008,7 @@ class Component extends DCLogic {
       ],
       tx: [
         H({ title: 'Posting ledger', desc: 'Every daily contribution posted by collectors.', stat: String(lAll.filter((r) => r.date === ZD.date(ZD.today())).length), statLabel: 'postings today', trend: ZD.shortMoney(dashTotals.collected_today), key: 'ledger', cta: 'Open ledger', icon: 'ledger', tone: 'green',
-          segs: [['Approved', Math.max(1, lAll.filter((r) => r.isApproved).length), '#9A7410'], ['Pending', Math.max(0.01, lAll.filter((r) => r.isPending).length), '#F2B233'], ['Reversed', Math.max(0.01, lAll.filter((r) => r.status === 'declined').length), '#E2533B']], facts: [[String(lAll.filter((r) => r.isApproved).length), 'approved'], [String(lAll.filter((r) => r.isPending).length), 'pending'], [String(lAll.filter((r) => r.status === 'declined').length), 'reversed', true]] }),
+          segs: [['Approved', Math.max(1, lAll.filter((r) => r.isApproved).length), '#9A7410'], ['Pending', Math.max(0.01, lAll.filter((r) => r.isPending).length), '#F2B233'], ['Taken off', Math.max(0.01, lAll.filter((r) => r.isOff).length), '#E2533B']], facts: [[String(lAll.filter((r) => r.isApproved).length), 'approved'], [String(lAll.filter((r) => r.isPending).length), 'pending'], [String(lAll.filter((r) => r.isOff).length), 'declined or reversed', true]] }),
         H({ title: 'Withdrawals', desc: 'Month-end payouts and early requests with one week notice.', stat: String(pendN), statLabel: 'requests waiting', trend: ng(pend.reduce((a, w) => a + w.raw, 0)), key: 'withdrawals', cta: 'Review withdrawals', icon: 'out', tone: 'navy',
           segs: [['Month-end', ws.filter((w) => !w.early).length, '#9A7410'], ['Early', ws.filter((w) => w.early).length, '#F2B233']], facts: [[String(ws.filter((w) => !w.early && w.st === 'pending').length), 'ready to pay'], [String(ws.filter((w) => w.early && w.st === 'pending').length), 'in notice period'], [ng(appr.reduce((a, w) => a + w.raw, 0)), 'approved today']] }),
         H({ title: 'Marketer remittance', desc: 'What collectors collected versus handed in.', stat: String(rmRows.filter((r) => r.open).length), statLabel: 'collectors to check', key: 'remittance', cta: 'Open remittance', icon: 'swap', tone: 'teal',
@@ -1155,7 +1159,8 @@ class Component extends DCLogic {
         toggle: () => this.setState({ lgMenu: open ? null : r.ref }),
         canApprove: r.isPending, canFlag: r.isPending || r.isApproved, canPend: false,
         approve: run('approve', 'Posting ' + r.ref + ' approved.'),
-        flag: run(r.isApproved ? 'reverse' : 'decline', 'Posting ' + r.ref + ' reversed.'),
+        flag: run(r.isApproved ? 'reverse' : 'decline',
+          'Posting ' + r.ref + (r.isApproved ? ' reversed.' : ' declined.')),
         pend: null };
     });
 

@@ -2,14 +2,14 @@ import "server-only";
 import { AggregateField, type Query } from "firebase-admin/firestore";
 import { postings } from "../data/refs";
 import type { Store } from "../data/store";
-import type { Posting } from "../data/types";
+import type { Posting, PostingStatus } from "../data/types";
 import { isId } from "../validate";
 
 // The ledger: every naira recorded, pending until approved. It grows without end, so it is
 // always queried, never loaded whole. Indexes are in firestore.indexes.json.
 
-/** Postings that still count: everything not reversed. */
-const STANDING = ["pending", "approved"];
+/** Postings that still count. The same rule as `stands`, as a list a Firestore query can use. */
+const STANDING: PostingStatus[] = ["pending", "approved"];
 
 async function shape(store: Store, p: Posting) {
   const card = (await store.cardsById()).get(p.cardId);

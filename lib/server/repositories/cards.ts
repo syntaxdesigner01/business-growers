@@ -2,7 +2,7 @@ import "server-only";
 import { availableNow, boxesRemaining, commissionCharged, grossPaid, payableOnCompletion } from "../cards";
 import { postings } from "../data/refs";
 import { countBy, matches, sum, type Store } from "../data/store";
-import type { Card, Posting } from "../data/types";
+import { stands, type Card, type Posting } from "../data/types";
 import { isId } from "../validate";
 
 // What savers hold. Every row carries its daily amount, how many boxes are filled and what
@@ -123,7 +123,7 @@ export async function boxesOf(store: Store, id: number) {
   }[] = [];
   for (const doc of found.docs) {
     const p = doc.data();
-    if (p.status === "reversed") continue;
+    if (!stands(p.status)) continue;
     for (let i = 0; i < p.days && boxes.length < card.cycleDays; i += 1) {
       boxes.push({
         box: boxes.length + 1,

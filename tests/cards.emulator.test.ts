@@ -234,7 +234,9 @@ describe("taking a posting back", () => {
     );
     await decline(made.id, OFFICE, "Not received");
     expect((await card(opened.id)).daysPaid).toBe(0);
-    await expect(approve(made.id, OFFICE)).rejects.toThrow(/was reversed/);
+    // Declined, not reversed: the money never came, and the ledger must not call it a reversal.
+    expect((await posting(made.reference))!.status).toBe("declined");
+    await expect(approve(made.id, OFFICE)).rejects.toThrow(/was declined/);
   });
 
   it("refuses to unwind a card that has already finished", async () => {
