@@ -1554,6 +1554,40 @@ class Component extends DCLogic {
         ? (s.api.commission.cards === 1 ? '1 card in all' : s.api.commission.cards + ' cards in all')
         : 'no cards charged yet',
       owedToSavers: ng(s.api.owedToSavers || 0),
+      // ---- the books. Grouped by whose money it is, because that is the distinction that
+      // matters and the one a tile grid usually blurs.
+      ...(() => {
+        const b = (dash && dash.books) || null;
+        const L = b ? b.lending : null;
+        const money = (n) => ng(n || 0);
+        const group = (title, note, rows) => ({ title, note, rows: rows.map(([l, v, sub]) => ({ l, v, sub: sub || '' })) });
+        return {
+          hasBooks: !!b,
+          bookGroups: !b ? [] : [
+            group('What the co-op has earned', 'The day kept on each card. This is the whole of the income from savings.', [
+              ['Kept this month', money(b.kept_month.amount), b.kept_month.cards + (b.kept_month.cards === 1 ? ' card' : ' cards')],
+              ['Kept all time', money(b.kept_all.amount), b.kept_all.cards + (b.kept_all.cards === 1 ? ' card' : ' cards')],
+              ['Interest charged on loans', money(L.charged), 'over ' + L.lent_count + (L.lent_count === 1 ? ' loan' : ' loans')],
+            ]),
+            group('Money the co-op is holding', 'Savers\u2019 money, not the co-op\u2019s.', [
+              ['Held for savers', money(b.held_for_savers), 'across every running card'],
+              ['Waiting to go out', money(b.owed_to_savers), 'approved, not yet paid'],
+              ['Cards waiting to collect', String(b.waiting_to_collect), 'finished, saver not yet paid'],
+            ]),
+            group('Lending', 'What went out, and what has come back.', [
+              ['Lent out', money(L.lent), L.lent_count + (L.lent_count === 1 ? ' loan' : ' loans')],
+              ['Come back so far', money(L.repaid_back), L.repaid_count + ' fully repaid'],
+              ['Still owed', money(L.outstanding), L.active_count + ' running' + (L.defaulted_count ? ' \u00b7 ' + L.defaulted_count + ' defaulted' : '')],
+            ]),
+            group('This month', 'Money in and money out, so far.', [
+              ['Collected', money(b.collected_month), 'from savers'],
+              ['Paid out', money(b.paid_out_month), 'to savers'],
+              ['Net', money(b.collected_month - b.paid_out_month), 'in, less out'],
+            ]),
+          ],
+          booksNote: 'No profit figure: nothing here records an expense, so one would only be income under another name.',
+        };
+      })(),
       // A leaf section is its own view, so "Cards / Cards" would just repeat itself.
       crumb: sec === 'dashboard'
         ? new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -1835,6 +1869,12 @@ export default createView(Component, (v) => (
 {" "}
 <span className="zd-h1ecf559">{"approved, not yet paid"}
 <button className="zd-h0847e88" type="button" onClick={E(v.go?.withdrawals)}>{"Pay →"}</button></span></div></div>
+{T(v.hasBooks) ? (<><section className="zd-books" aria-label="The books">{L(v.bookGroups).map((_g, $index) => (<Fragment key={$index}><div className="zd-books-card"><h3 className="zd-books-h">{`${S(_g?.title)}`}</h3>
+<span className="zd-books-note">{`${S(_g?.note)}`}</span>
+<dl className="zd-books-rows">{L(_g?.rows).map((_r, $index) => (<Fragment key={$index}><div className="zd-books-row"><dt><span className="zd-books-l">{`${S(_r?.l)}`}</span>
+<span className="zd-books-sub">{`${S(_r?.sub)}`}</span></dt>
+<dd className="zd-books-v">{`${S(_r?.v)}`}</dd></div></Fragment>))}</dl></div></Fragment>))}</section>
+<p className="zd-books-foot">{`${S(v.booksNote)}`}</p></>) : null}
 <div className="zd-hfa53f18"><div className="zd-ha3348f7"><div className="zd-h9ad1283"><span className="zd-hc4d1fb6">{"Collections"}</span>
 <div className="zd-h410ae46" role="group">{L(v.chartTabs).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hdc26024" type="button" onClick={E(_t?.pick)} aria-pressed="true">{`${S(_t?.label)}`}</button></>) : null}
 {" "}

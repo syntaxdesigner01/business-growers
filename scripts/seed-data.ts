@@ -347,6 +347,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   });
 
   // ---- loans ----
+  const REPAID = 26_000; // the one repayment recorded against the running loan below
   const loans = [
     { id: 1, kind: "micro_credit", customer: 2, amount: 150_000, rate: 4, term: 6, status: "active" },
     { id: 2, kind: "business_goal", customer: 8, amount: 400_000, rate: 50, term: 12, status: "pending" },
@@ -364,7 +365,10 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       itemDescription: l.kind === "business_goal" ? "Deep freezer" : null,
       itemCost: l.kind === "business_goal" ? 400_000 : null,
       status: l.status,
-      balance: l.status === "active" ? l.amount + Math.round((l.amount * l.rate) / 100) : 0,
+      // What is still owed: principal plus the flat interest, less what has come back. The
+      // repayment below has to come off here too, or the books show a loan nobody has repaid
+      // sitting beside a repayment that never happened.
+      balance: l.status === "active" ? l.amount + Math.round((l.amount * l.rate) / 100) - REPAID : 0,
       createdBy: 2,
       decidedBy: l.status === "active" ? 1 : null,
       decidedAt: l.status === "active" ? stamp : null,
