@@ -76,3 +76,29 @@ These are in `context.md` too, repeated here so one file carries everything park
   the co-op collects on Sundays at all.
 - **Dormancy, again.** Worth deciding before launch rather than after: with no expiry, a card
   abandoned at box 12 holds the co-op's day indefinitely and never shows up anywhere.
+
+---
+
+## Nothing imports savers or staff from a spreadsheet
+
+**Now:** there is no CSV import anywhere in the product — no route, no screen, no service. The
+only way a saver or a staff member is created is one at a time, through *Users → Onboarding* or
+*Settings → Staff management*.
+
+**Why:** it was never specified. The end-to-end run went looking for it on the strength of the
+office expecting it to exist, and found nothing to test.
+
+**What closes it:** four decisions, none of them technical:
+
+1. **Columns.** For savers, the onboarding form needs name, phone, market, collector and a daily
+   amount; for staff, name, phone, email, role, market and a daily target. A file is only as
+   useful as its narrowest required column.
+2. **Duplicates.** A phone number can belong to one saver and one staff member only (`uniques`
+   enforces it). Does a clashing row stop the whole file, or is it skipped and reported?
+3. **Pending or active.** An imported saver could arrive verified, like one the office adds, or
+   pending, like one a collector sends in. The second is safer and slower.
+4. **Cards.** Does a daily amount in the file open a card on import, or does the office still
+   open each one by hand? Opening cards in bulk puts money rules behind a spreadsheet.
+
+Until those are settled, an import would be a fast way to put bad records into a financial
+ledger that never hard-deletes anything.

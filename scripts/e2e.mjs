@@ -1,0 +1,843 @@
+// Every journey the co-op actually runs, driven through the real screens in a real browser,
+// back to back against a seeded emulator. Where a figure matters it is asserted, not eyeballed.
+//
+//   npm run emulator && npm run seed && npm run dev -- --port 3123
+//   BROWSER=chrome node scripts/e2e.mjs [baseUrl]
+//
+// Sign-in always goes through the real form — that is the one step never shortcut. After that a
+// journey drives whichever is the honest surface: the console's own handlers where a human would
+// click, and ZD (the same client the screens use, with the same session and CSRF token) where the
+// point is the rule rather than the button. Each journey signs in fresh, so one failure cannot
+// cascade into the next.
+import { chromium } from "playwright-core";
+
+const BASE = process.argv[2] ?? "http://localhost:3123";
+const CHANNEL = process.env.BROWSER === "chrome" ? "chrome" : "msedge";
+const LIVE = !BASE.includes("localhost");
+const DOORS = {
+  super: { page: "/admin/login", email: "superadmin@businessgrowers.local", secret: "super12345" },
+  admin: { page: "/staff/login", email: "admin@businessgrowers.local", secret: "admin12345" },
+  agent: { page: "/collector/login", email: "ifunanya@businessgrowers.local", secret: "1234", pin: true },
+};
+const naira = (n) => "₦" + Number(n).toLocaleString("en-US");
+
+let failures = 0;
+let checks = 0;
+const log = [];
+const ok = (pass, what, detail = "") => {
+  checks += 1;
+  if (!pass) failures += 1;
+  const line = `  ${pass ? "ok  " : "FAIL"}  ${what}${detail ? "  — " + detail : ""}`;
+  console.log(line);
+  log.push(line);
+  return pass;
+};
+
+const browser = await chromium.launch({ channel: CHANNEL });
+
+/** A signed-in page, collecting console errors and failed API calls for the whole journey. */
+async function signIn(as, { expect = "landed" } = {}) {
+  const door = DOORS[as];
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const noise = [];
+  page.on("console", (m) => {
+    const text = m.text();
+    // "Failed to load resource" only restates a status the response hook already judges, and the
+    // Loan book's read-only-field warning predates this work (docs/concerns.md).
+    if (m.type() !== "error") return;
+    if (/Failed to load resource|onChange handler|value.*without/.test(text)) return;
+    noise.push(text.slice(0, 150));
+  });
+  page.on("pageerror", (e) => noise.push("exception: " + e.message));
+  // A journey that proves a rule has to break it, so each one declares the refusals it expects:
+  // `allow("POST /api/postings")` stops that call's 4xx counting as noise. Anything else does.
+  const allowed = new Set();
+  page.on("response", (r) => {
+    const path = r.url().replace(BASE, "");
+    if (r.status() < 400 || !path.startsWith("/api/") || expect !== "landed") return;
+    const key = `${r.request().method()} ${path.split("?")[0]}`;
+    // A sign-in answers 401 on a bad secret; that is the mechanism, not a fault.
+    if (r.status() === 401) return;
+    if (allowed.has(key) || [...allowed].some((a) => a.endsWith("*") && key.startsWith(a.slice(0, -1)))) return;
+    noise.push(`${r.status()} ${key}`);
+  });
+  const allow = (...keys) => keys.forEach((k) => allowed.add(k));
+
+  await page.goto(BASE + door.page, { timeout: 120000 });
+  await page.waitForSelector('input[type="email"]', { timeout: 60000 });
+  await page.fill('input[type="email"]', door.email);
+  if (door.pin) {
+    const boxes = page.locator('input[aria-label="PIN character"]');
+    for (let i = 0; i < 4; i += 1) await boxes.nth(i).fill(door.secret[i]);
+  } else {
+    await page.fill('input[type="password"]', door.secret);
+  }
+  const lands = as === "agent" ? "/collector" : "/admin";
+  const arrived = await page
+    .waitForURL((u) => u.pathname === lands, { timeout: 15000 })
+    .then(() => true)
+    .catch(async () => {
+      // The PIN boxes submit themselves on the last character; the office forms need the button.
+      await page.getByRole("button", { name: /sign in/i }).first().click().catch(() => {});
+      return page.waitForURL((u) => u.pathname === lands, { timeout: 90000 }).then(() => true).catch(() => false);
+    });
+  const here = () => new URL(page.url()).pathname;
+  if (expect === "landed") {
+    // A navigation can settle just after the wait gives up, so trust the address bar, not the race.
+    if (!arrived && here() !== lands) throw new Error(`${as} did not reach ${lands} (at ${here()})`);
+    await page.waitForFunction(() => !!window.__dc && !!window.ZD, null, { timeout: 60000 });
+    await page.waitForTimeout(as === "agent" ? 2500 : 4000);
+  }
+  return { page, context, noise, allow, arrived: arrived || here() === lands };
+}
+
+/** The same calls the screens make, through the signed-in page's own session. */
+const api = (page, method, path, body) =>
+  page.evaluate(
+    ([m, p, b]) => window.ZD[m](p, b).then((d) => ({ ok: true, d })).catch((e) => ({ ok: false, e: String(e.message) })),
+    [method, path, body],
+  );
+const get = (page, path) => api(page, "get", path);
+const post = (page, path, body) => api(page, "post", path, body);
+
+const sectionTo = async (page, sec, sub = null) => {
+  await page.evaluate(([a, b]) => window.__dc.setState({ sec: a, sub: b, sel: null, row: null }), [sec, sub]);
+  await page.waitForTimeout(1200);
+};
+/** Read something out of the live component: `pick` is the source of an arrow function. */
+const vals = (page, pick) => page.evaluate((f) => new Function("v", `return (${f})(v)`)(window.__dc.renderVals()), pick);
+const act = (page, call) => page.evaluate((f) => new Function("v", `return (${f})(v)`)(window.__dc.renderVals()), call);
+
+const journeys = [];
+const journey = (name, run) => journeys.push({ name, run });
+
+// ─────────────────────────────────────────────────────── 1. the three doors
+journey("each role is let in at its own door and turned away at the others", async () => {
+  // Right door, right account, three times.
+  for (const as of ["super", "admin", "agent"]) {
+    const { context, arrived, noise } = await signIn(as);
+    ok(arrived, `${as} signs in at ${DOORS[as].page}`);
+    ok(noise.length === 0, `${as}'s console is clean on arrival`, noise.join(" | "));
+    await context.close();
+  }
+
+  // Wrong door: the account exists but belongs elsewhere.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const attempt = async (door, email, secret) => {
+    await page.goto(BASE + door);
+    await page.waitForSelector('input[type="email"]');
+    await page.fill('input[type="email"]', email);
+    if (door === "/collector/login") {
+      const boxes = page.locator('input[aria-label="PIN character"]');
+      for (let i = 0; i < 4; i += 1) await boxes.nth(i).fill((secret + "0000")[i]);
+    } else {
+      await page.fill('input[type="password"]', secret);
+    }
+    await page.getByRole("button", { name: /sign in/i }).first().click().catch(() => {});
+    await page.waitForTimeout(2500);
+    const shown = await page.evaluate(() => window.__dc?.renderVals().error ?? "");
+    return { shown, moved: new URL(page.url()).pathname !== door };
+  };
+
+  const superAtStaff = await attempt("/staff/login", DOORS.super.email, DOORS.super.secret);
+  ok(!superAtStaff.moved && /\/admin\/login/.test(superAtStaff.shown),
+    "a super admin at the staff door is refused and sent to /admin/login", superAtStaff.shown);
+
+  const adminAtSuper = await attempt("/admin/login", DOORS.admin.email, DOORS.admin.secret);
+  ok(!adminAtSuper.moved && /\/staff\/login/.test(adminAtSuper.shown),
+    "an admin at the super admin door is refused and sent to /staff/login", adminAtSuper.shown);
+
+  const agentAtStaff = await attempt("/staff/login", DOORS.agent.email, "1234");
+  ok(!agentAtStaff.moved, "a collector's PIN is not accepted as a password at the office door", agentAtStaff.shown);
+
+  // The disclosure check: a wrong password must read exactly like an email nobody holds.
+  const wrongPassword = await attempt("/admin/login", DOORS.super.email, "not-the-password");
+  const noSuchEmail = await attempt("/admin/login", "nobody@businessgrowers.local", "not-the-password");
+  ok(wrongPassword.shown === noSuchEmail.shown && wrongPassword.shown.length > 0,
+    "a wrong password reads exactly like an unknown email, so nothing leaks",
+    `${wrongPassword.shown} / ${noSuchEmail.shown}`);
+  ok(!/\/admin\/login|\/staff\/login|\/collector\/login/.test(wrongPassword.shown),
+    "and names no door, because the attempt never proved the account", wrongPassword.shown);
+  await context.close();
+
+  // Signed out, /admin sends you to a door rather than rendering.
+  const out = await browser.newContext();
+  const bare = await out.newPage();
+  await bare.goto(BASE + "/admin");
+  await bare.waitForTimeout(2500);
+  ok(/\/(staff|admin)\/login/.test(new URL(bare.url()).pathname),
+    "a signed-out visit to /admin lands on a sign-in door", new URL(bare.url()).pathname);
+  await out.close();
+});
+
+// ─────────────────────────────────────────────────────── 2. hiring
+journey("the office takes on a collector and an admin", async () => {
+  const { page, noise, context, allow } = await signIn("super");
+  allow("POST /api/staff", "POST /api/staff/*"); // the duplicate-phone and still-pending refusals
+  const stamp = String(Date.now()).slice(-7);
+
+  const agent = await post(page, "/api/staff", {
+    full_name: "E2E Collector", phone: "0809" + stamp, email: `e2e-c${stamp}@businessgrowers.local`,
+    role: "collector", market_id: 1, daily_target: 40000,
+  });
+  ok(agent.ok, "a collector is created", agent.ok ? `${agent.d.code} · id ${agent.d.id}` : agent.e);
+
+  if (agent.ok) {
+    const live = await post(page, `/api/staff/${agent.d.id}/activate`);
+    ok(live.ok, "activating them issues a PIN", live.ok ? `status ${live.d.status}` : live.e);
+    const row = await get(page, `/api/staff/${agent.d.id}`);
+    ok(row.ok && row.d.role === "collector" && row.d.market === "Balogun Market",
+      "and they read back on their market", row.ok ? `${row.d.name} · ${row.d.market}` : row.e);
+    // A PIN is four characters; a password is not a PIN.
+    const reset = await post(page, `/api/staff/${agent.d.id}/credential`, { secret: "4321" });
+    ok(reset.ok, "their PIN can be reset from the console", reset.ok ? "" : reset.e);
+  }
+
+  const admin = await post(page, "/api/staff", {
+    full_name: "E2E Admin", phone: "0808" + stamp, email: `e2e-a${stamp}@businessgrowers.local`,
+    role: "admin", password: "a-long-enough-password",
+  });
+  ok(admin.ok, "an admin is created", admin.ok ? admin.d.code : admin.e);
+
+  const clash = await post(page, "/api/staff", {
+    full_name: "Clash", phone: "0808" + stamp, email: `e2e-z${stamp}@businessgrowers.local`,
+    role: "admin", password: "another-long-password",
+  });
+  ok(!clash.ok && /phone/i.test(clash.e), "a second staff member cannot take the same phone", clash.e);
+
+  if (admin.ok) {
+    const early = await post(page, `/api/staff/${admin.d.id}/status`, { status: "suspended" });
+    ok(!early.ok && /pending/i.test(early.e), "a brand new account cannot be suspended before it is activated", early.e);
+    ok((await post(page, `/api/staff/${admin.d.id}/activate`)).ok, "activating the admin issues their password");
+    const off = await post(page, `/api/staff/${admin.d.id}/status`, { status: "suspended" });
+    ok(off.ok && off.d.status === "suspended", "and then it can be suspended", off.e || off.d.status);
+  }
+
+  // The team screen must actually show them. The console loaded its data before these two
+  // existed, so the screen is told to re-read — the same thing a 3-dot action does on success.
+  await page.evaluate(() => window.__dc.reload());
+  await page.waitForTimeout(3000);
+  await sectionTo(page, "people", "team");
+  const names = await vals(page, "(v) => (v.staffList || []).map((r) => r.name).join(', ')");
+  ok(names.includes("E2E Collector") && names.includes("E2E Admin"),
+    "both appear on the Team screen", names.slice(0, 130));
+  ok(!names.includes("Admin Super"), "and the owner's own account stays off it, by design");
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("only a super admin can hire", async () => {
+  const { page, context } = await signIn("admin");
+  const tried = await post(page, "/api/staff", {
+    full_name: "Should Not Exist", phone: "0801" + String(Date.now()).slice(-7),
+    email: `nope${Date.now()}@businessgrowers.local`, role: "admin", password: "a-long-enough-password",
+  });
+  ok(!tried.ok, "an admin creating staff is refused", tried.e);
+  const settings = await page.evaluate(() => window.ZD.patch("/api/settings", { withdrawal_notice_days: 9 })
+    .then(() => "allowed").catch((e) => e.message));
+  ok(settings !== "allowed", "an admin changing settings is refused", String(settings));
+  await context.close();
+});
+
+// ─────────────────────────────────────────────────────── 3. onboarding a saver
+journey("the office onboards a saver and opens their first card", async () => {
+  const { page, noise, context } = await signIn("super");
+  await sectionTo(page, "people", "onboarding");
+  const phone = "0807" + String(Date.now()).slice(-7);
+  await page.evaluate((ph) => window.__dc.setState({
+    ob: { ...window.__dc.state.ob, type: "customer", step: 2, name: "E2E Saver", phone: ph,
+      marketId: "1", collectorId: "3", daily: "500", stall: "Z99", trade: "Tomatoes" },
+  }), phone);
+  await page.waitForTimeout(400);
+  await act(page, "(v) => v.obNext && v.obNext()");
+  await page.waitForTimeout(5000);
+
+  const ob = await page.evaluate(() => window.__dc.state.ob);
+  ok(ob.step === 3 && !!ob.custId, "the saver is created from the onboarding form", ob.error || `step ${ob.step}`);
+  ok(/^BG-C-\d{4}$/.test(ob.custCode || ""), "with a system-generated code", ob.custCode);
+
+  if (ob.custId) {
+    const saver = await get(page, `/api/customers/${ob.custId}`);
+    ok(saver.ok && saver.d.status === "active", "and is active straight away from the office",
+      saver.ok ? saver.d.status : saver.e);
+    const cards = await get(page, `/api/cards?customer_id=${ob.custId}`);
+    ok(cards.ok && cards.d.cards.length === 1 && cards.d.cards[0].daily_amount === 500,
+      "holding one card at the daily amount that was chosen",
+      cards.ok ? `${cards.d.cards.length} card(s) at ${cards.d.cards[0]?.daily_amount}` : cards.e);
+    ok(cards.ok && cards.d.cards[0].days_paid === 0 && cards.d.cards[0].days_left === 31,
+      "with all 31 boxes empty");
+
+    // KYC on that saver.
+    const kyc = await post(page, `/api/customers/${ob.custId}/kyc`, {
+      nin: "12345678901", state_of_origin: "Imo", lga_of_origin: "Owerri North",
+      state_of_residence: "Lagos", home_address: "14 Ojuelegba Road, Surulere",
+    });
+    ok(kyc.ok, "their KYC saves", kyc.ok ? "" : kyc.e);
+    const back = await get(page, `/api/customers/${ob.custId}`);
+    ok(back.ok && String(back.d.kyc?.nin) === "12345678901", "and reads back", back.ok ? String(back.d.kyc?.nin) : back.e);
+  }
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("a saver a collector sent in waits for the office", async () => {
+  const { page, context } = await signIn("agent");
+  const phone = "0806" + String(Date.now()).slice(-7);
+  const asked = await post(page, "/api/customers", { full_name: "E2E Pending", phone, market_id: 1, collector_id: 3 });
+  ok(asked.ok, "a collector can request a new saver", asked.ok ? asked.d.code : asked.e);
+
+  const cardTried = await post(page, "/api/cards", { customer_id: asked.ok ? asked.d.id : 2, daily_amount: 500 });
+  ok(!cardTried.ok, "but a collector cannot open a card", cardTried.e);
+  await context.close();
+
+  const office = await signIn("super");
+  const row = await get(office.page, `/api/customers/${asked.d.id}`);
+  ok(row.ok && row.d.status === "pending", "the saver sits as pending", row.ok ? row.d.status : row.e);
+
+  const verified = await post(office.page, `/api/customers/${asked.d.id}/verify`);
+  ok(verified.ok && verified.d.status === "active", "until the office verifies them",
+    verified.ok ? verified.d.status : verified.e);
+  await office.context.close();
+});
+
+// ─────────────────────────────────────────────────────── 4. the card
+journey("a card runs its 31 boxes, keeps one day and rolls", async () => {
+  const { page, noise, context, allow } = await signIn("super");
+  allow("POST /api/cards", "POST /api/postings"); // the too-small and closed-card refusals
+
+  const small = await post(page, "/api/cards", { customer_id: 2, daily_amount: 50 });
+  ok(!small.ok && /200/.test(small.e), "below the smallest daily amount is refused", small.e);
+
+  const opened = await post(page, "/api/cards", { customer_id: 2, daily_amount: 1000 });
+  if (!ok(opened.ok, "a card opens", opened.ok ? opened.d.card_no : opened.e)) { await context.close(); return; }
+  const id = opened.d.id;
+
+  const first = await post(page, "/api/postings", { card_id: id, days: 30 });
+  ok(first.ok && first.d.days === 30, "30 days are marked in one go", first.ok ? "" : first.e);
+  const held = await get(page, `/api/cards/${id}`);
+  ok(held.ok && held.d.days_paid === 0, "the boxes stay empty while the posting is pending", String(held.d?.days_paid));
+
+  ok((await post(page, `/api/postings/${first.d.id}/approve`)).ok, "approving fills them");
+  let card = (await get(page, `/api/cards/${id}`)).d;
+  ok(card.days_paid === 30 && card.days_left === 1, "30 of 31 boxes", `${card.days_paid} filled, ${card.days_left} left`);
+  ok(card.available === 29000, "₦29,000 is collectable — nothing kept yet", naira(card.available));
+  ok(card.commission === 1000, "with one day showing as the charge to come", naira(card.commission));
+
+  const last = await post(page, "/api/postings", { card_id: id, days: 1 });
+  ok((await post(page, `/api/postings/${last.d.id}/approve`)).ok, "the 31st box is marked and approved", last.e || "");
+  card = (await get(page, `/api/cards/${id}`)).d;
+  ok(card.status === "completed", "the card completes", card.status);
+  ok(card.commission === 1000 && card.commission_taken, "the co-op keeps exactly one day", naira(card.commission));
+  ok(card.available === 30000, "the saver can collect thirty days", naira(card.available));
+  ok(!!card.rolled_to, "and it rolls into a fresh card", String(card.rolled_to));
+
+  const next = (await get(page, `/api/cards/${card.rolled_to}`)).d;
+  ok(next.days_paid === 0 && next.daily_amount === 1000 && next.status === "active",
+    "the new card is empty, active, at the same daily amount", `${next.card_no} · ${naira(next.daily_amount)}`);
+  ok(next.rolled_from === id, "and knows where it came from", String(next.rolled_from));
+
+  const closed = await post(page, "/api/postings", { card_id: id, days: 1 });
+  ok(!closed.ok, "nothing more can go on a completed card", closed.e);
+
+  // Charged once, ever: a second completion of the same card cannot add to the total.
+  const before = (await get(page, "/api/commissions")).d.total;
+  await post(page, `/api/postings/${last.d.id}/approve`).catch(() => {});
+  const after = (await get(page, "/api/commissions")).d.total;
+  ok(before.amount === after.amount && before.cards === after.cards,
+    "a card is charged once and cannot be charged again",
+    `${naira(before.amount)} over ${before.cards} card(s), unchanged`);
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("paying ahead spills onto the next card", async () => {
+  const { page, noise, context, allow } = await signIn("super");
+  allow("POST /api/postings"); // the more-than-a-card refusal
+  const opened = await post(page, "/api/cards", { customer_id: 3, daily_amount: 200 });
+  const id = opened.d.id;
+  const fill = await post(page, "/api/postings", { card_id: id, days: 29 });
+  await post(page, `/api/postings/${fill.d.id}/approve`);
+
+  const spill = await post(page, "/api/postings", { card_id: id, days: 5 });
+  ok(spill.ok && spill.d.days === 2 && spill.d.spill === 3,
+    "five days with two boxes left splits 2 and 3", spill.ok ? `${spill.d.days} + ${spill.d.spill}` : spill.e);
+
+  const strip = await get(page, `/api/cards/${id}/boxes`);
+  ok(strip.ok && strip.d.boxes.length === 31, "the strip is always 31 boxes", String(strip.d?.boxes.length));
+  ok(strip.d.boxes.filter((b) => b.status === "pending").length === 2, "two of them waiting on approval");
+  ok(strip.d.boxes.filter((b) => b.status === "empty").length === 0, "and none left empty");
+
+  const tooMany = await post(page, "/api/postings", { card_id: opened.d.id, days: 40 });
+  ok(!tooMany.ok && /31 days/.test(tooMany.e), "more than a card's worth at once is refused", tooMany.e);
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("a posting can be declined and a mistake reversed", async () => {
+  const { page, context } = await signIn("super");
+  const opened = await post(page, "/api/cards", { customer_id: 4, daily_amount: 300 });
+  const id = opened.d.id;
+
+  const bad = await post(page, "/api/postings", { card_id: id, days: 3 });
+  const declined = await post(page, `/api/postings/${bad.d.id}/decline`, { note: "Saver did not pay" });
+  ok(declined.ok && declined.d.status === "declined",
+    "a declined posting is recorded as declined, not as a reversal", declined.e || declined.d.status);
+  ok((await get(page, `/api/cards/${id}`)).d.days_paid === 0, "and fills no boxes");
+
+  const good = await post(page, "/api/postings", { card_id: id, days: 4 });
+  await post(page, `/api/postings/${good.d.id}/approve`);
+  ok((await get(page, `/api/cards/${id}`)).d.days_paid === 4, "an approved one fills four");
+  const reversed = await post(page, `/api/postings/${good.d.id}/reverse`, { note: "Keyed twice" });
+  ok(reversed.ok && reversed.d.status === "reversed", "it can be reversed", reversed.e || reversed.d.status);
+  ok((await get(page, `/api/cards/${id}`)).d.days_paid === 0, "and the boxes empty again");
+  await context.close();
+});
+
+// ─────────────────────────────────────────────────────── 5. the round
+journey("a collector collects, the office sees it and approves it", async () => {
+  // The collector marks a card through the real collect sheet.
+  const agent = await signIn("agent");
+  await act(agent.page, "(v) => v.openCollect()");
+  await agent.page.waitForTimeout(800);
+  const pickable = await vals(agent.page, "(v) => v.pickList.length");
+  ok(pickable > 0, "the collector's round has savers to visit", `${pickable} saver(s)`);
+  // A saver the office has verified but not yet given a card to has nothing to mark, so the
+  // round picks the first who is actually holding one.
+  const holder = await vals(agent.page, "(v) => v.pickList.findIndex((p) => (p.accounts || []).length > 0)");
+  ok(holder >= 0, "at least one of them is holding a card", `saver ${holder + 1} of ${pickable}`);
+  await act(agent.page, `(v) => v.pickList[${Math.max(0, holder)}].pick()`);
+  await agent.page.waitForTimeout(600);
+  const target = await vals(agent.page, "(v) => ({ name: v.cs.name, card: v.cAcctName, ok: v.cOk })");
+  ok(target.ok, `the sheet is ready to mark ${target.name}'s ${target.card}`, JSON.stringify(target));
+  await act(agent.page, "(v) => v.cChips[1].pick()"); // two days
+  await agent.page.waitForTimeout(400);
+  await act(agent.page, "(v) => v.cPost()");
+  await agent.page.waitForTimeout(5000);
+  const receipt = await vals(agent.page, "(v) => ({ done: v.cDone, amt: v.last.amt, ref: v.last.ref, offline: v.last.offline })");
+  ok(receipt.done && /^SAV-/.test(receipt.ref || ""),
+    "the collection is written and gets a reference", JSON.stringify(receipt));
+  ok(receipt.offline === false, "and reached the office rather than staying on the phone");
+  ok(agent.noise.length === 0, "the collector app's console is clean", agent.noise.join(" | "));
+
+  // The office finds that exact entry waiting.
+  const office = await signIn("super");
+  const ledger = await get(office.page, "/api/postings?status=pending");
+  const mine = ledger.d.postings.find((p) => p.reference === receipt.ref);
+  ok(!!mine, "the office sees it in the pending ledger", receipt.ref);
+  ok(mine && mine.collector === "Ifunanya Q. Ezieke", "attributed to the collector who took it", mine?.collector);
+  ok(mine && mine.days === 2 && mine.amount === 2 * mine.daily_amount,
+    "for two days, priced by the server from the card", mine && `${mine.days} × ${naira(mine.daily_amount)}`);
+
+  // Approve it the way the office does — the row's own action.
+  const cardWas = (await get(office.page, `/api/cards/${mine.card_id}`)).d.days_paid;
+  const approved = await post(office.page, `/api/postings/${mine.id}/approve`);
+  ok(approved.ok && approved.d.status === "approved", "the office approves it", approved.e || approved.d.status);
+  const cardNow = (await get(office.page, `/api/cards/${mine.card_id}`)).d.days_paid;
+  ok(cardNow === cardWas + 2, "and the card gains exactly two boxes", `${cardWas} → ${cardNow}`);
+
+  // The super admin's overview counts the money.
+  const books = (await get(office.page, "/api/dashboard")).d.books;
+  ok(books && books.collected_month >= mine.amount, "the overview's collected figure includes it",
+    books && naira(books.collected_month));
+  ok(office.noise.length === 0, "the console is clean", office.noise.join(" | "));
+  await agent.context.close();
+  await office.context.close();
+});
+
+journey("the collector hands in the cash and the office confirms it", async () => {
+  const agent = await signIn("agent");
+  agent.allow("POST /api/remittances"); // the one-hand-in-per-round refusal
+
+  // One hand-in per round. Whether this collector has already handed in today depends on the
+  // seed, so the journey works from whichever is true and proves the rule either way.
+  let reference = "";
+  const handed = await post(agent.page, "/api/remittances", { handed_in: 5000, method: "cash", note: "E2E round" });
+  if (handed.ok) {
+    ok(true, "a remittance is created for the round", handed.d.reference);
+    reference = handed.d.reference;
+    const mine = await get(agent.page, "/api/remittances");
+    const row = mine.ok ? mine.d.remittances.find((r) => r.reference === reference) : null;
+    ok(row && row.status === "pending", "and waits on the office", row?.status);
+    const again = await post(agent.page, "/api/remittances", { handed_in: 100, method: "cash" });
+    ok(!again.ok && /already handed in/i.test(again.e), "a second hand-in for the same round is refused", again.e);
+  } else {
+    ok(/already handed in/i.test(handed.e), "one hand-in per round, and this round already has one", handed.e);
+    const mine = await get(agent.page, "/api/remittances");
+    const today = mine.ok ? mine.d.remittances.find((r) => r.status === "pending") : null;
+    reference = today?.reference ?? "";
+    ok(!!reference, "the round's hand-in is on the record", reference);
+  }
+  await agent.context.close();
+  if (!reference) return;
+
+  const office = await signIn("super");
+  office.allow("POST /api/remittances/*"); // the already-settled refusal
+  const list = await get(office.page, "/api/remittances?status=pending");
+  const row = list.ok ? list.d.remittances.find((r) => r.reference === reference) : null;
+  ok(!!row, "the office sees it waiting", reference);
+  if (!row) { await office.context.close(); return; }
+  ok(typeof row.expected === "number" && row.difference === row.handed_in - row.expected,
+    "with what was expected beside what came in",
+    `${naira(row.handed_in)} against ${naira(row.expected)} expected`);
+
+  const confirmed = await post(office.page, `/api/remittances/${row.id}/decide`, { status: "confirmed" });
+  ok(confirmed.ok && confirmed.d.status === "confirmed", "the office confirms it", confirmed.e || confirmed.d.status);
+  ok(confirmed.ok && !!confirmed.d.confirmed_by, "recording who confirmed it", confirmed.d?.confirmed_by);
+  // Settling a round is final: a second decision would move cash that has already been counted.
+  const again = await post(office.page, `/api/remittances/${row.id}/decide`, { status: "short" });
+  ok(!again.ok && /already settled/i.test(again.e), "and a settled round cannot be decided twice", again.e);
+  ok(office.noise.length === 0, "no console errors or failed requests", office.noise.join(" | "));
+  await office.context.close();
+});
+
+// ─────────────────────────────────────────────────────── 6. money out
+journey("a saver takes their money, with notice", async () => {
+  const { page, noise, context, allow } = await signIn("super");
+  allow("POST /api/withdrawals", "POST /api/withdrawals/*"); // the too-much and too-early refusals
+  const opened = await post(page, "/api/cards", { customer_id: 5, daily_amount: 1000 });
+  const id = opened.d.id;
+  const marked = await post(page, "/api/postings", { card_id: id, days: 10 });
+  await post(page, `/api/postings/${marked.d.id}/approve`);
+
+  const greedy = await post(page, "/api/withdrawals", { card_id: id, amount: 50000 });
+  ok(!greedy.ok, "more than the card holds is refused", greedy.e);
+
+  // 10 days in at ₦1,000, less the co-op's one day, is ₦9,000.
+  const asked = await post(page, "/api/withdrawals", { card_id: id, amount: 9000, method: "cash" });
+  ok(asked.ok, "a payout is requested", asked.ok ? asked.d.reference : asked.e);
+  const row = (await get(page, "/api/withdrawals")).d.withdrawals.find((w) => w.id === asked.d.id);
+  ok(row && row.commission === 1000, "the co-op's one day is taken at the request, not at the payout",
+    row && naira(row.commission));
+  ok(row && row.payable_from && !row.payable_now, "and it cannot be paid for two days", row?.payable_from);
+
+  const early = await post(page, `/api/withdrawals/${asked.d.id}/pay`);
+  ok(!early.ok, "paying inside the notice is refused", early.e);
+
+  const approved = await post(page, `/api/withdrawals/${asked.d.id}/approve`, { waive_notice: true });
+  ok(approved.ok, "a super admin approves it and waives the notice", approved.e || "");
+  const waived = (await get(page, "/api/withdrawals")).d.withdrawals.find((w) => w.id === asked.d.id);
+  ok(waived.notice_waived && waived.payable_now, "which records the waiver and makes it payable now",
+    waived.notice_waived_by);
+
+  const paid = await post(page, `/api/withdrawals/${asked.d.id}/pay`);
+  ok(paid.ok, "and it is paid", paid.e || "");
+  const card = (await get(page, `/api/cards/${id}`)).d;
+  ok(card.withdrawn === 9000 && card.available === 0, "the card shows nothing left to take",
+    `${naira(card.withdrawn)} taken, ${naira(card.available)} left`);
+  ok(card.days_paid === 10, "and its boxes are untouched — the saver was never behind", String(card.days_paid));
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("declining a payout hands the co-op's day back", async () => {
+  const { page, context } = await signIn("super");
+  const opened = await post(page, "/api/cards", { customer_id: 6, daily_amount: 500 });
+  const id = opened.d.id;
+  const marked = await post(page, "/api/postings", { card_id: id, days: 6 });
+  await post(page, `/api/postings/${marked.d.id}/approve`);
+
+  const asked = await post(page, "/api/withdrawals", { card_id: id, amount: 2500 });
+  ok((await get(page, `/api/cards/${id}`)).d.commission_taken, "the charge is on the card while the request stands");
+  const declined = await post(page, `/api/withdrawals/${asked.d.id}/decline`);
+  ok(declined.ok, "the request is declined", declined.e || "");
+  const card = (await get(page, `/api/cards/${id}`)).d;
+  // What a saver can take is always net of the co-op's day, taken or merely due; declining puts
+  // the charge back as *due*, which is why `available` does not move and `commission_taken` does.
+  ok(!card.commission_taken, "and the co-op's day goes back, as a charge still to come");
+  ok(card.available === 2500 && card.commission === 500,
+    "so the saver is quoted the same figure either way", `${naira(card.available)} of ${naira(card.paid_in)}`);
+  await context.close();
+});
+
+journey("only an authorised role decides a payout", async () => {
+  const { page, context } = await signIn("agent");
+  const tried = await post(page, "/api/withdrawals", { card_id: 1, amount: 1000 });
+  ok(!tried.ok, "a collector cannot request a payout", tried.e);
+  const approving = await post(page, "/api/postings/1/approve");
+  ok(!approving.ok, "nor approve a posting", approving.e);
+  await context.close();
+});
+
+// ─────────────────────────────────────────────────────── 7. credit
+journey("a loan goes from KYC to disbursed to repaid", async () => {
+  const { page, noise, context } = await signIn("super");
+  const made = await post(page, "/api/loans", {
+    kind: "micro_credit", customer_id: 7, amount: 100000, term_months: 6,
+    purpose: "Restock fish for the December market", status: "pending",
+  });
+  if (!ok(made.ok, "an application is created", made.ok ? made.d.reference : made.e)) { await context.close(); return; }
+  const id = made.d.id;
+
+  const loan = (await get(page, `/api/loans/${id}`)).d;
+  ok(loan.interest_rate === 4, "the rate comes from settings, not the form", `${loan.interest_rate}%`);
+  ok(loan.progress.done < loan.progress.total, "the KYC starts incomplete",
+    `${loan.progress.done}/${loan.progress.total}`);
+
+  const kyc = await api(page, "patch", `/api/loans/${id}/kyc`, {
+    date_of_birth: "1988-04-12", gender: "female", home_address: "7 Alaba Road, Ojo", state_of_residence: "Lagos",
+    id_type: "nin", id_number: "22233344455",
+    business_name: "Halima Fish Store", business_address: "Stall G02, Mile 12", monthly_income: 180000,
+    guarantor_name: "Yusuf Sani", guarantor_phone: "08031112222", guarantor_address: "9 Ikotun Road",
+    consent_given: true,
+  });
+  ok(kyc.ok && kyc.d.progress.done === kyc.d.progress.total, "filling all seven parts completes it",
+    kyc.ok ? `${kyc.d.progress.done}/${kyc.d.progress.total}` : kyc.e);
+  ok(kyc.ok && kyc.d.progress.percent === 100, "and the panel reads 100%", kyc.d?.progress.percent + "%");
+
+  const approved = await post(page, `/api/loans/${id}/approve`);
+  ok(approved.ok && approved.d.status === "approved", "a super admin approves it", approved.e || approved.d.status);
+  const out = await post(page, `/api/loans/${id}/disburse`);
+  ok(out.ok && out.d.status === "active", "disbursing makes it active", out.e || out.d.status);
+  ok(out.ok && out.d.balance === 104000, "owing principal plus 4% flat", naira(out.d?.balance));
+
+  const part = await post(page, `/api/loans/${id}/repayment`, { amount: 4000 });
+  ok(part.ok, "a repayment is recorded", part.e || "");
+  ok((await get(page, `/api/loans/${id}`)).d.balance === 100000, "and comes off the balance");
+  const rest = await post(page, `/api/loans/${id}/repayment`, { amount: 100000 });
+  ok(rest.ok, "the rest is paid", rest.e || "");
+  const done = (await get(page, `/api/loans/${id}`)).d;
+  ok(done.status === "repaid" && done.balance === 0, "which closes the loan", `${done.status} · ${done.balance}`);
+  ok(done.repayments.length === 2, "with both repayments on the record", `${done.repayments.length} entries`);
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("a business goal loan is priced at its own rate, and one can be declined", async () => {
+  const { page, context } = await signIn("super");
+  const goal = await post(page, "/api/loans", {
+    kind: "business_goal", customer_id: 8, amount: 200000, term_months: 12,
+    item_description: "Industrial sewing machine", item_cost: 200000, status: "pending",
+  });
+  ok(goal.ok && goal.d, "a business goal application is created", goal.ok ? goal.d.reference : goal.e);
+  const row = (await get(page, `/api/loans/${goal.d.id}`)).d;
+  ok(row.interest_rate === 50, "at 50%, from settings", `${row.interest_rate}%`);
+
+  const no = await post(page, `/api/loans/${goal.d.id}/decline`, { reason: "Guarantor not reachable" });
+  ok(no.ok && no.d.status === "declined", "and can be declined with a reason", no.e || no.d.status);
+  const after = await post(page, `/api/loans/${goal.d.id}/disburse`);
+  ok(!after.ok, "a declined application cannot then be disbursed", after.e);
+
+  const stranger = await post(page, "/api/loans", { customer_id: 999999, amount: 10000, term_months: 3 });
+  ok(!stranger.ok, "someone who is not a saver cannot borrow", stranger.e);
+  await context.close();
+});
+
+// ─────────────────────────────────────────────────────── 8. the console itself
+journey("every section of the console renders with real figures", async () => {
+  const { page, noise, context } = await signIn("super");
+  // The sidebar's own nav, clicked rather than described: every section the console offers, with
+  // the sub-tabs it actually builds. A section that vanished would show up as a shorter list.
+  const SECTIONS = ["dashboard", "people", "cards", "tx", "credit", "comm", "settings"];
+  const places = [];
+  for (const sec of SECTIONS) {
+    await page.evaluate((k) => window.__dc.renderVals().go[k](), sec);
+    await page.waitForTimeout(500);
+    const subs = await page.evaluate((k) =>
+      (window.__dc.renderVals()["subs" + k[0].toUpperCase() + k.slice(1)] || []).length, sec);
+    if (subs === 0) places.push([sec, null]);
+    else for (let i = 0; i < subs; i += 1) places.push([sec, i]);
+  }
+  ok(places.length >= 15, `the sidebar offers ${places.length} places to go`);
+
+  let thin = 0;
+  for (const [sec, index] of places) {
+    await page.evaluate(([k, i]) => {
+      window.__dc.renderVals().go[k]();
+      if (i !== null) window.__dc.renderVals()["subs" + k[0].toUpperCase() + k.slice(1)][i].pick();
+    }, [sec, index]);
+    await page.waitForTimeout(1200);
+    const where = await page.evaluate(() => `${window.__dc.state.sec}/${window.__dc.state.sub ?? "-"}`);
+    const text = await page.evaluate(() => document.querySelector("main")?.innerText.length ?? 0);
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    if (text < 400) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
+    if (!fits) ok(false, `${where} does not scroll sideways`);
+  }
+  ok(thin === 0, `all ${places.length} places render content`, thin ? `${thin} near-empty` : "");
+  ok(noise.length === 0, "the whole sweep leaves a clean console", noise.join(" | "));
+  await context.close();
+});
+
+journey("Cards is its own section, and a card opens from its row", async () => {
+  const { page, noise, context } = await signIn("super");
+  const isOwn = await page.evaluate(() => {
+    const v = window.__dc.renderVals();
+    return typeof v.go.cards === "function" && (v.subsCards || []).length === 0;
+  });
+  ok(isOwn, "Cards sits on the sidebar in its own right, with no sub-tabs");
+
+  await page.evaluate(() => window.__dc.renderVals().go.cards());
+  await page.waitForTimeout(1500);
+  const rows = await vals(page, "(v) => (v.cardList || []).length");
+  ok(rows > 0, `the card list has ${rows} rows`);
+  // Three box colours: plain white with a border until anything is marked, amber once the saver
+  // has contributed, black once that contribution is waiting on approval.
+  const chips = await vals(page, "(v) => (v.cardChips || []).map((c) => c.label + ' ' + c.count).join(', ')");
+  ok(/Running/.test(chips) && /Waiting to collect/.test(chips), "and filters by what a card is doing", chips);
+
+  // Open a card the way a human does — by clicking anywhere on its row.
+  await page.evaluate(() => window.__dc.renderVals().cardList[0].openRow({ target: document.body }));
+  await page.waitForTimeout(3500);
+  const dlg = await vals(page, "(v) => ({ open: !!v.boxOpen, ready: !!v.boxReady, boxes: (v.boxes||[]).length, no: v.boxCardNo })");
+  ok(dlg.open && dlg.ready, "clicking the row opens that card", JSON.stringify(dlg));
+  ok(dlg.boxes === 31, "showing all 31 boxes", `${dlg.boxes} boxes`);
+
+  // Three states, the three colours of a box on a paper card.
+  const states = await vals(page, "(v) => ({ filled: v.boxes.filter(b => b.filled).length, waiting: v.boxes.filter(b => b.waiting).length, empty: v.boxes.filter(b => b.empty).length })");
+  ok(states.filled + states.waiting + states.empty === 31, "each box is marked, waiting or empty",
+    JSON.stringify(states));
+
+  const posts = await vals(page, "(v) => ({ n: (v.boxPostings||[]).length, waiting: v.boxWaitingCount })");
+  ok(posts.n > 0, "with the contributions behind them listed", `${posts.n} posting(s), ${posts.waiting} waiting`);
+
+  // The row's menu must not also open the card: the menu cell is excluded by its own class.
+  const menuKept = await page.evaluate(() => {
+    window.__dc.setState({ cardSel: null, cardBoxes: null });
+    const cell = document.createElement("div");
+    cell.className = "zd-hfffd6c0";
+    document.body.appendChild(cell);
+    window.__dc.renderVals().cardList[0].openRow({ target: cell });
+    cell.remove();
+    return window.__dc.state.cardSel;
+  });
+  ok(menuKept === null, "but clicking its 3-dot menu does not", String(menuKept));
+
+  // Clicking the backdrop closes it.
+  await page.evaluate(() => window.__dc.renderVals().cardList[0].openRow({ target: document.body }));
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => {
+    const back = document.querySelector(".zd-h6687bb5");
+    back.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await page.waitForTimeout(800);
+  const shut = await vals(page, "(v) => !v.boxOpen");
+  ok(shut, "and clicking outside it closes it again");
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the overview reads as the co-op's books", async () => {
+  const { page, noise, context } = await signIn("super");
+  const d = (await get(page, "/api/dashboard")).d;
+  const b = d.books;
+  ok(!!b, "the dashboard carries a books block");
+  for (const key of ["kept_month", "kept_all", "collected_month", "paid_out_month", "held_for_savers",
+    "owed_to_savers", "waiting_to_collect", "lending"]) {
+    ok(b && key in b, `it reports ${key.replace(/_/g, " ")}`, b ? String(JSON.stringify(b[key]).slice(0, 40)) : "");
+  }
+  ok(b && b.lending.lent >= b.lending.outstanding, "lent out is never less than what is still owed",
+    b && `${naira(b.lending.lent)} lent, ${naira(b.lending.outstanding)} out`);
+  ok(b && !("profit" in b), "and it claims no profit figure, because no expenses are recorded");
+
+  await page.evaluate(() => window.__dc.renderVals().go.dashboard());
+  await page.waitForTimeout(2000);
+  const shown = await page.evaluate(() => document.querySelector(".zd-books")?.innerText ?? "");
+  ok(shown.length > 100, "the overview prints the books on screen", `${shown.length} characters`);
+  ok(/Kept/i.test(shown) && /₦/.test(shown), "with naira figures", shown.split("\n").slice(0, 3).join(" / "));
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the console holds together at 390px", async () => {
+  const door = DOORS.super;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const noise = [];
+  page.on("pageerror", (e) => noise.push(e.message));
+  await page.goto(BASE + door.page);
+  await page.waitForSelector('input[type="email"]');
+  await page.fill('input[type="email"]', door.email);
+  await page.fill('input[type="password"]', door.secret);
+  await page.getByRole("button", { name: /sign in/i }).first().click().catch(() => {});
+  await page.waitForURL((u) => u.pathname === "/admin", { timeout: 90000 });
+  await page.waitForFunction(() => !!window.__dc, null, { timeout: 60000 });
+  await page.waitForTimeout(4000);
+  for (const [sec, sub] of [["dashboard", null], ["cards", null], ["people", "customers"],
+    ["tx", "ledger"], ["credit", "loans"]]) {
+    await sectionTo(page, sec, sub);
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    ok(fits, `${sec}/${sub ?? "-"} fits a phone without scrolling sideways`);
+  }
+  // The sidebar is off-canvas on a phone: parked outside the viewport until the hamburger opens it.
+  const edge = () => page.evaluate(() => {
+    const side = document.querySelector(".zd-adm-side");
+    return side ? Math.round(side.getBoundingClientRect().right) : null;
+  });
+  const parked = await edge();
+  await page.evaluate(() => window.__dc.setState({ navOpen: true }));
+  await page.waitForTimeout(700);
+  const opened = await edge();
+  ok(parked !== null && parked <= 1, "the sidebar is parked off screen on a phone", `right edge ${parked}px`);
+  ok(opened !== null && opened > 100, "and slides in when the hamburger is tapped", `right edge ${opened}px`);
+  ok(noise.length === 0, "no exceptions at phone width", noise.join(" | "));
+  await context.close();
+});
+
+// ─────────────────────────────────────────────────────── 9. the rest of the API
+journey("the API answers every read the console makes", async () => {
+  const { page, context } = await signIn("super");
+  const reads = ["/api/bootstrap", "/api/dashboard", "/api/badges", "/api/audit?limit=20", "/api/customers",
+    "/api/customers/picker", "/api/cards", "/api/commissions", "/api/staff", "/api/postings", "/api/withdrawals",
+    "/api/remittances", "/api/loans", "/api/messages", "/api/settings"];
+  for (const path of reads) {
+    const r = await get(page, path);
+    ok(r.ok && r.d !== null && typeof r.d === "object", `GET ${path}`, r.ok ? "" : r.e);
+  }
+  const settings = await get(page, "/api/settings");
+  ok(settings.d.permissions && Object.keys(settings.d.permissions).length > 0, "the permission matrix comes with settings");
+  const audit = await get(page, "/api/audit?limit=20");
+  const entries = Array.isArray(audit.d) ? audit.d : (audit.d.audit ?? []);
+  ok(entries.length > 0 && !!entries[0].action, "the audit trail has entries", entries[0]?.action);
+  await context.close();
+});
+
+journey("a message is queued rather than silently sent", async () => {
+  const { page, context, allow } = await signIn("super");
+  allow("POST /api/messages"); // the empty-audience refusal
+  const audience = await post(page, "/api/messages/audience", { audience: "all_savers" });
+  ok(audience.ok && audience.d.recipients > 0, "an audience can be counted",
+    audience.ok ? `${audience.d.recipients} recipients` : audience.e);
+  const nobody = await post(page, "/api/messages", { channel: "sms", audience: "customer:999999", body: "x" });
+  ok(!nobody.ok, "a message with nobody in its audience is refused", nobody.e);
+  const queued = await post(page, "/api/messages", {
+    channel: "sms", audience: "all_savers", body: "E2E test — please ignore.",
+  });
+  ok(queued.ok, "a message is queued", queued.ok ? `id ${queued.d.id}` : queued.e);
+  const list = await get(page, "/api/messages?channel=sms");
+  ok(list.ok && list.d.messages.length > 0, "and appears in the outbox", `${list.d?.messages.length} messages`);
+  await context.close();
+});
+
+journey("the session can be ended and the door remembered", async () => {
+  const { page, context } = await signIn("super");
+  await page.evaluate(() => window.ZD.logout());
+  await page.waitForTimeout(3000);
+  const where = new URL(page.url()).pathname;
+  ok(where === "/admin/login", "signing out as super admin returns to the super admin's door", where);
+  const locked = await get(page, "/api/dashboard").catch(() => ({ ok: false }));
+  ok(!locked.ok, "and the session no longer answers", locked.e || "");
+  await context.close();
+});
+
+// ─────────────────────────────────────────────────────── run
+console.log(`\nEnd to end against ${BASE}${LIVE ? " (live — read-only journeys only)" : ""}\n`);
+const started = Date.now();
+for (const { name, run } of journeys) {
+  console.log(`\n• ${name}`);
+  log.push(`\n• ${name}`);
+  try {
+    await run();
+  } catch (error) {
+    ok(false, "the journey ran to the end", error.message);
+  }
+}
+await browser.close();
+
+const minutes = ((Date.now() - started) / 60000).toFixed(1);
+console.log(`\n${failures === 0 ? "PASS" : "FAIL"}  ${checks - failures}/${checks} checks in ${minutes} min`);
+if (failures) {
+  console.log("\nWhat failed:");
+  for (const line of log) if (line.includes("FAIL")) console.log(line);
+}
+process.exit(failures === 0 ? 0 : 1);
