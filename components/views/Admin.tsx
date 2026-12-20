@@ -16,7 +16,7 @@ class Component extends DCLogic {
       kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {},
       custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
       staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, vq: {},
-      cardFilter: 'all', cardSel: null, cardBoxes: null,
+      cardFilter: 'all', cardSel: null, cardBoxes: null, boxSel: null,
       newCard: { open: false, customerId: null, q: '', listOpen: false, amount: '' }, cardToast: '',
       navOpen: false,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
@@ -140,7 +140,7 @@ class Component extends DCLogic {
   }
   openCard(id) {
     // The list carries no per-box detail, so the card being opened is fetched on its own.
-    this.setState({ cardSel: id, rowMenu: null });
+    this.setState({ cardSel: id, rowMenu: null, boxSel: null });
     return ZD.get('/api/cards/' + id + '/boxes').then((data) => this.setState({ cardBoxes: data }));
   }
   closeCard() {
@@ -636,6 +636,12 @@ class Component extends DCLogic {
         st, sBg, sFg,
         lastPaid: c.last_paid ? ZD.date(c.last_paid) : 'Nothing yet',
         openIt: () => this.openCard(c.id),
+        // Anywhere on the row opens the card — except the menu cell, whose own buttons would
+        // otherwise open it as well as doing their job.
+        openRow: (e) => {
+          if (e && e.target && e.target.closest && e.target.closest('.zd-hfffd6c0')) return;
+          this.openCard(c.id);
+        },
         ...rowMenu('cd' + c.id, (c.holder || '') + ' \u00b7 ' + c.card_no, acts),
       };
     });
@@ -669,6 +675,9 @@ class Component extends DCLogic {
     const boxReady = !!(boxCard && boxCard.id === s.cardSel);
     const boxes = boxReady ? (boxCard.boxes || []).map((b) => ({
       n: String(b.box),
+      picked: b.posting_id !== null && s.boxSel === b.posting_id,
+      pick: b.posting_id === null ? null : () => this.setState({ boxSel: b.posting_id }),
+      empty0: b.posting_id === null,
       filled: b.status === 'filled', waiting: b.status === 'pending', empty: b.status === 'empty',
       // Marked is gold, waiting on approval is edged in black so it reads as "not yet", and a
       // day nobody has paid for is plain white — the three states of a box on a paper card.
@@ -696,10 +705,15 @@ class Component extends DCLogic {
       st: p.status === 'approved' ? 'Marked' : p.status === 'pending' ? 'Waiting' : 'Taken back',
       waiting: p.status === 'pending', marked: p.status === 'approved',
       busy: s.busy === 'bx' + p.id,
-      approve: boxAct(p.id, 'approve', p.days + (p.days === 1 ? ' day' : ' days') + ' marked on this card.'),
-      decline: boxAct(p.id, 'decline', 'That collection was declined. No boxes were marked.'),
-      reverse: boxAct(p.id, 'reverse', 'Taken back. Those boxes are empty again.'),
+      picked: s.boxSel === p.id,
       ...(() => { const [b, f] = pill(p.status === 'approved' ? 'approved' : p.status === 'pending' ? 'pending' : 'dormant'); return { sBg: b, sFg: f }; })(),
+      ...rowMenu('bx' + p.id, p.reference, p.status === 'pending'
+        ? [['Approve this collection', {}, 'g', 'check',
+            boxAct(p.id, 'approve', p.days + (p.days === 1 ? ' day' : ' days') + ' marked on this card.')],
+           ['Decline it', {}, 'r', 'x', boxAct(p.id, 'decline', 'That collection was declined. No boxes were marked.')]]
+        : p.status === 'approved'
+          ? [['Take it back', {}, 'r', 'undo', boxAct(p.id, 'reverse', 'Taken back. Those boxes are empty again.')]]
+          : [['Already taken back', {}, 'n', 'check', null]]),
     })) : [];
     const boxWaiting = boxPostings.filter((p) => p.waiting).length;
 
@@ -1494,6 +1508,8 @@ class Component extends DCLogic {
       boxWaitingNote: boxWaiting === 1 ? '1 collection is waiting on you' : boxWaiting + ' collections are waiting on you',
       boxes, boxPostings, boxNoPostings: boxReady && boxPostings.length === 0,
       closeBoxes: () => this.closeCard(),
+      // Only when the click is on the surround itself, never on something inside the card.
+      closeIfOutside: (e) => { if (e.target === e.currentTarget) this.closeCard(); },
       // opening a card
       ncOpen: nc.open, ncAmount, ncOk, ncNotOk: !ncOk,
       openNewCard: () => this.setState({ newCard: { open: true, customerId: null, q: '', listOpen: false, amount: '' } }),
@@ -2534,7 +2550,7 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"CAN COLLECT"}</th>
 <th className="zd-th">{"STATUS"}</th>
 <th className="zd-th"></th></tr></thead>
-<tbody>{L(v.cardList).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="CARD"><button className="zd-h099008e" type="button" onClick={E(_r?.openIt)}>{`${S(_r?.no)}`}</button></td>
+<tbody>{L(v.cardList).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr zd-row-open" onClick={E(_r?.openRow)}><td className="zd-td" data-l="CARD"><button className="zd-h099008e" type="button" onClick={E(_r?.openIt)}>{`${S(_r?.no)}`}</button></td>
 <td className="zd-td" data-l="SAVER"><span className="zd-h591f4eb"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
 <span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></td>
 <td className="zd-td" data-l="A DAY">{`${S(_r?.daily)}`}</td>
@@ -2564,9 +2580,10 @@ export default createView(Component, (v) => (
 <td className="zd-td" data-l="BOXES">{`${S(_m?.days)}`}</td>
 <td className="zd-td" data-l="THEY COLLECT">{`${S(_m?.payout)}`}</td></tr></Fragment>))}</tbody></table></div></div></>) : null}</div></>) : null}
 {" "}
-{T(v.boxOpen) ? (<><div className="zd-h6687bb5"><div className="zd-dialog" role="dialog" aria-label="The 31 boxes on this card"><div className="zd-he799f88"><span className="zd-hf27de16">{`${S(v.boxCardNo)}`}</span>
+{T(v.boxOpen) ? (<><div className="zd-h6687bb5" onClick={E(v.closeIfOutside)}><div className="zd-dialog" role="dialog" aria-label="The 31 boxes on this card"><div className="zd-dialog-top"><div className="zd-he799f88"><span className="zd-hf27de16">{`${S(v.boxCardNo)}`}</span>
 <h2 className="zd-hc2d679a">{`${S(v.boxHolder)}`}</h2>
 <span className="zd-ha5e900e">{`${S(v.boxDaily)} a day · ${S(v.boxDays)} boxes marked`}</span></div>
+<button className="zd-dialog-x" type="button" onClick={E(v.closeBoxes)} aria-label="Close this card">{"×"}</button></div>
 {T(v.boxLoading) ? (<><div className="zd-h49411b6">{"Opening the card…"}</div></>) : null}
 {T(v.boxReady) ? (<><div className="zd-h3042955"><div className="zd-h3716bb1"><span className="zd-hea370ac">{"Paid in"}</span>
 <span className="zd-h1c7b083">{`${S(v.boxPaidIn)}`}</span></div>
@@ -2579,8 +2596,8 @@ export default createView(Component, (v) => (
 <div className="zd-box-facts"><span>{`Opened ${S(v.boxOpened)}`}</span>
 <span>{`Last marked ${S(v.boxLastPaid)}`}</span></div>
 {T(v.boxHasWaiting) ? (<><div className="zd-box-waiting" role="status">{`${S(v.boxWaitingNote)}`}</div></>) : null}
-<div className="zd-card-boxes" role="list" aria-label="The 31 boxes">{L(v.boxes).map((_b, $index) => (<Fragment key={$index}><span className="zd-card-box" role="listitem" title={A(_b?.title)} style={css(`background: ${S(_b?.bg)}; border-color: ${S(_b?.bd)}; color: ${S(_b?.fg)}`)}>{`${S(_b?.n)}`}</span></Fragment>))}</div>
-<span className="zd-box-legend">{"Gold = marked · black outline = waiting on approval · plain = not paid for yet"}</span>
+<div className="zd-card-boxes" role="group" aria-label="The 31 boxes">{L(v.boxes).map((_b, $index) => (<Fragment key={$index}><button className={A(_b?.picked ? "zd-card-box zd-card-box-on" : "zd-card-box")} type="button" title={A(_b?.title)} aria-label={A(_b?.title)} disabled={A(_b?.empty0)} onClick={E(_b?.pick)} style={css(`background: ${S(_b?.bg)}; border-color: ${S(_b?.bd)}; color: ${S(_b?.fg)}`)}>{`${S(_b?.n)}`}</button></Fragment>))}</div>
+<span className="zd-box-legend">{"Gold = marked · black outline = waiting on approval · plain = not paid for yet. Tap a box to pick out the collection that filled it."}</span>
 <div className="zd-h1cb0073"><table className="zd-table"><thead><tr><th className="zd-th">{"REFERENCE"}</th>
 <th className="zd-th">{"DAYS"}</th>
 <th className="zd-th">{"AMOUNT"}</th>
@@ -2588,15 +2605,16 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"COLLECTOR"}</th>
 <th className="zd-th">{"STATUS"}</th>
 <th className="zd-th"></th></tr></thead>
-<tbody>{L(v.boxPostings).map((_p, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="REFERENCE">{`${S(_p?.ref)}`}</td>
+<tbody>{L(v.boxPostings).map((_p, $index) => (<Fragment key={$index}><tr className={A(_p?.picked ? "zd-tr zd-box-row-on" : "zd-tr")}><td className="zd-td" data-l="REFERENCE">{`${S(_p?.ref)}`}</td>
 <td className="zd-td" data-l="DAYS">{`${S(_p?.days)}`}</td>
 <td className="zd-td" data-l="AMOUNT">{`${S(_p?.amount)}`}</td>
 <td className="zd-td" data-l="WHEN">{`${S(_p?.when)}`}</td>
 <td className="zd-td" data-l="COLLECTOR">{`${S(_p?.who)}`}</td>
 <td className="zd-td" data-l="STATUS"><span className="zd-pill" style={css(`background: ${S(_p?.sBg)}; color: ${S(_p?.sFg)}`)}>{`${S(_p?.st)}`}</span></td>
-<td className="zd-td zd-box-acts">{T(_p?.waiting) ? (<><button className="zd-box-ok" type="button" disabled={A(_p?.busy)} onClick={E(_p?.approve)}>{"Approve"}</button>
-<button className="zd-box-no" type="button" disabled={A(_p?.busy)} onClick={E(_p?.decline)}>{"Decline"}</button></>) : null}
-{T(_p?.marked) ? (<><button className="zd-box-no" type="button" disabled={A(_p?.busy)} onClick={E(_p?.reverse)}>{"Take back"}</button></>) : null}</td></tr></Fragment>))}</tbody></table>
+<td className="zd-hfffd6c0"><button className="zd-hb594dc7" type="button" aria-label={A(_p?.menuLabel)} aria-expanded={A(_p?.expanded)} onClick={E(_p?.toggle)}>{"⋯"}</button>
+{T(_p?.menuOpen) ? (<><div className="zd-h34eab25" role="menu">{L(_p?.acts).map((_a, $index) => (<Fragment key={$index}><button type="button" role="menuitem" onClick={E(_a?.fn)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: ${S(_a?.fg)}; padding: 10px 12px; width: 100%; text-align: left; border-radius: 10px; white-space: nowrap`)}>{`${S(_a?.label)}`}</button></Fragment>))}
+<div className="zd-h10f0292"></div>
+<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_p?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table>
 {T(v.boxNoPostings) ? (<><div className="zd-h49411b6">{"Nothing marked on this card yet."}</div></>) : null}</div></>) : null}
 <button className="zd-ha72fcb7" type="button" onClick={E(v.closeBoxes)}>{"Close"}</button></div></div></>) : null}
 {" "}
