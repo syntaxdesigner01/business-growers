@@ -97,9 +97,18 @@ npm test                    # unit tests
 npm run test:emulator       # money, auth, messages, photos rules (emulator must be running)
 npm run build
 node scripts/smoke.mjs      # every route at 390px and 1440px against a running server
+BROWSER=chrome npm run e2e # every journey end to end, against the seeded emulator
 ```
 
 - The smoke check needs the app running (`BASE` defaults to http://localhost:3123; pass another URL as an argument), and for the signed-in screens the emulator seeded. It drives Microsoft Edge.
+- `npm run e2e` ([scripts/e2e.mjs](../scripts/e2e.mjs)) is the end-to-end suite: twenty journeys,
+  183 checks, about 11 minutes. It needs the emulator seeded and the app running on port 3123,
+  and it **writes** — savers, cards, postings, loans — so re-seed afterwards. Sign-in always goes
+  through the real form; after that each journey drives the console's own handlers where a person
+  would click and `window.ZD` where the point is the rule rather than the button.
+- `node --env-file=.env.local scripts/live-check.mjs` is the same idea against the live site, and
+  is strictly **read-only**: it signs in as the super admin and reads, creating nothing. Run it
+  after a deploy. Never point `e2e.mjs` at production.
 - The console must be clean and no page may scroll sideways: `document.documentElement.scrollWidth <= window.innerWidth + 1`.
 - Sign in as the super admin, open every admin section and sub-tab, and run one 3-dot action; the figures must change.
 - Sign in as a collector, record a collection, then hand in cash — at 390px and 1440px.
@@ -113,7 +122,17 @@ node scripts/smoke.mjs      # every route at 390px and 1440px against a running 
 3. `npm run firebase:connect -- "C:\path\to\key.json"`, then delete the downloaded file.
 4. `npm run firebase:check`, then `npm run firebase:rules` (publishes rules that refuse all browser access).
 5. Publish `firestore.indexes.json` (Firebase console or `firebase deploy --only firestore:indexes`). Queries fail until the composite indexes exist.
-6. `npm run seed` against the real project only if you want the demo data there.
+6. **`npm run bootstrap:config:live`** — writes the two collections a real project cannot work
+   without: `role_permissions` and `settings`. `can()` fails closed, so until the matrix is there
+   **a collector cannot post a collection and an admin cannot approve a payout** — only a super
+   admin can do anything. Safe to re-run: it fills in what is missing and leaves changed figures
+   alone (`--reset-permissions` puts the matrix back).
+7. `npm run bootstrap:admin:live` — the first super admin, from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+8. Then, from the console: the markets each collector walks (*Settings → Markets setup*), then
+   staff, then savers and their cards. A saver cannot be onboarded before a market exists.
+
+`npm run seed` is for the emulator only and refuses to run anywhere else: it carries the demo
+passwords the README documents, and it now **clears** the collections it owns before writing.
 
 ## Deploying to Vercel
 

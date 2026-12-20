@@ -446,6 +446,49 @@ journey("a collector collects, the office sees it and approves it", async () => 
   await office.context.close();
 });
 
+journey("a collection taken with no network reaches the office when it comes back", async () => {
+  const { page, noise, context } = await signIn("agent");
+
+  // Off the network, the collection is written to the phone and nothing is sent.
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await page.waitForTimeout(600);
+  ok(await page.evaluate(() => window.__dc.state.offline === true), "the app knows it has no network");
+
+  await act(page, "(v) => v.openCollect()");
+  await page.waitForTimeout(800);
+  const holder = await vals(page, "(v) => v.pickList.findIndex((p) => (p.accounts || []).length > 0)");
+  await act(page, `(v) => v.pickList[${Math.max(0, holder)}].pick()`);
+  await page.waitForTimeout(600);
+  await act(page, "(v) => v.cPost()");
+  await page.waitForTimeout(3000);
+
+  const saved = await vals(page, "(v) => ({ done: v.cDone, ref: v.last.ref, offline: v.last.offline })");
+  ok(saved.done && /^SAV-/.test(saved.ref || ""), "it is written down anyway", JSON.stringify(saved));
+  ok(saved.offline === true, "and says plainly that it is still on the phone");
+  const queued = await page.evaluate(() => (window.__dc.state.queued || []).length);
+  ok(queued >= 1, "the queued count shows it waiting", `${queued} waiting`);
+
+  // Network back: the queue empties itself and the office has the collection.
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(8000);
+  const left = await page.evaluate(() => (window.__dc.state.queued || []).length);
+  ok(left === 0, "the queue clears on its own once the network is back", `${left} left`);
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+
+  const office = await signIn("super");
+  const ledger = await get(office.page, "/api/postings?status=pending");
+  ok(ledger.ok && ledger.d.postings.some((p) => p.reference === saved.ref),
+    "and the office finds that exact collection waiting", saved.ref);
+  // Sending the same batch twice is harmless: the reference is the document id.
+  const twice = await post(office.page, "/api/postings", { card_id: 1, days: 1, reference: saved.ref });
+  ok(!twice.ok || twice.d.duplicate === true, "a re-sent collection is recognised, not doubled",
+    twice.ok ? `duplicate: ${twice.d.duplicate}` : twice.e);
+  await office.context.close();
+});
+
 journey("the collector hands in the cash and the office confirms it", async () => {
   const agent = await signIn("agent");
   agent.allow("POST /api/remittances"); // the one-hand-in-per-round refusal

@@ -19,6 +19,8 @@
     "firebase:rules": "node scripts/firebase.mjs rules",
     "seed": "node --env-file=.env.local scripts/seed.ts",
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.ts",
+    "bootstrap:config": "node --env-file=.env.local scripts/bootstrap-config.ts",
+    "bootstrap:config:live": "node --env-file=.env.local --env-file=.env.firebase.local scripts/bootstrap-config.ts --force",
     "bootstrap:admin:live": "node --env-file=.env.local --env-file=.env.firebase.local scripts/bootstrap-admin.ts --force"
   },
   "dependencies": {

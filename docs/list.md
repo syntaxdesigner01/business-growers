@@ -42,7 +42,7 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ✅ Login screens respond (fixed: React was overwriting the screen's state).
 - ✅ Public pages and both login pages at 390px and 1440px: content shows, console clean, no sideways scroll.
 - ✅ Typecheck, lint, 29 unit tests, production build.
-- ✅ Verified on the production build with the seeded emulator (`scripts/smoke.mjs`, `scripts/flows.mjs`, `scripts/guards.mjs`):
+- ✅ Verified on the production build with the seeded emulator (`scripts/smoke.mjs`, `scripts/e2e.mjs`, `scripts/guards.mjs`, `scripts/sections.mjs`):
   - every public page and both logins at 390 and 1440, clean console, no sideways scroll;
   - super admin and collector sign in through the browser;
   - all 23 admin sections and sub-tabs at 390 and 1440, none scrolls sideways, console clean;
