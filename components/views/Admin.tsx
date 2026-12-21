@@ -21,6 +21,7 @@ class Component extends DCLogic {
       navOpen: false,
       // The books are always read for a period; every Finance screen shares this one.
       fin: { period: 'this_month', from: '', to: '' }, finData: null, finBusy: false, finError: '',
+      stream: null, streamBusy: false, streamPage: 1, streamKind: 'all', streamWho: 'all',
       spendForm: { category: 'transport', amount: '', spentAt: '', method: 'cash', payee: '', marketId: '', staffId: '', note: '' },
       spendCat: 'all', spendToast: '',
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
@@ -60,6 +61,9 @@ class Component extends DCLogic {
     const entered = prevState.sec !== 'finance' && this.state.sec === 'finance';
     const moved = was.period !== now.period || was.from !== now.from || was.to !== now.to;
     if (this.state.sec === 'finance' && (entered || moved || this.state.finData === null)) this.loadFinance();
+    const onStream = this.state.sec === 'finance' && this.state.sub === 'stream';
+    const arrived = onStream && (prevState.sub !== 'stream' || prevState.sec !== 'finance');
+    if (onStream && (arrived || moved || this.state.stream === null)) this.loadStream(moved ? 1 : this.state.streamPage);
   }
 
   /** The query string every Finance screen is read with. */
@@ -78,6 +82,16 @@ class Component extends DCLogic {
     ])
       .then(([books, spend]) => this.setState({ finData: { books, spend }, finBusy: false }))
       .catch((e) => this.setState({ finBusy: false, finError: e.message }));
+  }
+
+  /** The stream, a page at a time. Read on its own so the Overview never waits for it. */
+  loadStream(page) {
+    if (this.state.streamBusy) return Promise.resolve();
+    const want = Math.max(1, page || 1);
+    this.setState({ streamBusy: true, streamPage: want });
+    return ZD.get('/api/finance/stream', { ...this.finQuery(), page: want, per_page: 100 })
+      .then((d) => this.setState({ stream: d, streamBusy: false }))
+      .catch((e) => this.setState({ streamBusy: false, finError: e.message }));
   }
 
   patchApi(patch) {
@@ -268,6 +282,13 @@ class Component extends DCLogic {
     const FIN_LABELS = { collection: 'Collections', collection_back: 'Taken back', commission: 'Day kept',
       commission_back: 'Day given back', payout: 'Payouts', loan_out: 'Loans given', interest: 'Interest charged',
       repayment: 'Repayments', remittance: 'Hand-ins', shortage: 'Short', expense: 'Expenses' };
+    // Money in reads approved, money out reads pending-orange, a loss reads red, and the two
+    // that move nothing read grey — so the direction is visible before you read the figure.
+    const FIN_NOTE = 'The day the co-op keeps is earnings on money already in hand, and a hand-in is the same money moving from a pocket to the safe. Neither moves the balance \u2014 counting either as cash would count every naira twice.';
+    const STREAM_PILL = { collection: 'approved', repayment: 'approved', commission: 'approved',
+      collection_back: 'declined', shortage: 'declined', commission_back: 'declined',
+      payout: 'pending', loan_out: 'pending', expense: 'pending',
+      interest: 'dormant', remittance: 'dormant' };
 
     // ---- the books -------------------------------------------------------------------
     // One period, read once, shared by every Finance screen. `fin.d` is the books for it;
@@ -1647,7 +1668,67 @@ class Component extends DCLogic {
         .map(([k, row]) => ({ k, label: FIN_LABELS[k] || k, count: String(row.count), amount: ng(row.amount) }))
         .sort((a, b) => Number(b.count) - Number(a.count)),
       finHasKinds: fin.ready && Object.keys(fin.d.byKind).length > 0,
-      finNote: 'The day the co-op keeps is earnings on money already in hand, and a hand-in is the same money moving from a pocket to the safe. Neither moves the balance \u2014 counting either as cash would count every naira twice.',
+      finNote: FIN_NOTE,
+
+      // ---- the stream: every money event in the period, newest first ---------------------
+      ...(() => {
+        const st = s.stream;
+        const all = st ? st.entries : [];
+        // Filtering is in the browser: the page is already here, and a round trip to narrow
+        // a hundred rows would be slower than the eye.
+        const rows = all.filter((e) => (s.streamKind === 'all' || e.kind === s.streamKind)
+          && (s.streamWho === 'all' || String(e.staffId) === s.streamWho));
+        const counts = {};
+        all.forEach((e) => { counts[e.kind] = (counts[e.kind] || 0) + 1; });
+        const whoNames = {};
+        all.forEach((e) => { if (e.staffId !== null && e.staff) whoNames[e.staffId] = e.staff; });
+        return {
+          streamReady: !!st,
+          streamBusy: s.streamBusy,
+          streamRows: rows.map((e) => ({
+            when: ZD.date(e.at) + ', ' + e.at.slice(11, 16),
+            ref: e.reference || '\u2014',
+            kind: FIN_LABELS[e.kind] || e.kind,
+            who: e.party || '\u2014',
+            staff: e.staff || '\u2014',
+            // Only cash moves the balance. The day kept and a hand-in show a dash on purpose:
+            // counting either as money in would count the same naira twice.
+            inAmt: e.cash > 0 ? ng(e.cash) : '\u2014',
+            outAmt: e.cash < 0 ? ng(-e.cash) : '\u2014',
+            isIn: e.cash > 0, isOut: e.cash < 0,
+            balance: ng(e.balance),
+            status: e.status,
+            ...(() => { const [b, f] = pill(STREAM_PILL[e.kind] || 'dormant'); return { sBg: b, sFg: f }; })(),
+          })),
+          streamChips: [['all', 'All', all.length]].concat(
+            Object.keys(counts).sort((a, b) => counts[b] - counts[a])
+              .map((k) => [k, FIN_LABELS[k] || k, counts[k]]))
+            .map(([k, label, n]) => ({ k, label, count: String(n),
+              on: s.streamKind === k, off: s.streamKind !== k,
+              pick: () => this.setState({ streamKind: k }) })),
+          streamWho: s.streamWho,
+          streamWhoList: [{ v: 'all', label: 'Everyone' }].concat(
+            Object.keys(whoNames).sort((a, b) => whoNames[a].localeCompare(whoNames[b]))
+              .map((id) => ({ v: id, label: whoNames[id] }))),
+          streamPickWho: (e) => this.setState({ streamWho: e.target.value }),
+          streamShowing: st ? (rows.length === all.length
+            ? `${all.length} of ${st.total.toLocaleString('en-NG')} entries`
+            : `${rows.length} of ${all.length} on this page \u00b7 ${st.total.toLocaleString('en-NG')} in the period`) : '',
+          streamIn: st ? ng(st.totals.cashIn) : '',
+          streamOut: st ? ng(st.totals.cashOut) : '',
+          streamNet: st ? ng(st.totals.net) : '',
+          streamPage: st ? `Page ${st.page} of ${st.pages}` : '',
+          streamBack: st && st.page > 1 ? () => this.loadStream(st.page - 1) : null,
+          streamNext: st && st.page < st.pages ? () => this.loadStream(st.page + 1) : null,
+          streamHasBack: !!(st && st.page > 1),
+          streamHasNext: !!(st && st.page < st.pages),
+          streamEmpty: !!st && all.length === 0,
+          // A plain link, not a fetch: the session cookie goes with it and a GET needs no
+          // CSRF token, so the browser downloads the file itself.
+          streamCsv: '/api/finance/export?' + new URLSearchParams(this.finQuery()).toString(),
+          streamNote: FIN_NOTE,
+        };
+      })(),
 
       go, bg, fg, fw, cur, v, sh,
       hub: hubs[sec] || [], hubIntro: intros[sec] ? { title: intros[sec][0], sub: intros[sec][1] } : { title: '', sub: '' },
@@ -2687,6 +2768,47 @@ export default createView(Component, (v) => (
 {T(_q?.done) ? (<><span className="zd-h062abd0">{"Verified"}</span></>) : null}</div></Fragment>))}</aside></div></div></>) : null}
 {" "}
 {" "}
+{T(v.v?.stream) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"Every naira that moved"}</h1>
+<span className="zd-ha5e900e">{"One row per money event, newest first, with the cash balance it left behind."}</span></div>
+<a className="zd-fin-csv" href={A(v.streamCsv)} download="">{"\u2193 Export CSV"}</a></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-s">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-s" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<label className="zd-fin-lbl" htmlFor="fin-who">{"Done by"}</label>
+<select className="zd-fin-pick" id="fin-who" value={V(v.streamWho)} onChange={E(v.streamPickWho)}>{L(v.streamWhoList).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+<div className="zd-adm-chiprow">{L(v.streamChips).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hb9933db" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-h159f3ed">{`${S(_t?.count)}`}</span></button></>) : null}
+{" "}
+{T(_t?.off) ? (<><button className="zd-he83770c" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-hafa527d">{`${S(_t?.count)}`}</span></button></>) : null}</Fragment>))}</div>
+{T(v.streamBusy) ? (<><p className="zd-fin-wait">{"Reading the books\u2026"}</p></>) : null}
+{T(v.streamEmpty) ? (<><div className="zd-fin-none">{"Nothing moved in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"WHEN"}</th>
+<th className="zd-th">{"REFERENCE"}</th>
+<th className="zd-th">{"TYPE"}</th>
+<th className="zd-th">{"WHO"}</th>
+<th className="zd-th">{"STAFF"}</th>
+<th className="zd-th-right">{"IN"}</th>
+<th className="zd-th-right">{"OUT"}</th>
+<th className="zd-th-right">{"BALANCE"}</th></tr></thead>
+<tbody>{L(v.streamRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="WHEN">{`${S(_r?.when)}`}</td>
+<td className="zd-h24c5bdb" data-l="REFERENCE">{`${S(_r?.ref)}`}</td>
+<td className="zd-td" data-l="TYPE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.kind)}`}</span></td>
+<td className="zd-h1dd1a4e" data-l="WHO">{`${S(_r?.who)}`}</td>
+<td className="zd-h6c912f5" data-l="STAFF">{`${S(_r?.staff)}`}</td>
+<td data-fig="" className={A(_r?.isIn ? 'zd-h2eda27d zd-fin-in' : 'zd-h2eda27d')} data-l="IN">{`${S(_r?.inAmt)}`}</td>
+<td data-fig="" className={A(_r?.isOut ? 'zd-h2eda27d zd-fin-out' : 'zd-h2eda27d')} data-l="OUT">{`${S(_r?.outAmt)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="BALANCE">{`${S(_r?.balance)}`}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.streamShowing)}`}</span>
+<span className="zd-fw-700">{`In ${S(v.streamIn)} \u00b7 Out ${S(v.streamOut)} \u00b7 Net ${S(v.streamNet)}`}</span></div>
+<div className="zd-fin-pager"><button className="zd-fin-page" type="button" onClick={E(v.streamBack)} disabled={B(!v.streamHasBack)}>{"\u2190 Newer"}</button>
+<span className="zd-fin-cap">{`${S(v.streamPage)}`}</span>
+<button className="zd-fin-page" type="button" onClick={E(v.streamNext)} disabled={B(!v.streamHasNext)}>{"Older \u2192"}</button></div>
+<p className="zd-books-foot">{`${S(v.streamNote)}`}</p></div></>) : null}
 {T(v.v?.books) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
 <h1 className="zd-hc2d679a">{"The books"}</h1>
 <span className="zd-ha5e900e">{"What the co-op earned, where the money is, and what actually moved."}</span></div></div>

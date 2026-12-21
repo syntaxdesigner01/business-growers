@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { byDay, compareEntries, entry, runningCash, totals, type Entry, type EntryKind } from "@/lib/server/finance/entries";
+import { csvField, csvFilename, entriesCsv, MAX_ROWS } from "@/lib/server/finance/csv";
 
 // The books, checked as arithmetic. Every one of these is a mistake that would be invisible on
 // screen — a figure that looks plausible and is wrong by exactly one event.
@@ -230,5 +231,61 @@ describe("the effects table", () => {
     const kinds: EntryKind[] = ["collection", "collection_back", "commission", "commission_back",
       "payout", "loan_out", "interest", "repayment", "remittance", "shortage", "expense"];
     for (const kind of kinds) expect(make(kind, 100).amount).toBe(100);
+  });
+});
+
+describe("the export", () => {
+  const row = (kind: EntryKind, amount: number, extra: Partial<Entry> = {}): Entry =>
+    ({ ...entry(kind, amount, { ...SHELL, at: at("2026-12-20", "14:05:00") }), ...extra });
+
+  it("starts with a byte order mark, or Excel mangles every ₦ in it", () => {
+    expect(entriesCsv([row("collection", 1_000)], 0).startsWith("﻿")).toBe(true);
+  });
+
+  it("neutralises a note that a spreadsheet would run as a formula", () => {
+    // Posting notes are free text typed by collectors on phones, and this file opens in Excel.
+    expect(csvField("=cmd|' /c calc'!A1")).toBe("'=cmd|' /c calc'!A1");
+    expect(csvField("+41 800")).toBe("'+41 800");
+    expect(csvField("@SUM(A1:A9)")).toBe("'@SUM(A1:A9)");
+    expect(csvField("-dangerous")).toBe("'-dangerous");
+    // An ordinary name is left exactly as it is.
+    expect(csvField("Ifunanya Q. Ezieke")).toBe("Ifunanya Q. Ezieke");
+  });
+
+  it("leaves numbers alone, so a negative amount is a number and not an apostrophe", () => {
+    expect(csvField(-9_350)).toBe("-9350");
+    expect(csvField(0)).toBe("0");
+    expect(csvField(null)).toBe("");
+  });
+
+  it("quotes a field holding a comma, a quote or a newline", () => {
+    expect(csvField("Lagos Island, LG")).toBe('"Lagos Island, LG"');
+    expect(csvField('He said "take it"')).toBe('"He said ""take it"""');
+    expect(csvField("two\nlines")).toBe('"two\nlines"');
+  });
+
+  it("puts the money in the right column and carries the running balance", () => {
+    const rows = [
+      row("expense", 4_500),
+      { ...row("collection", 2_000), at: at("2026-12-20", "09:00:00") },
+    ];
+    const lines = entriesCsv(rows, 100_000).split("\r\n");
+    // The byte order mark leads the first line; the header follows it.
+    expect(lines[0]).toBe("\uFEFFDate,Time,Reference,Type,Direction,Who,Staff,In,Out,Balance,Earned,Spent,Status,Source");
+    // The expense: nothing in, 4,500 out, balance as it stands now.
+    expect(lines[1].split(",").slice(7, 12)).toEqual(["", "4500", "100000", "", "4500"]);
+    // The collection before it: 2,000 in, and the balance it left behind.
+    expect(lines[2].split(",").slice(7, 10)).toEqual(["2000", "", "104500"]);
+  });
+
+  it("says so rather than going quiet when a period holds more than it will write", () => {
+    const many = Array.from({ length: MAX_ROWS + 5 }, (_, i) => row("collection", 100 + i));
+    const out = entriesCsv(many, 0);
+    expect(out.split("\r\n").length).toBeLessThan(MAX_ROWS + 10);
+    expect(out).toContain("Narrow the period");
+  });
+
+  it("names the file after the period it covers", () => {
+    expect(csvFilename("2026-12-01", "2026-12-21")).toBe("finance-2026-12-01_2026-12-21.csv");
   });
 });

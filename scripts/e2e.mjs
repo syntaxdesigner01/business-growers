@@ -695,7 +695,7 @@ journey("every section of the console renders with real figures", async () => {
     const text = await page.evaluate(() => document.querySelector("main")?.innerText.length ?? 0);
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     // Finance's other screens arrive with M5–M8; until then they are an empty shell on purpose.
-    const unbuilt = ["finance/stream", "finance/cashbook", "finance/recon", "finance/spend", "finance/payroll"];
+    const unbuilt = ["finance/cashbook", "finance/recon", "finance/spend", "finance/payroll"];
     if (text < 400 && !unbuilt.includes(where)) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
     if (!fits) ok(false, `${where} does not scroll sideways`);
   }
@@ -758,6 +758,100 @@ journey("Cards is its own section, and a card opens from its row", async () => {
   await page.waitForTimeout(800);
   const shut = await vals(page, "(v) => !v.boxOpen");
   ok(shut, "and clicking outside it closes it again");
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the books count every naira exactly once", async () => {
+  const { page, noise, context } = await signIn("super");
+  const books = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(!!books, "the books come through for a period", books && books.range.label);
+  if (!books) { await context.close(); return; }
+
+  // What the co-op earned is the day kept plus loan interest, and nothing else. If collections
+  // ever leaked into income it would overstate earnings about thirtyfold.
+  const kept = books.byKind.commission ? books.byKind.commission.amount : 0;
+  const interest = books.byKind.interest ? books.byKind.interest.amount : 0;
+  const back = books.byKind.commission_back ? books.byKind.commission_back.amount : 0;
+  ok(books.earned === kept + interest, "earnings are the day kept plus loan interest, nothing else",
+    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)}`);
+
+  // Cash in is collections and repayments. A hand-in is the same money arriving at the office,
+  // so counting it would count every naira twice.
+  const bk = (k) => (books.byKind[k] ? books.byKind[k].amount : 0);
+  ok(books.cashIn === bk("collection") + bk("repayment"),
+    "cash in is collections and repayments only", naira(books.cashIn));
+  ok(books.cashOut === bk("payout") + bk("loan_out") + bk("expense") + bk("shortage") + bk("collection_back"),
+    "cash out is payouts, loans, expenses, shortfalls and reversals", naira(books.cashOut));
+  ok(books.net === books.cashIn - books.cashOut, "and net is simply one less the other", naira(books.net));
+  ok(books.profit === books.earned - books.spent, "profit is what was earned less what was spent",
+    `${naira(books.profit)}`);
+  ok(back >= 0, "a day given back is tracked separately from the day kept", naira(back));
+
+  // A hand-in is in the stream and in no total.
+  const hands = books.byKind.remittance;
+  if (hands) ok(hands.count > 0 && books.cashIn !== bk("collection") + bk("repayment") + hands.amount,
+    "hand-ins appear in the books and move no total", `${hands.count} of them`);
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the stream pages, filters and exports", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "stream" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.streamReady, rows: v.streamRows.length, page: v.streamPage, chips: v.streamChips.length })");
+  ok(first.ready && first.rows > 0, "the stream renders a page of entries", JSON.stringify(first));
+  ok(first.chips > 1, "with a chip for each kind of entry in the period", `${first.chips} chips`);
+
+  // Every row carries the balance the one above it started from.
+  const walk = await vals(page, `(v) => {
+    const rows = v.streamRows;
+    const num = (t) => Number(String(t).replace(/[^0-9]/g, '')) * (String(t).includes('\u2212') ? -1 : 1);
+    for (let i = 0; i < rows.length - 1; i += 1) {
+      const moved = rows[i].isIn ? num(rows[i].inAmt) : rows[i].isOut ? -num(rows[i].outAmt) : 0;
+      if (num(rows[i].balance) - moved !== num(rows[i + 1].balance)) return 'row ' + i + ' breaks the chain';
+    }
+    return 'ok';
+  }`);
+  ok(walk === "ok", "and the running balance walks back correctly through the whole page", String(walk));
+
+  const totalBefore = await vals(page, "(v) => v.streamRows.length");
+  await act(page, "(v) => v.streamChips.find((c) => c.k === 'collection')?.pick()");
+  await page.waitForTimeout(800);
+  const filtered = await vals(page, "(v) => ({ rows: v.streamRows.length, all: v.streamRows.every((r) => r.kind === 'Collections') })");
+  ok(filtered.rows > 0 && filtered.rows <= totalBefore && filtered.all,
+    "filtering to one kind leaves only that kind", `${filtered.rows} of ${totalBefore}`);
+  await act(page, "(v) => v.streamChips[0].pick()");
+  await page.waitForTimeout(600);
+
+  // The file is the same period, and the same number of rows.
+  const expected = await vals(page, "(v) => v.streamRows.length");
+  const csv = await page.evaluate(async () => {
+    const res = await fetch("/api/finance/export?period=this_month", { credentials: "same-origin" });
+    // The bytes, not res.text(): decoding UTF-8 strips a leading byte order mark by spec, so
+    // reading it as text would hide the one thing that makes Excel show \u20A6 rather than \u00e2\u0082\u00a6.
+    const bytes = new Uint8Array(await res.clone().arrayBuffer());
+    return { status: res.status, type: res.headers.get("content-type"),
+      disposition: res.headers.get("content-disposition"),
+      bom: bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF,
+      body: await res.text() };
+  });
+  ok(csv.status === 200 && /text\/csv/.test(csv.type), "the export answers as a CSV", `${csv.status} ${csv.type}`);
+  ok(/attachment; filename="finance-\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv"/.test(csv.disposition || ""),
+    "offered as a download named after the period", csv.disposition);
+  ok(csv.bom, "the file starts with a byte order mark, so Excel reads \u20A6 correctly");
+  const lines = csv.body.trim().split("\r\n");
+  ok(lines[0].includes("Balance") && lines[0].includes("In") && lines[0].includes("Out"),
+    "with the columns the screen shows", lines[0].slice(0, 60));
+  ok(lines.length - 1 >= expected, "and at least as many rows as the page shows",
+    `${lines.length - 1} rows in the file`);
+  // Nothing a spreadsheet would execute.
+  const risky = lines.filter((l) => /(^|,)[=+@]/.test(l));
+  ok(risky.length === 0, "and no field a spreadsheet would run as a formula", `${risky.length} risky`);
+
   ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
   await context.close();
 });

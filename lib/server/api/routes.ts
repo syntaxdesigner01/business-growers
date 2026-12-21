@@ -9,6 +9,7 @@ import * as finance from "../repositories/finance";
 import * as expenseReads from "../repositories/expenses";
 import * as expenses from "../services/expenses";
 import { MAX_RANGE_DAYS, presets, readRange } from "../finance/range";
+import { csvFilename, entriesCsv } from "../finance/csv";
 import * as cardReads from "../repositories/cards";
 import * as customerReads from "../repositories/customers";
 import * as dashboard from "../repositories/dashboard";
@@ -509,6 +510,25 @@ const routes = [
     rounds: await finance.reconciliation(new Store(), readRange(input)),
   }))),
   get("/finance/periods", superAdmin(() => ({ presets: presets(), max_days: MAX_RANGE_DAYS }))),
+
+  /**
+   * The period as a file. Returns a Response rather than JSON, the way /photos/:kind/:id does.
+   * A plain link carries the session cookie and a GET needs no CSRF token, so the browser can
+   * download it without the client having to assemble a blob.
+   */
+  get("/finance/export", superAdmin(async ({ input }) => {
+    const store = new Store();
+    const range = readRange(input);
+    const rows = await finance.entriesFor(store, range);
+    const body = entriesCsv(rows, await finance.officeCash(store));
+    return new Response(body, {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="${csvFilename(range.from, range.to)}"`,
+        "cache-control": "no-store",
+      },
+    });
+  })),
 
   get("/finance/expenses", superAdmin(async ({ input }) => {
     const store = new Store();
