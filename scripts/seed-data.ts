@@ -42,13 +42,13 @@ const MARKETS = [
 ];
 
 const STAFF = [
-  { id: 1, role: "super_admin", name: "Admin Super", email: "superadmin", phone: "08030000001", market: null, target: 0, salary: 60_000 },
-  { id: 2, role: "admin", name: "Oluwaseun Adeyemi", email: "admin", phone: "08030000002", market: null, target: 0, salary: 45_000 },
-  { id: 3, role: "collector", name: "Ifunanya Q. Ezieke", email: "ifunanya", phone: "08030000003", market: 1, target: 110_000, salary: 35_000 },
-  { id: 4, role: "collector", name: "NiceZ Brad", email: "nicez", phone: "08030000004", market: 2, target: 80_000, salary: 35_000 },
-  { id: 5, role: "collector", name: "Tunde Adewale", email: "tunde", phone: "08030000005", market: 3, target: 90_000, salary: 35_000 },
-  { id: 6, role: "collector", name: "Chioma Okafor", email: "chioma", phone: "08030000006", market: 4, target: 60_000, salary: 35_000 },
-  { id: 7, role: "collector", name: "Musa Bello", email: "musa", phone: "08030000007", market: 5, target: 75_000, salary: 35_000 },
+  { id: 1, role: "super_admin", name: "Admin Super", email: "superadmin", phone: "08030000001", market: null, target: 0, salary: 15_000 },
+  { id: 2, role: "admin", name: "Oluwaseun Adeyemi", email: "admin", phone: "08030000002", market: null, target: 0, salary: 12_000 },
+  { id: 3, role: "collector", name: "Ifunanya Q. Ezieke", email: "ifunanya", phone: "08030000003", market: 1, target: 110_000, salary: 8_000 },
+  { id: 4, role: "collector", name: "NiceZ Brad", email: "nicez", phone: "08030000004", market: 2, target: 80_000, salary: 8_000 },
+  { id: 5, role: "collector", name: "Tunde Adewale", email: "tunde", phone: "08030000005", market: 3, target: 90_000, salary: 8_000 },
+  { id: 6, role: "collector", name: "Chioma Okafor", email: "chioma", phone: "08030000006", market: 4, target: 60_000, salary: 8_000 },
+  { id: 7, role: "collector", name: "Musa Bello", email: "musa", phone: "08030000007", market: 5, target: 75_000, salary: 8_000 },
   // Not on the payroll, so the Salaries screen has somebody to add.
   { id: 8, role: "admin", name: "Kemi Nnamdi", email: "kemi", phone: "08030000008", market: null, target: 0, salary: null },
 ];
@@ -97,11 +97,11 @@ const EXPENSES: {
   category: string; amount: number; ago: number; method: "cash" | "transfer";
   payee: string; market: number | null; staff: number | null; note: string | null;
 }[] = [
-  { category: "rent", amount: 60_000, ago: 0, method: "transfer", payee: "Lagos Island LG", market: 1, staff: null, note: "Stall rent, December" },
-  { category: "transport", amount: 4_500, ago: 0, method: "cash", payee: "Ifunanya Q. Ezieke", market: 1, staff: 3, note: "Danfo fare, week 3" },
-  { category: "stationery", amount: 8_500, ago: 2, method: "cash", payee: "Jide Prints", market: null, staff: null, note: "500 contribution cards" },
-  { category: "bank_charges", amount: 2_150, ago: 8, method: "transfer", payee: "GTBank", market: null, staff: null, note: null },
-  { category: "transport", amount: 3_800, ago: 9, method: "cash", payee: "Tunde Adewale", market: 3, staff: 5, note: "Danfo fare, week 2" },
+  { category: "rent", amount: 12_000, ago: 0, method: "transfer", payee: "Lagos Island LG", market: 1, staff: null, note: "Stall rent, December" },
+  { category: "transport", amount: 1_500, ago: 0, method: "cash", payee: "Ifunanya Q. Ezieke", market: 1, staff: 3, note: "Danfo fare, week 3" },
+  { category: "stationery", amount: 3_500, ago: 2, method: "cash", payee: "Jide Prints", market: null, staff: null, note: "200 contribution cards" },
+  { category: "bank_charges", amount: 850, ago: 8, method: "transfer", payee: "GTBank", market: null, staff: null, note: null },
+  { category: "transport", amount: 1_200, ago: 9, method: "cash", payee: "Tunde Adewale", market: 3, staff: 5, note: "Danfo fare, week 2" },
 ];
 
 /**
@@ -447,36 +447,55 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     });
   }
 
-  // ---- remittances: yesterday handed in, today still open ----
-  const yesterday = back(asOf, 1);
-  put("remittances", `3_${yesterday}`, {
-    id: 1,
-    reference: reference("REM", yesterday, 1),
-    collectorId: 3,
-    marketId: 1,
-    roundDate: yesterday,
-    expected: 42_000,
-    handedIn: 42_000,
-    method: "cash",
-    status: "confirmed",
-    confirmedBy: 2,
-    confirmedAt: at(yesterday, "17:30:00"),
-    note: null,
-  });
-  put("remittances", `4_${yesterday}`, {
-    id: 2,
-    reference: reference("REM", yesterday, 2),
-    collectorId: 4,
-    marketId: 2,
-    roundDate: yesterday,
-    expected: 38_000,
-    handedIn: 36_000,
-    method: "cash",
-    status: "short",
-    confirmedBy: 2,
-    confirmedAt: at(yesterday, "17:45:00"),
-    note: "₦2,000 short — collector checking.",
-  });
+  // ---- remittances ---------------------------------------------------------------------
+  // A collector walks their market, then hands the cash in at the end of the round. Only two of
+  // these used to be seeded, with invented figures, so the books read as if five collectors had
+  // been holding every naira they had ever taken — a float of nearly half a million against an
+  // office with less than nothing in it, and one collector appearing to hand in money nobody
+  // had collected. Every round now comes from the postings themselves.
+  // What each collector marked, by round, from the postings already queued above.
+  const rounds = new Map<string, { collector: number; day: string; amount: number }>();
+  for (const [collection, , document] of writes) {
+    if (collection !== "postings") continue;
+    const p = document as { collectorId: number; postedDay: string; amount: number; status: string };
+    if (p.status !== "approved" && p.status !== "pending") continue;
+    const key = `${p.collectorId}_${p.postedDay}`;
+    const round = rounds.get(key) ?? { collector: p.collectorId, day: p.postedDay, amount: 0 };
+    round.amount += p.amount;
+    rounds.set(key, round);
+  }
+
+  // Today's rounds are still in the collectors' pockets — that is what the office is looking at,
+  // and what the collector float on the Finance overview is counting.
+  const done = [...rounds.entries()].filter(([, r]) => r.day < asOf).sort((a, b) => a[0].localeCompare(b[0]));
+  // One of them came up short, so the Reconciliation screen has the thing it exists to show.
+  // The biggest recent round, because a shortfall on ₦1,400 is not worth anybody's attention.
+  // Recent, so the default "this month" view shows it rather than hiding it in an old period.
+  const recent = back(asOf, 14);
+  const shortKey = done.filter(([, r]) => r.amount >= 4_000 && r.day >= recent)
+    .sort((a, b) => b[1].amount - a[1].amount)[0]?.[0] ?? null;
+
+  const marketOf = new Map(STAFF.map((person) => [person.id, person.market]));
+  let remitNo = 0;
+  for (const [key, round] of done) {
+    remitNo += 1;
+    const short = key === shortKey;
+    const missing = short ? Math.min(2_000, Math.floor(round.amount / 10)) : 0;
+    put("remittances", key, {
+      id: remitNo,
+      reference: reference("REM", round.day, remitNo),
+      collectorId: round.collector,
+      marketId: marketOf.get(round.collector) ?? null,
+      roundDate: round.day,
+      expected: round.amount,
+      handedIn: round.amount - missing,
+      method: "cash",
+      status: short ? "short" : "confirmed",
+      confirmedBy: 2,
+      confirmedAt: at(round.day, short ? "17:45:00" : "17:30:00"),
+      note: short ? `\u20a6${missing.toLocaleString("en-US")} short \u2014 collector checking.` : null,
+    });
+  }
 
   // ---- what the co-op spent -------------------------------------------------------------
   let expenseNo = 0;
@@ -553,7 +572,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     loan_repayments: 1,
     expenses: expenseNo, // every expense written above, payroll included — not EXPENSES.length
     withdrawals: 0,
-    remittances: 2,
+    remittances: remitNo,
   };
   for (const [name, last] of Object.entries(counters)) put("counters", name, { last });
 

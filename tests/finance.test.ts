@@ -28,6 +28,18 @@ describe("what each kind does to the books", () => {
     expect(row.heldForSavers).toBe(-1000);
   });
 
+  it("undoes a collection that was taken back later, in the period it was taken back", () => {
+    const took = make("collection", 3_000, at("2026-11-20"), 1);
+    const back = make("collection_back", 3_000, at("2026-12-05"), 1);
+    expect(back.cash).toBe(-3_000);
+    expect(back.heldForSavers).toBe(-3_000);
+    const sums = totals([took, back]);
+    expect(sums.cashIn).toBe(3_000);
+    expect(sums.cashOut).toBe(3_000);
+    expect(sums.net).toBe(0);
+    expect(sums.heldForSavers).toBe(0);
+  });
+
   it("hands that day back when the payout it was taken for is declined", () => {
     const taken = make("commission", 1000);
     const back = make("commission_back", 1000);
@@ -215,8 +227,8 @@ describe("the cash book", () => {
 
 describe("the effects table", () => {
   it("covers every kind, so a new one cannot be added without deciding what it does", () => {
-    const kinds: EntryKind[] = ["collection", "commission", "commission_back", "payout", "loan_out",
-      "interest", "repayment", "remittance", "shortage", "expense"];
+    const kinds: EntryKind[] = ["collection", "collection_back", "commission", "commission_back",
+      "payout", "loan_out", "interest", "repayment", "remittance", "shortage", "expense"];
     for (const kind of kinds) expect(make(kind, 100).amount).toBe(100);
   });
 });

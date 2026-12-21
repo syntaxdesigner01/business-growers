@@ -5,6 +5,10 @@ import type { Actor, Role } from "../auth/types";
 import { allSettings, permissionMatrix, STATES } from "../config";
 import * as refs from "../data/refs";
 import { Store } from "../data/store";
+import * as finance from "../repositories/finance";
+import * as expenseReads from "../repositories/expenses";
+import * as expenses from "../services/expenses";
+import { MAX_RANGE_DAYS, presets, readRange } from "../finance/range";
 import * as cardReads from "../repositories/cards";
 import * as customerReads from "../repositories/customers";
 import * as dashboard from "../repositories/dashboard";
@@ -490,6 +494,41 @@ const routes = [
       actor.id,
       actor.role === "collector" ? actor.id : input.optionalInt("collector_id"),
     ))),
+
+  // ---------- the books ----------
+  // Every one of these is superAdmin: the books are the owner's, and an admin who can run the
+  // day-to-day work still has no reason to see all-time earnings or export the ledger.
+  get("/finance/books", superAdmin(async ({ input }) =>
+    finance.books(new Store(), readRange(input)))),
+  get("/finance/stream", superAdmin(async ({ input }) =>
+    finance.stream(new Store(), readRange(input), input.queryInt("page") ?? 1, input.queryInt("per_page") ?? 100))),
+  get("/finance/cash-book", superAdmin(async ({ input }) =>
+    finance.cashBook(new Store(), readRange(input)))),
+  get("/finance/reconciliation", superAdmin(async ({ input }) => ({
+    range: readRange(input),
+    rounds: await finance.reconciliation(new Store(), readRange(input)),
+  }))),
+  get("/finance/periods", superAdmin(() => ({ presets: presets(), max_days: MAX_RANGE_DAYS }))),
+
+  get("/finance/expenses", superAdmin(async ({ input }) => {
+    const store = new Store();
+    const range = readRange(input);
+    return { range, expenses: await expenseReads.listExpenses(store, range, input.query("category")) };
+  })),
+  post("/finance/expenses", superAdmin(async ({ input, actor }) => created(await expenses.recordExpense({
+    category: input.string("category"),
+    amount: input.requiredInt("amount", 1),
+    spentAt: input.string("spent_at"),
+    method: input.oneOf("method", ["cash", "transfer"]) ?? "cash",
+    payee: input.string("payee"),
+    note: input.string("note"),
+    marketId: input.optionalInt("market_id"),
+    staffId: input.optionalInt("staff_id"),
+  }, actor.id)))),
+  post("/finance/expenses/:id/void", superAdmin(async ({ params, input, actor }) => {
+    await expenses.voidExpense(Number(params.id), actor.id, input.string("reason"));
+    return { voided: true };
+  })),
 
   // ---------- communication ----------
   get("/messages", admin(async ({ input }) => ({

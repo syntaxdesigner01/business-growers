@@ -12,6 +12,7 @@
 /** Every way money moves, or is reclassified, in this business. */
 export type EntryKind =
   | "collection" // a saver paid in
+  | "collection_back" // that collection was declined or reversed later
   | "commission" // the co-op kept its day
   | "commission_back" // a declined payout handed that day back
   | "payout" // a saver took money out
@@ -67,6 +68,7 @@ export interface Entry {
  */
 export const EFFECTS: Record<EntryKind, Pick<Entry, "cash" | "income" | "heldForSavers" | "loansReceivable">> = {
   collection: { cash: 1, income: 0, heldForSavers: 1, loansReceivable: 0 },
+  collection_back: { cash: -1, income: 0, heldForSavers: -1, loansReceivable: 0 },
   commission: { cash: 0, income: 1, heldForSavers: -1, loansReceivable: 0 },
   commission_back: { cash: 0, income: -1, heldForSavers: 1, loansReceivable: 0 },
   payout: { cash: -1, income: 0, heldForSavers: -1, loansReceivable: 0 },
@@ -81,6 +83,7 @@ export const EFFECTS: Record<EntryKind, Pick<Entry, "cash" | "income" | "heldFor
 /** What each kind is called on screen and in the export. */
 export const KIND_LABELS: Record<EntryKind, string> = {
   collection: "Collection",
+  collection_back: "Taken back",
   commission: "Day kept",
   commission_back: "Day given back",
   payout: "Payout",
@@ -121,7 +124,7 @@ export function entry(
  * dropping or repeating a row.
  */
 const RANK: Record<EntryKind, number> = {
-  collection: 0, remittance: 1, shortage: 2, commission: 3, commission_back: 4,
+  collection: 0, collection_back: 0.5, remittance: 1, shortage: 2, commission: 3, commission_back: 4,
   repayment: 5, loan_out: 6, interest: 7, payout: 8, expense: 9,
 };
 

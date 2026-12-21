@@ -65,6 +65,14 @@ export const dayLabel = (date: string) => `${utc(date).getUTCDate()} ${MONTHS[ut
 /** "Dec 2026" */
 export const monthLabel = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
+/**
+ * The bounds of a "2026-12" month, as dates. Callers have been inlining these for a while
+ * (`${today().slice(0, 7)}-01` in three repositories), and the end is deliberately "-31": these
+ * are string comparisons, so a bound past the real last day costs nothing and is always right.
+ */
+export const monthStart = (month: string) => `${month}-01`;
+export const monthEnd = (month: string) => `${month}-31`;
+
 /** "9 Dec 2026, 2:05pm" */
 export function friendly(dateTime: string): string {
   const hour = Number(dateTime.slice(11, 13));
