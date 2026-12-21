@@ -290,7 +290,6 @@ class Component extends DCLogic {
       }));
     });
     v.other = !!others[view];
-    const tabs = secs[sec].subs.map(([k, label]) => ({ label, on: view === k, off: view !== k, pick: () => this.setState({ sub: k, sel: null }) }));
     const pill = (st) => ({ approved: ['#FBF3D9', '#9A7410'], active: ['#FBF3D9', '#9A7410'], pending: ['#FFF4E5', '#C2410C'], verification: ['#FFF4E5', '#C2410C'], dormant: ['#EEF1F4', '#475569'], flagged: ['#FDECEA', '#B42318'], declined: ['#FDECEA', '#B42318'] }[st] || ['#EEF1F4', '#475569']);
     const ICN = { check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', flag: 'M5 21V4h11l-2 4 2 4H5', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4' };
     const TONEC = { g: '#9A7410', r: '#B42318', n: '#334155' };
@@ -1535,7 +1534,7 @@ class Component extends DCLogic {
         this.act('newcard', () => ZD.post('/api/cards', { customer_id: ncSaver.id, daily_amount: ncNum }),
           'Card opened for ' + ncSaver.name + ' at ' + ng(ncNum) + ' a day.');
       },
-      go, bg, fg, fw, cur, v, sh, tabs, hasTabs: tabs.length > 0,
+      go, bg, fg, fw, cur, v, sh,
       hub: hubs[sec] || [], hubIntro: intros[sec] ? { title: intros[sec][0], sub: intros[sec][1] } : { title: '', sub: '' },
       signOut: () => ZD.logout(),
       // Drawer visibility only — the structural classes stay static in the markup and the
@@ -1678,31 +1677,31 @@ export default createView(Component, (v) => (
 <path d="M16 14.2a5 5 0 0 1 5.5 5.3"></path></svg>
 {"Users"}
 <span className="zd-he102441">{`${S(v.activeCustomers)}`}</span>
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openPeople) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsPeople).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openPeople) ? (<><div className="zd-adm-subnav">{L(v.subsPeople).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
 <button type="button" onClick={E(v.go?.cards)} aria-current={A(v.cur?.cards)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.cards)}; color: ${S(v.fg?.cards)}; font-weight: ${S(v.fw?.cards)}; box-shadow: ${S(v.sh?.cards)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path><path d="M6.5 14.5h3M12.5 14.5h2"></path></svg>{"Cards"}<span className="zd-he102441">{`${S(v.cardRunning)}`}</span></button>
 <button type="button" onClick={E(v.go?.tx)} aria-current={A(v.cur?.tx)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.tx)}; box-shadow: ${S(v.sh?.tx)}; color: ${S(v.fg?.tx)}; font-weight: ${S(v.fw?.tx)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 3l4 4-4 4"></path>
 <path d="M3 7h18M7 21l-4-4 4-4"></path>
 <path d="M21 17H3"></path></svg>
 {"Transactions"}
 <span className="zd-he82428e">{`${S(v.pendingCount)}`}</span>
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openTx) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsTx).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openTx) ? (<><div className="zd-adm-subnav">{L(v.subsTx).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
 <button type="button" onClick={E(v.go?.credit)} aria-current={A(v.cur?.credit)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.credit)}; box-shadow: ${S(v.sh?.credit)}; color: ${S(v.fg?.credit)}; font-weight: ${S(v.fw?.credit)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle>
 <path d="M12 6v4M3 21v-3l4-2h5l3 2h4a2 2 0 0 1 2 2v1"></path></svg>
 {"Loans"}
 <span className="zd-h6b490c1">{`${S(v.loanReqCount)}`}</span>
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openCredit) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsCredit).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openCredit) ? (<><div className="zd-adm-subnav">{L(v.subsCredit).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
 <button type="button" onClick={E(v.go?.comm)} aria-current={A(v.cur?.comm)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.comm)}; box-shadow: ${S(v.sh?.comm)}; color: ${S(v.fg?.comm)}; font-weight: ${S(v.fw?.comm)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"></path></svg>
 {"Communication"}
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openComm) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsComm).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openComm) ? (<><div className="zd-adm-subnav">{L(v.subsComm).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
 {T(v.isSuper) ? (<><button type="button" onClick={E(v.go?.settings)} aria-current={A(v.cur?.settings)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.settings)}; box-shadow: ${S(v.sh?.settings)}; color: ${S(v.fg?.settings)}; font-weight: ${S(v.fw?.settings)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle>
 <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg>
 {"Settings"}
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openSettings) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsSettings).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}</>) : null}</nav>
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openSettings) ? (<><div className="zd-adm-subnav">{L(v.subsSettings).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}</>) : null}</nav>
 <div className="zd-h869f816"></div>
 <button className="zd-h3a13667" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"></path></svg>
@@ -1746,9 +1745,7 @@ export default createView(Component, (v) => (
 <span className="zd-hdc519df">{L(v.banner?.chips).map((_c, $index) => (<Fragment key={$index}><span className="zd-h5083bcb"><span className="zd-serif zd-h359600c">{`${S(_c?.v)}`}</span>
 <span className="zd-hf6b8723">{`${S(_c?.l)}`}</span></span></Fragment>))}</span></div></div></>) : null}
 {" "}
-{T(v.hasTabs) ? (<><div className="zd-hc909414 zd-only-wide" role="tablist" aria-label="Section">{L(v.tabs).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-h11d8e4b" type="button" role="tab" aria-selected="true" onClick={E(_t?.pick)}>{`${S(_t?.label)}`}</button></>) : null}
-{" "}
-{T(_t?.off) ? (<><button className="zd-he96b8c7" type="button" role="tab" aria-selected="false" onClick={E(_t?.pick)}>{`${S(_t?.label)}`}</button></>) : null}</Fragment>))}</div></>) : null}
+
 {" "}
 {T(v.v?.overview) ? (<><div className="zd-h4fdf40a"><div className="zd-hd42f857"><img src={A(v.banner?.img)} alt={A(v.banner?.alt)} style={css(`position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: ${S(v.banner?.pos)}`)} />
 <div className="zd-h62df04b"></div>
