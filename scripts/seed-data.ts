@@ -19,6 +19,12 @@ const lagosToday = () => new Date(Date.now() + 3_600_000).toISOString().slice(0,
 const at = (date: string, time = "09:15:00") => `${date} ${time}`;
 const back = (from: string, days: number) =>
   new Date(Date.parse(`${from}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+/** "2026-12" shifted by whole months, the same way lib/server/time.ts does it. */
+const shiftMonth = (month: string, by: number) => {
+  const d = new Date(Date.parse(`${month}-01T00:00:00Z`));
+  d.setUTCMonth(d.getUTCMonth() + by);
+  return d.toISOString().slice(0, 7);
+};
 
 /** The key format of uniques/ — the same as unique() in lib/server/data/refs.ts. */
 const uniqueKey = (kind: string, value: string) => `${kind}:${encodeURIComponent(value.trim().toLowerCase())}`;
@@ -36,14 +42,15 @@ const MARKETS = [
 ];
 
 const STAFF = [
-  { id: 1, role: "super_admin", name: "Admin Super", email: "superadmin", phone: "08030000001", market: null, target: 0 },
-  { id: 2, role: "admin", name: "Oluwaseun Adeyemi", email: "admin", phone: "08030000002", market: null, target: 0 },
-  { id: 3, role: "collector", name: "Ifunanya Q. Ezieke", email: "ifunanya", phone: "08030000003", market: 1, target: 110_000 },
-  { id: 4, role: "collector", name: "NiceZ Brad", email: "nicez", phone: "08030000004", market: 2, target: 80_000 },
-  { id: 5, role: "collector", name: "Tunde Adewale", email: "tunde", phone: "08030000005", market: 3, target: 90_000 },
-  { id: 6, role: "collector", name: "Chioma Okafor", email: "chioma", phone: "08030000006", market: 4, target: 60_000 },
-  { id: 7, role: "collector", name: "Musa Bello", email: "musa", phone: "08030000007", market: 5, target: 75_000 },
-  { id: 8, role: "admin", name: "Kemi Nnamdi", email: "kemi", phone: "08030000008", market: null, target: 0 },
+  { id: 1, role: "super_admin", name: "Admin Super", email: "superadmin", phone: "08030000001", market: null, target: 0, salary: 15_000 },
+  { id: 2, role: "admin", name: "Oluwaseun Adeyemi", email: "admin", phone: "08030000002", market: null, target: 0, salary: 12_000 },
+  { id: 3, role: "collector", name: "Ifunanya Q. Ezieke", email: "ifunanya", phone: "08030000003", market: 1, target: 110_000, salary: 8_000 },
+  { id: 4, role: "collector", name: "NiceZ Brad", email: "nicez", phone: "08030000004", market: 2, target: 80_000, salary: 8_000 },
+  { id: 5, role: "collector", name: "Tunde Adewale", email: "tunde", phone: "08030000005", market: 3, target: 90_000, salary: 8_000 },
+  { id: 6, role: "collector", name: "Chioma Okafor", email: "chioma", phone: "08030000006", market: 4, target: 60_000, salary: 8_000 },
+  { id: 7, role: "collector", name: "Musa Bello", email: "musa", phone: "08030000007", market: 5, target: 75_000, salary: 8_000 },
+  // Not on the payroll, so the Salaries screen has somebody to add.
+  { id: 8, role: "admin", name: "Kemi Nnamdi", email: "kemi", phone: "08030000008", market: null, target: 0, salary: null },
 ];
 
 const PERMISSIONS: Record<string, Record<string, boolean>> = {
@@ -83,6 +90,21 @@ const SAVERS = [
 ];
 
 /**
+ * What the co-op spent. Enough shape for the Finance screens to have something to show: a
+ * payroll run, the market rents, and the small running costs. `ago` is days back from today.
+ */
+const EXPENSES: {
+  category: string; amount: number; ago: number; method: "cash" | "transfer";
+  payee: string; market: number | null; staff: number | null; note: string | null;
+}[] = [
+  { category: "rent", amount: 12_000, ago: 0, method: "transfer", payee: "Lagos Island LG", market: 1, staff: null, note: "Stall rent, December" },
+  { category: "transport", amount: 1_500, ago: 0, method: "cash", payee: "Ifunanya Q. Ezieke", market: 1, staff: 3, note: "Danfo fare, week 3" },
+  { category: "stationery", amount: 3_500, ago: 2, method: "cash", payee: "Jide Prints", market: null, staff: null, note: "200 contribution cards" },
+  { category: "bank_charges", amount: 850, ago: 8, method: "transfer", payee: "GTBank", market: null, staff: null, note: null },
+  { category: "transport", amount: 1_200, ago: 9, method: "cash", payee: "Tunde Adewale", market: 3, staff: 5, note: "Danfo fare, week 2" },
+];
+
+/**
  * Each card the demo needs. `daysPaid` is what has been approved; a card at CYCLE_DAYS - 1 is
  * the one to use by hand for watching a roll happen.
  */
@@ -118,9 +140,9 @@ const CARDS: { saver: number; daily: number; daysPaid: number; note?: string; ro
  * handed an id that is already taken. So a seed empties these first: it is a reset, not a merge.
  */
 const OWNED = [
-  "audit_log", "cards", "commissions", "counters", "customer_kyc", "customers", "loans", "markets",
-  "messages", "postings", "remittances", "role_permissions", "sessions", "settings", "staff",
-  "staff_kyc", "uniques", "withdrawals",
+  "audit_log", "cards", "commissions", "counters", "customer_kyc", "customers", "expenses", "loans",
+  "markets", "messages", "postings", "remittances", "role_permissions", "salary_payments",
+  "sessions", "settings", "staff", "staff_kyc", "uniques", "withdrawals",
 ];
 
 async function empty(db: Firestore): Promise<number> {
@@ -163,6 +185,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       role: person.role,
       marketId: person.market,
       dailyTarget: person.target,
+      monthlySalary: person.salary,
       status: "active",
       passwordHash: person.role === "collector" ? null : person.id === 1 ? SUPER_HASH : ADMIN_HASH,
       pinHash: person.role === "collector" ? PIN_HASH : null,
@@ -241,6 +264,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
         syncedAt: postedAt,
         status: "approved",
         approvedBy: 2,
+        decidedAt: null,
         note: null,
       });
       lastPaid.set(id, postedAt);
@@ -350,6 +374,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       syncedAt: at(today, "11:05:00"),
       status: "pending",
       approvedBy: null,
+      decidedAt: null,
       note: null,
     });
   });
@@ -373,6 +398,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     syncedAt: at(reversedDay, "12:00:00"),
     status: "reversed",
     approvedBy: 2,
+    decidedAt: at(reversedDay, "16:40:00"),
     note: "Counted twice on the round.",
   });
 
@@ -421,36 +447,102 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     });
   }
 
-  // ---- remittances: yesterday handed in, today still open ----
-  const yesterday = back(asOf, 1);
-  put("remittances", `3_${yesterday}`, {
-    id: 1,
-    reference: reference("REM", yesterday, 1),
-    collectorId: 3,
-    marketId: 1,
-    roundDate: yesterday,
-    expected: 42_000,
-    handedIn: 42_000,
-    method: "cash",
-    status: "confirmed",
-    confirmedBy: 2,
-    confirmedAt: at(yesterday, "17:30:00"),
-    note: null,
-  });
-  put("remittances", `4_${yesterday}`, {
-    id: 2,
-    reference: reference("REM", yesterday, 2),
-    collectorId: 4,
-    marketId: 2,
-    roundDate: yesterday,
-    expected: 38_000,
-    handedIn: 36_000,
-    method: "cash",
-    status: "short",
-    confirmedBy: 2,
-    confirmedAt: at(yesterday, "17:45:00"),
-    note: "₦2,000 short — collector checking.",
-  });
+  // ---- remittances ---------------------------------------------------------------------
+  // A collector walks their market, then hands the cash in at the end of the round. Only two of
+  // these used to be seeded, with invented figures, so the books read as if five collectors had
+  // been holding every naira they had ever taken — a float of nearly half a million against an
+  // office with less than nothing in it, and one collector appearing to hand in money nobody
+  // had collected. Every round now comes from the postings themselves.
+  // What each collector marked, by round, from the postings already queued above.
+  const rounds = new Map<string, { collector: number; day: string; amount: number }>();
+  for (const [collection, , document] of writes) {
+    if (collection !== "postings") continue;
+    const p = document as { collectorId: number; postedDay: string; amount: number; status: string };
+    if (p.status !== "approved" && p.status !== "pending") continue;
+    const key = `${p.collectorId}_${p.postedDay}`;
+    const round = rounds.get(key) ?? { collector: p.collectorId, day: p.postedDay, amount: 0 };
+    round.amount += p.amount;
+    rounds.set(key, round);
+  }
+
+  // Today's rounds are still in the collectors' pockets — that is what the office is looking at,
+  // and what the collector float on the Finance overview is counting.
+  const done = [...rounds.entries()].filter(([, r]) => r.day < asOf).sort((a, b) => a[0].localeCompare(b[0]));
+  // One of them came up short, so the Reconciliation screen has the thing it exists to show.
+  // The biggest recent round, because a shortfall on ₦1,400 is not worth anybody's attention.
+  // Recent, so the default "this month" view shows it rather than hiding it in an old period.
+  const recent = back(asOf, 14);
+  const shortKey = done.filter(([, r]) => r.amount >= 4_000 && r.day >= recent)
+    .sort((a, b) => b[1].amount - a[1].amount)[0]?.[0] ?? null;
+
+  const marketOf = new Map(STAFF.map((person) => [person.id, person.market]));
+  let remitNo = 0;
+  for (const [key, round] of done) {
+    remitNo += 1;
+    const short = key === shortKey;
+    const missing = short ? Math.min(2_000, Math.floor(round.amount / 10)) : 0;
+    put("remittances", key, {
+      id: remitNo,
+      reference: reference("REM", round.day, remitNo),
+      collectorId: round.collector,
+      marketId: marketOf.get(round.collector) ?? null,
+      roundDate: round.day,
+      expected: round.amount,
+      handedIn: round.amount - missing,
+      method: "cash",
+      status: short ? "short" : "confirmed",
+      confirmedBy: 2,
+      confirmedAt: at(round.day, short ? "17:45:00" : "17:30:00"),
+      note: short ? `\u20a6${missing.toLocaleString("en-US")} short \u2014 collector checking.` : null,
+    });
+  }
+
+  // ---- what the co-op spent -------------------------------------------------------------
+  let expenseNo = 0;
+  const expense = (
+    category: string, amount: number, day: string, method: "cash" | "transfer",
+    payee: string, market: number | null, staffId: number | null, note: string | null,
+  ) => {
+    expenseNo += 1;
+    put("expenses", expenseNo, {
+      id: expenseNo,
+      reference: reference("EXP", day, expenseNo),
+      category, amount,
+      spentAt: day,
+      method, payee, note,
+      marketId: market,
+      staffId,
+      status: "recorded",
+      voidedAt: null,
+      voidedBy: null,
+      createdBy: 1,
+      createdAt: at(day, "17:30:00"),
+    });
+    return expenseNo;
+  };
+
+  for (const row of EXPENSES) {
+    expense(row.category, row.amount, back(asOf, row.ago), row.method, row.payee, row.market, row.staff, row.note);
+  }
+
+  // Last month's payroll, paid. One expense each, so a collector's salary lands on their market.
+  const payMonth = shiftMonth(asOf.slice(0, 7), -1);
+  const payDay = `${payMonth}-28`;
+  for (const person of STAFF) {
+    if (!person.salary) continue;
+    const id = expense("salaries", person.salary, payDay, "transfer", person.name, person.market, person.id,
+      `Salary for ${payMonth}`);
+    put("salary_payments", `${person.id}_${payMonth}`, {
+      staffId: person.id,
+      month: payMonth,
+      expected: person.salary,
+      amount: person.salary,
+      note: null,
+      expenseId: id,
+      paidAt: at(payDay, "16:00:00"),
+      paidBy: 1,
+    });
+  }
 
   put("settings", "company_name", { value: "Business Growers Thrift & Credit Co-op" });
   put("settings", "currency", { value: "NGN" });
@@ -478,8 +570,9 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     staff_codes: STAFF.length,
     loans: loans.length,
     loan_repayments: 1,
+    expenses: expenseNo, // every expense written above, payroll included — not EXPENSES.length
     withdrawals: 0,
-    remittances: 2,
+    remittances: remitNo,
   };
   for (const [name, last] of Object.entries(counters)) put("counters", name, { last });
 

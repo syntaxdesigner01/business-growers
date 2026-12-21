@@ -40,6 +40,13 @@ export interface Staff {
   role: Role;
   marketId: number | null;
   dailyTarget: number;
+  /**
+   * What this person is paid a month, set in Settings → Staff management. Null means they are
+   * not on the payroll. Changing it applies from the next month: a month already paid keeps the
+   * figure it was paid at, which is why salary_payments stores the amount rather than looking
+   * it up again.
+   */
+  monthlySalary: number | null;
   status: StaffStatus;
   passwordHash: string | null; // admins
   pinHash: string | null; // collectors
@@ -142,6 +149,12 @@ export interface Posting {
   syncedAt: string | null;
   status: PostingStatus;
   approvedBy: number | null;
+  /**
+   * When it was declined or reversed. Without this a collection declined a month after it was
+   * taken cannot be dated, so a period that was already reported silently restates itself.
+   * Null while it is pending or approved, and on every row written before this field existed.
+   */
+  decidedAt: string | null;
   note: string | null;
 }
 
@@ -229,6 +242,53 @@ export interface Message {
   status: "queued" | "sent" | "delivered" | "failed";
   units: number;
   createdAt: string;
+}
+
+/**
+ * What the co-op spends. Until these existed there was no honest profit line — income with
+ * nothing taken off it is income wearing a different name.
+ */
+export type ExpenseCategory =
+  | "salaries" | "transport" | "rent" | "sms" | "stationery"
+  | "equipment" | "bank_charges" | "written_off" | "other";
+
+/** expenses/{id} */
+export interface Expense {
+  id: number;
+  reference: string; // EXP-261220-7K2M9XQA
+  category: ExpenseCategory;
+  amount: number;
+  spentAt: string; // Y-m-d
+  method: Method;
+  payee: string | null;
+  note: string | null;
+  /** Optional, and what makes a market's or a collector's own cost visible. */
+  marketId: number | null;
+  staffId: number | null;
+  status: "recorded" | "voided";
+  voidedAt: string | null;
+  voidedBy: number | null;
+  createdBy: number;
+  createdAt: string;
+}
+
+/**
+ * salary_payments/{staffId}_{month}: keyed so one person cannot be paid twice for the same
+ * month — a second attempt fails the write rather than needing a check. A salary is not its own
+ * kind of money event; it writes an ordinary Expense, and this row records that it happened.
+ */
+export interface SalaryPayment {
+  staffId: number;
+  month: string; // "2026-12"
+  /** The figure on the staff record when it was paid. */
+  expected: number;
+  /** What was actually paid. Differs when someone joined mid-month, or for a bonus or advance. */
+  amount: number;
+  /** Required when amount !== expected, so a difference is explained rather than lost. */
+  note: string | null;
+  expenseId: number;
+  paidAt: string;
+  paidBy: number;
 }
 
 /** audit_log/{id} */

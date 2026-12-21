@@ -53,6 +53,14 @@ async function claim(
   tx.set(ref, { staffId: ownerId });
 }
 
+/** A salary is whole naira and never negative. Null, blank or zero means "not on the payroll". */
+function salaryOf(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const amount = whole(value);
+  if (amount === null || amount < 0) throw HttpError.badRequest("A salary cannot be negative.");
+  return amount === 0 ? null : amount;
+}
+
 export interface NewStaff {
   fullName: string;
   phone: string;
@@ -60,6 +68,8 @@ export interface NewStaff {
   email: string;
   marketId: number | null;
   dailyTarget: number;
+  /** What they are paid a month. Null, or left out, means not on the payroll. */
+  monthlySalary: number | null;
   password: string | null;
   kyc: Record<"nin" | "state_of_origin" | "lga_of_origin" | "state_of_residence" | "home_address" | "photo_path", string | null>;
 }
@@ -99,6 +109,7 @@ export async function createStaff(data: NewStaff, actorId: number) {
       role,
       marketId: data.marketId,
       dailyTarget: whole(data.dailyTarget) ?? 0,
+      monthlySalary: salaryOf(data.monthlySalary),
       status: "pending",
       passwordHash,
       pinHash: null,
@@ -147,6 +158,9 @@ export async function updateStaff(id: number, input: Readonly<Record<string, unk
   if (given("phone")) patch.phone = requiredText(normalisePhone(String(input.phone ?? "")), 20);
   if (given("market_id")) patch.marketId = whole(input.market_id);
   if (given("daily_target")) patch.dailyTarget = whole(input.daily_target) ?? 0;
+  // Setting this is what puts someone on the payroll; clearing it takes them off. It never
+  // changes a month already paid — salary_payments keeps the figure it was paid at.
+  if (given("monthly_salary")) patch.monthlySalary = salaryOf(input.monthly_salary);
   if (given("role")) {
     if (!ROLES.includes(input.role as Role)) throw HttpError.badRequest("Pick a role.");
     patch.role = input.role as Role;

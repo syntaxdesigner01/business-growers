@@ -141,6 +141,8 @@ const result = await db.runTransaction(async (tx) => {
       role: "super_admin",
       marketId: null,
       dailyTarget: 0,
+      monthlySalary: null, // not on the payroll until someone sets one
+
       status: "active", // sign-in turns away pending and suspended accounts
       passwordHash,
       pinHash: null,

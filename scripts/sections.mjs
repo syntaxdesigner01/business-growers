@@ -13,6 +13,10 @@ const SECTIONS = [
   ["dashboard", "dashboard"], ["people", "overview"], ["people", "customers"], ["people", "team"],
   ["people", "onboarding"], ["cards", "cards"], ["tx", "overview"], ["tx", "ledger"],
   ["tx", "withdrawals"], ["tx", "remittance"], ["credit", "kyc"], ["credit", "loans"],
+  // Finance's other five screens arrive with M5–M8; each joins this list as it is built,
+  // so the sweep only ever asserts on something that exists.
+  ["finance", "books"], ["finance", "stream"], ["finance", "spend"], ["finance", "payroll"],
+  ["finance", "cashbook"], ["finance", "recon"],
   ["comm", "overview"], ["comm", "sms"], ["comm", "email"],
   ["settings", "overview"], ["settings", "roles"], ["settings", "staff"], ["settings", "markets"],
 ];

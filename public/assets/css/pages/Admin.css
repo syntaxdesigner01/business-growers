@@ -335,18 +335,6 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   margin: 4px 6px;
 }
 
-.zd-h11d8e4b {
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 18px;
-  min-height: 38px;
-  border-radius: 999px;
-  background: #E3B93C;
-  color: #1A1205;
-}
 
 .zd-h13599eb {
   flex: 1 1 200px;
@@ -3532,17 +3520,6 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   gap: 12px;
 }
 
-.zd-hc909414 {
-  align-self: flex-start;
-  display: flex;
-  gap: 4px;
-  background: #FFFFFF;
-  border: 1px solid #E5E9EF;
-  border-radius: 999px;
-  padding: 5px;
-  flex-wrap: wrap;
-  box-shadow: 0 6px 18px -12px rgba(13,13,13,0.25);
-}
 
 .zd-hc922065 {
   color: #64748B;
@@ -4201,18 +4178,6 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   color: #64748B;
 }
 
-.zd-he96b8c7 {
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  padding: 8px 18px;
-  min-height: 38px;
-  border-radius: 999px;
-  background: transparent;
-  color: #475569;
-}
 
 .zd-hea370ac {
   display: block;
@@ -5560,65 +5525,6 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 .zd-ha85eec9 > :nth-child(1) { order: 3 }
 .zd-ha85eec9 > :nth-child(2) { order: 4 }
 
-/* ---- the drawer's sub-navigation ----------------------------------------
-   Under 900px the sub-tab pill row is hidden (it carries zd-only-wide) and
-   each section's sub-pages live in the drawer instead. A section is expanded
-   when it is the one you are in, so the chevron turns on aria-current and
-   nothing here depends on component state. Both pieces carry zd-only-narrow,
-   so the 900px block removes them outright and the desktop sidebar is
-   exactly as it was. */
-.zd-adm-chev {
-  color: #94A3B8;
-  flex: 0 0 auto;
-  transition: transform .2s ease;
-}
-
-.zd-he799f88 > button[aria-current="page"] .zd-adm-chev {
-  transform: rotate(90deg);
-}
-
-.zd-adm-subnav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px 0 8px 34px;
-  position: relative;
-}
-
-/* the hairline that ties the sub-pages back to their section */
-.zd-adm-subnav::before {
-  content: "";
-  position: absolute;
-  left: 21px;
-  top: 2px;
-  bottom: 10px;
-  width: 1px;
-  background: #DED2B8;
-}
-
-.zd-adm-subitem {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13.8px;
-  color: #475569;
-  text-align: left;
-  padding: 8px 10px;
-  border-radius: 9px;
-  min-height: 38px;
-}
-
-.zd-adm-subitem-on {
-  color: #9A7410;
-  font-weight: 700;
-  background: #FBF3D9;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .zd-adm-chev { transition: none }
-}
 
 /* The ledger's From/To date pair is a nowrap row wider than the phone
    content column, so it wraps here and the auto margin is dropped. */
@@ -5967,6 +5873,66 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 .zd-box-no { border: 1px solid #DDE3EA; background: #FFFFFF; color: #334155; }
 .zd-box-ok[disabled], .zd-box-no[disabled] { opacity: 0.5; cursor: default; }
 
+/* ---- the sidebar's sub-navigation ---------------------------------------
+   Every section with sub-pages opens in the sidebar, at every width — the
+   phone drawer already worked this way and the desktop used a pill tab row
+   above the content, which meant two different shapes for one idea and a row
+   that ran out of room as sections grew. A section is expanded when it is the
+   one you are in, so the chevron turns on aria-current and nothing here
+   depends on component state. */
+.zd-adm-chev {
+  color: #94A3B8;
+  flex: 0 0 auto;
+  transition: transform .2s ease;
+}
+
+.zd-he799f88 > button[aria-current="page"] .zd-adm-chev {
+  transform: rotate(90deg);
+}
+
+.zd-adm-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 8px 34px;
+  position: relative;
+}
+
+/* the hairline that ties the sub-pages back to their section */
+.zd-adm-subnav::before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 2px;
+  bottom: 10px;
+  width: 1px;
+  background: #DED2B8;
+}
+
+.zd-adm-subitem {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.8px;
+  color: #475569;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 9px;
+  min-height: 38px;
+}
+
+.zd-adm-subitem-on {
+  color: #9A7410;
+  font-weight: 700;
+  background: #FBF3D9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zd-adm-chev { transition: none }
+}
+
 /* The books: the co-op's own money, the money it is holding, and what it has lent — grouped
    that way on purpose, because a flat grid of tiles hides whose money each figure is. */
 .zd-books {
@@ -6009,3 +5975,234 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   white-space: nowrap;
 }
 .zd-books-foot { margin: 0 0 18px; font-size: 12.5px; color: #94886F; }
+
+/* =========================================================================
+   Finance — the books.
+   Hand-named, like .zd-books above: this is new markup, not a generated
+   layout, and the names say what the thing is.
+   ========================================================================= */
+
+/* The period every Finance screen is read for. One control, not a row of
+   chips: seven chips wrapped into three rows at 390px. */
+.zd-fin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  background: #FAF7EE;
+  border: 1px solid #E8E1CE;
+  border-radius: 12px;
+}
+.zd-fin-lbl {
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #94886F;
+  font-weight: 600;
+}
+.zd-fin-pick, .zd-fin-date {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1A1205;
+  padding: 7px 11px;
+  min-height: 38px;
+  border-radius: 9px;
+  border: 1.5px solid #D3C8AA;
+  background: #FFFFFF;
+  cursor: pointer;
+}
+.zd-fin-date { font-weight: 500; cursor: text; }
+.zd-fin-dates { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: #6E6350; }
+.zd-fin-cap { font-size: 12px; color: #94886F; }
+.zd-fin-cap:last-child { margin-left: auto; }
+.zd-fin-retry {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+
+/* Where the money stands. Four figures that move together — recording an
+   expense or paying a salary changes all of them, which is the whole point:
+   the account cannot still read the same after you have paid everybody. */
+.zd-fin-strip {
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  background: #D3C8AA;
+  border: 1px solid #D3C8AA;
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+.zd-fin-cell {
+  background: #FFFFFF;
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.zd-fin-k {
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #94886F;
+  font-weight: 600;
+}
+.zd-fin-v {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: #1A1205;
+  font-variant-numeric: tabular-nums;
+}
+.zd-fin-s { font-size: 11.5px; color: #94886F; }
+/* Money going the wrong way is the one thing that must not read as neutral. */
+.zd-fin-neg { color: #B42318; }
+
+.zd-fin-band { margin-bottom: 20px; }
+.zd-fin-bandh { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 9px; }
+.zd-fin-bandh h3 { margin: 0; font-size: 14px; font-weight: 700; color: #1A1205; }
+.zd-fin-bandh span { font-size: 12.5px; color: #94886F; }
+
+.zd-fin-figs {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+}
+.zd-fin-fig {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  box-shadow: 0 1px 2px rgba(13,13,13,0.05), 0 16px 32px -20px rgba(13,13,13,0.22);
+}
+/* The figure the band exists to give you — profit, net — reads as the answer. */
+.zd-fin-lead { background: #FBF3D9; border-color: #EBD99A; }
+.zd-fin-figk { font-size: 12.5px; color: #475569; font-weight: 500; }
+.zd-fin-figv {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 23px;
+  font-weight: 600;
+  color: #1A1205;
+  font-variant-numeric: tabular-nums;
+}
+.zd-fin-figs2 { font-size: 11.5px; color: #94886F; }
+/* Up and down say which way, not whether it is good news: spending more is up. */
+.zd-fin-up { color: #2F6B4F; }
+.zd-fin-down { color: #B4541F; }
+
+.zd-fin-wait { margin: 0 0 16px; font-size: 13.5px; color: #94886F; }
+
+/* The stream: the export link, the pager, and the two money columns. */
+.zd-fin-csv {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #E3B93C;
+  color: #1A1205;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 10px 22px -10px rgba(154,116,16,0.55);
+}
+.zd-fin-csv:hover { background: #F0C94D; }
+
+/* Money in and money out, so the direction reads before the figure does. */
+.zd-fin-in { color: #2F6B4F; font-weight: 600; }
+.zd-fin-out { color: #B4541F; font-weight: 600; }
+
+.zd-fin-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0 4px;
+}
+.zd-fin-page {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1.5px solid #DDE3EA;
+  background: #FFFFFF;
+  color: #334155;
+}
+.zd-fin-page:hover:not(:disabled) { border-color: #E3B93C; background: #FBF3D9; }
+.zd-fin-page:disabled { color: #94A3B8; cursor: default; }
+
+.zd-fin-none {
+  padding: 28px 20px;
+  text-align: center;
+  color: #6E6350;
+  font-size: 14px;
+  background: #FFFFFF;
+  border: 1px dashed #D3C8AA;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+/* ---- recording an expense: a form inside a raised card, the same idiom as .zd-fin-fig ---- */
+.zd-fin-record {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(13,13,13,0.05), 0 16px 32px -20px rgba(13,13,13,0.22);
+}
+.zd-fin-record h3 { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: #1A1205; }
+.zd-fin-record > .zd-fin-s { margin-bottom: 14px; display: block; }
+
+.zd-fin-form {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.zd-fin-form .zd-fin-wide { grid-column: 1 / -1; }
+
+.zd-fin-formfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid #E8E1CE;
+}
+.zd-fin-formfoot .zd-fin-s { flex: 1 1 auto; }
+.zd-fin-formfoot button { margin-left: auto; }
+
+/* The category breakdown's bars, sitting beside the row/label/value shape .zd-books-row
+   already uses — the meter is just appended under the label. */
+.zd-fin-meter {
+  height: 7px;
+  border-radius: 999px;
+  background: #E8E1CE;
+  overflow: hidden;
+  margin-top: 5px;
+  max-width: 220px;
+}
+.zd-fin-meter i { display: block; height: 100%; background: #E3B93C; }
+
+/* The pay-everyone button sits at the end of the month filter bar, same idiom as
+   .zd-fin-cap:last-child pushing the entry count to the right. */
+.zd-fin-payall { margin-left: auto; white-space: nowrap; }

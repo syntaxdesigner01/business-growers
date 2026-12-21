@@ -19,6 +19,14 @@ class Component extends DCLogic {
       cardFilter: 'all', cardSel: null, cardBoxes: null, boxSel: null,
       newCard: { open: false, customerId: null, q: '', listOpen: false, amount: '' }, cardToast: '',
       navOpen: false,
+      // The books are always read for a period; every Finance screen shares this one.
+      fin: { period: 'this_month', from: '', to: '' }, finData: null, finBusy: false, finError: '',
+      stream: null, streamBusy: false, streamPage: 1, streamKind: 'all', streamWho: 'all',
+      spendForm: { category: 'transport', amount: '', spentAt: '', method: 'cash', payee: '', marketId: '', staffId: '', note: '' },
+      spendCat: 'all', spendToast: '',
+      payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
+      addStaff: { staffId: '', amount: '' },
+      cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -49,6 +57,153 @@ class Component extends DCLogic {
   componentDidUpdate(prevProps, prevState) {
     // The dashboard chart range is read server-side, so changing it refetches.
     if (prevState && prevState.chart !== this.state.chart) this.loadDashboard();
+    if (!prevState) return;
+    // The books are read for a period, and only when you are looking at them — they are the
+    // heaviest read in the console and most sessions never open Finance at all.
+    const was = prevState.fin, now = this.state.fin;
+    const entered = prevState.sec !== 'finance' && this.state.sec === 'finance';
+    const moved = was.period !== now.period || was.from !== now.from || was.to !== now.to;
+    if (this.state.sec === 'finance' && (entered || moved || this.state.finData === null)) this.loadFinance();
+    const onStream = this.state.sec === 'finance' && this.state.sub === 'stream';
+    const arrived = onStream && (prevState.sub !== 'stream' || prevState.sec !== 'finance');
+    if (onStream && (arrived || moved || this.state.stream === null)) this.loadStream(moved ? 1 : this.state.streamPage);
+    // Salaries is its own read: payroll is tracked by calendar month, not the shared period.
+    const onPayroll = this.state.sec === 'finance' && this.state.sub === 'payroll';
+    const arrivedPayroll = onPayroll && (prevState.sub !== 'payroll' || prevState.sec !== 'finance');
+    const monthMoved = prevState.payMonth !== this.state.payMonth;
+    if (onPayroll && (arrivedPayroll || monthMoved || this.state.payroll === null)) this.loadPayroll();
+    // Cash book and Reconciliation share the same period filter as the rest of Finance.
+    const onCashBook = this.state.sec === 'finance' && this.state.sub === 'cashbook';
+    const arrivedCashBook = onCashBook && (prevState.sub !== 'cashbook' || prevState.sec !== 'finance');
+    if (onCashBook && (arrivedCashBook || moved || this.state.cashBook === null)) this.loadCashBook();
+    const onRecon = this.state.sec === 'finance' && this.state.sub === 'recon';
+    const arrivedRecon = onRecon && (prevState.sub !== 'recon' || prevState.sec !== 'finance');
+    if (onRecon && (arrivedRecon || moved || this.state.recon === null)) this.loadReconciliation();
+  }
+
+  /** The query string every Finance screen is read with. */
+  finQuery() {
+    const { period, from, to } = this.state.fin;
+    return period === 'custom' && from && to ? { from, to } : { period };
+  }
+
+  loadFinance() {
+    if (this.state.finBusy) return Promise.resolve();
+    this.setState({ finBusy: true, finError: '' });
+    const q = this.finQuery();
+    return Promise.all([
+      ZD.get('/api/finance/books', q),
+      ZD.get('/api/finance/expenses', q),
+    ])
+      .then(([books, spend]) => this.setState({ finData: { books, spend }, finBusy: false }))
+      .catch((e) => this.setState({ finBusy: false, finError: e.message }));
+  }
+
+  loadPayroll() {
+    if (this.state.payBusy) return Promise.resolve();
+    this.setState({ payBusy: true, apiError: '' });
+    return ZD.get('/api/finance/payroll', { month: this.state.payMonth })
+      .then((d) => this.setState({ payroll: d, payBusy: false }))
+      .catch((e) => this.setState({ payBusy: false, apiError: e.message }));
+  }
+
+  /** One person, at their own figure — nothing to override on a single row's own button. */
+  paySalary(id) {
+    if (this.state.busy) return;
+    this.setState({ busy: 'pay' + id, apiError: '' });
+    ZD.post('/api/finance/payroll/' + id + '/pay', { month: this.state.payMonth })
+      .then(() => {
+        this.setState({ busy: '', payToast: 'Paid.' });
+        return Promise.all([this.loadPayroll(), this.loadFinance()]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  payAllDue() {
+    if (this.state.busy) return;
+    this.setState({ busy: 'payall', apiError: '' });
+    ZD.post('/api/finance/payroll/pay-all', { month: this.state.payMonth })
+      .then((r) => {
+        const n = (r.paid || []).length;
+        this.setState({ busy: '', payToast: n === 0 ? 'Nobody was left to pay.' : (n === 1 ? '1 person paid.' : n + ' people paid.') });
+        return Promise.all([this.loadPayroll(), this.loadFinance()]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  loadCashBook() {
+    if (this.state.cashBookBusy) return Promise.resolve();
+    this.setState({ cashBookBusy: true, apiError: '' });
+    return ZD.get('/api/finance/cash-book', this.finQuery())
+      .then((d) => this.setState({ cashBook: d, cashBookBusy: false }))
+      .catch((e) => this.setState({ cashBookBusy: false, apiError: e.message }));
+  }
+
+  loadReconciliation() {
+    if (this.state.reconBusy) return Promise.resolve();
+    this.setState({ reconBusy: true, apiError: '' });
+    return ZD.get('/api/finance/reconciliation', this.finQuery())
+      .then((d) => this.setState({ recon: d, reconBusy: false }))
+      .catch((e) => this.setState({ reconBusy: false, apiError: e.message }));
+  }
+
+  /** Setting a salary is what puts someone on the payroll — the same PATCH Staff management uses. */
+  addToPayroll() {
+    if (this.state.busy) return;
+    const f = this.state.addStaff;
+    const amount = Number(String(f.amount).replace(/\D/g, '')) || 0;
+    if (!f.staffId || amount < 1) return;
+    this.setState({ busy: 'addstaff', apiError: '' });
+    ZD.patch('/api/staff/' + f.staffId, { monthly_salary: amount })
+      .then(() => {
+        this.setState({ busy: '', payToast: 'Added to the payroll.', addStaff: { staffId: '', amount: '' } });
+        return Promise.all([this.loadPayroll(), this.reload()]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  recordExpense() {
+    if (this.state.busy) return;
+    const f = this.state.spendForm;
+    const amount = Number(String(f.amount).replace(/\D/g, '')) || 0;
+    if (amount < 1) return;
+    this.setState({ busy: 'spend', apiError: '' });
+    ZD.post('/api/finance/expenses', {
+      category: f.category, amount, spent_at: f.spentAt || ZD.today(), method: f.method,
+      payee: f.payee || null, note: f.note || null,
+      market_id: f.marketId || null, staff_id: f.staffId || null,
+    })
+      .then(() => {
+        this.setState({ busy: '', spendToast: 'Expense recorded.',
+          spendForm: { category: 'transport', amount: '', spentAt: '', method: 'cash', payee: '', marketId: '', staffId: '', note: '' } });
+        return Promise.all([this.loadFinance(), this.state.sub === 'payroll' && typeof this.loadPayroll === 'function' ? this.loadPayroll() : null]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  voidExpense(id, ref) {
+    if (this.state.busy) return;
+    const reason = window.prompt('Why are you voiding ' + ref + '? (optional)');
+    if (reason === null) return; // cancelled, not "no reason given"
+    this.setState({ busy: 'voidexp' + id, apiError: '' });
+    ZD.post('/api/finance/expenses/' + id + '/void', { reason: reason || null })
+      .then(() => {
+        this.setState({ busy: '', spendToast: 'Expense ' + ref + ' voided.' });
+        // Not this.act/this.reload: the expense list and the books are their own reads,
+        // separate from the bulk api that reload() refreshes.
+        return Promise.all([this.loadFinance(), this.state.sub === 'payroll' && typeof this.loadPayroll === 'function' ? this.loadPayroll() : null]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  /** The stream, a page at a time. Read on its own so the Overview never waits for it. */
+  loadStream(page) {
+    if (this.state.streamBusy) return Promise.resolve();
+    const want = Math.max(1, page || 1);
+    this.setState({ streamBusy: true, streamPage: want });
+    return ZD.get('/api/finance/stream', { ...this.finQuery(), page: want, per_page: 100 })
+      .then((d) => this.setState({ stream: d, streamBusy: false }))
+      .catch((e) => this.setState({ streamBusy: false, finError: e.message }));
   }
 
   patchApi(patch) {
@@ -235,6 +390,41 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state;
     const ng = ZD.money; // same formatting as every other screen (public/assets/js/zd-api.js)
+    // What each kind of money event is called on screen. Mirrors KIND_LABELS on the server.
+    const FIN_LABELS = { collection: 'Collections', collection_back: 'Taken back', commission: 'Day kept',
+      commission_back: 'Day given back', payout: 'Payouts', loan_out: 'Loans given', interest: 'Interest charged',
+      repayment: 'Repayments', remittance: 'Hand-ins', shortage: 'Short', expense: 'Expenses' };
+    // Money in reads approved, money out reads pending-orange, a loss reads red, and the two
+    // that move nothing read grey — so the direction is visible before you read the figure.
+    const FIN_NOTE = 'The day the co-op keeps is earnings on money already in hand, and a hand-in is the same money moving from a pocket to the safe. Neither moves the balance \u2014 counting either as cash would count every naira twice.';
+    // The categories an expense can carry. Mirrors CATEGORIES in services/expenses.ts.
+    const SPEND_CATS = [['salaries', 'Salaries'], ['transport', 'Transport'], ['rent', 'Rent'],
+      ['sms', 'SMS'], ['stationery', 'Stationery'], ['equipment', 'Equipment'],
+      ['bank_charges', 'Bank charges'], ['written_off', 'Written off'], ['other', 'Other']];
+    const SPEND_LABELS = Object.fromEntries(SPEND_CATS);
+    const STREAM_PILL = { collection: 'approved', repayment: 'approved', commission: 'approved',
+      collection_back: 'declined', shortage: 'declined', commission_back: 'declined',
+      payout: 'pending', loan_out: 'pending', expense: 'pending',
+      interest: 'dormant', remittance: 'dormant' };
+
+    // ---- the books -------------------------------------------------------------------
+    // One period, read once, shared by every Finance screen. `fin.d` is the books for it;
+    // until the first read lands every figure reads as a dash rather than as zero, because
+    // "nothing yet" and "none" are different answers and only one of them is true.
+    const fin = (() => {
+      const data = s.finData;
+      const books = data ? data.books : null;
+      return { ready: !!books, d: books || {}, spend: data ? data.spend.expenses : null, range: books ? books.range : null };
+    })();
+    const fmoney = (n) => (fin.ready && typeof n === 'number' ? ng(n) : '\u2014');
+    /** A figure against the same length of time before it: "up from ₦9,100". */
+    const against = (now, was) => {
+      if (!fin.ready || typeof was !== 'number') return { note: '', dir: 'flat' };
+      if (was === now) return { note: 'the same as the period before', dir: 'flat' };
+      const up = now > was;
+      return { note: (up ? '\u2191 up from ' : '\u2193 down from ') + ng(was), dir: up ? 'up' : 'down' };
+    };
+
     const isSuper = s.role === 'super';
     // True while THIS collector has an outstanding, unexpired "Send code" — drives the
     // Send code / Review code toggle on their row. Only one code is tracked client-side at a
@@ -246,6 +436,9 @@ class Component extends DCLogic {
       // Cards stands on its own: it is what the co-op does, not a corner of Users.
       cards: { title: 'Cards', subs: [] },
       tx: { title: 'Transactions', subs: [['overview', 'Overview'], ['ledger', 'Posting ledger'], ['withdrawals', 'Withdrawals'], ['remittance', 'Marketer remittance']] },
+      // The books. Alongside Transactions, not inside it: that section is the day's work,
+      // this one is what the day's work added up to. Super admin only, like Settings.
+      finance: { title: 'Finance', land: 'books', subs: [['books', 'Overview'], ['stream', 'Transactions'], ['cashbook', 'Cash book'], ['recon', 'Reconciliation'], ['spend', 'Expenses'], ['payroll', 'Salaries']] },
       credit: { title: 'Loans', subs: [['kyc', 'New application'], ['loans', 'Loan book']] },
       comm: { title: 'Communication', subs: [['overview', 'Overview'], ['sms', 'SMS'], ['email', 'Email']] },
       settings: { title: 'Settings', subs: [['overview', 'Overview'], ['roles', 'Roles & permissions'], ['staff', 'Staff management'], ['markets', 'Markets setup']] }
@@ -256,12 +449,14 @@ class Component extends DCLogic {
       roles: ['Settings', 'Choose what Admins and Agents can see and do, with simple on/off permissions.'],
       staff: ['Settings', 'Add or deactivate staff accounts, assign markets, and reset passwords or collector PINs.']
     };
-    const sec = (!isSuper && s.sec === 'settings') ? 'dashboard' : s.sec;
+    const sec = (!isSuper && (s.sec === 'settings' || s.sec === 'finance')) ? 'dashboard' : s.sec;
     const view = secs[sec] && secs[sec].subs.length === 0 ? sec : s.sub;
     const go = {}, bg = {}, fg = {}, fw = {}, cur = {}, v = {}, sh = {};
     Object.keys(secs).forEach((k) => {
       const on = sec === k;
-      go[k] = () => this.setState({ sec: k, sub: 'overview', sel: null });
+      // Most sections land on the shared hub; one that has no 'overview' of its own says
+      // where it lands instead, rather than every section having to.
+      go[k] = () => this.setState({ sec: k, sub: secs[k].land || 'overview', sel: null });
       bg[k] = on ? '#FFFFFF' : 'transparent';
       sh[k] = on ? '0 1px 2px rgba(13,13,13,0.06), 0 4px 12px rgba(13,13,13,0.06)' : 'none';
       fg[k] = on ? '#9A7410' : '#334155';
@@ -276,7 +471,8 @@ class Component extends DCLogic {
     // Tapping a nav target also dismisses the phone off-canvas sidebar (a no-op on desktop,
     // where navOpen is always false).
     Object.keys(go).forEach((k) => { const jump = go[k]; const leaf = !secs[k] || !secs[k].subs.length; go[k] = () => { jump(); if (leaf) this.closeNav(); }; });
-    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'cards', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets'].forEach((k) => { v[k] = view === k; });
+    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'cards', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets',
+      'books', 'stream', 'cashbook', 'recon', 'spend', 'payroll'].forEach((k) => { v[k] = view === k; });
     // The drawer's sub-lists: a section is expanded when it is the one you are in,
     // so no extra state is held and the 900px block can hide them outright.
     const navSubs = {};
@@ -290,7 +486,6 @@ class Component extends DCLogic {
       }));
     });
     v.other = !!others[view];
-    const tabs = secs[sec].subs.map(([k, label]) => ({ label, on: view === k, off: view !== k, pick: () => this.setState({ sub: k, sel: null }) }));
     const pill = (st) => ({ approved: ['#FBF3D9', '#9A7410'], active: ['#FBF3D9', '#9A7410'], pending: ['#FFF4E5', '#C2410C'], verification: ['#FFF4E5', '#C2410C'], dormant: ['#EEF1F4', '#475569'], flagged: ['#FDECEA', '#B42318'], declined: ['#FDECEA', '#B42318'] }[st] || ['#EEF1F4', '#475569']);
     const ICN = { check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', flag: 'M5 21V4h11l-2 4 2 4H5', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4' };
     const TONEC = { g: '#9A7410', r: '#B42318', n: '#334155' };
@@ -1108,6 +1303,9 @@ class Component extends DCLogic {
     const BANNERS = {
       people: { img: '/assets/img/market-woman-stall.jpg', alt: 'Market woman arranging pepper and tomatoes at her stall', pos: 'center 35%', note: 'Every saver, every collector', title: 'Users', chips: [[String(s.api.custCounts.active || 0), 'active savers'], [String(staffAll.length), 'staff'], [String(vqOpen.length), 'to verify']] },
       cards: { img: '/assets/img/plantain-seller.jpg', alt: 'Plantain seller counting out her bunches', pos: 'center 40%', note: 'Small small, e go gather', title: 'Cards', chips: [[String(cardCounts.active || 0), 'running'], [String(cardCounts.completed || 0), 'to collect'], [ZD.shortMoney(s.api.cardHeld || 0), 'held']] },
+      finance: { img: '/assets/img/calabash-woman.jpg', alt: 'Trader counting her takings into a calabash at the end of the day', pos: 'center 40%', note: 'Every naira, on record', title: 'Finance', chips: fin.ready
+        ? [[ZD.shortMoney(fin.d.officeCash), 'office cash'], [ZD.shortMoney(fin.d.profit), fin.d.profit < 0 ? 'lost this period' : 'profit this period'], [String(fin.d.entries), 'entries']]
+        : [['—', 'office cash'], ['—', 'profit'], ['—', 'entries']] },
       tx: { img: '/assets/img/fruit-seller-naira.jpg', alt: 'Fruit seller counting naira notes at his stall', pos: 'center 40%', note: 'Money in, money out', title: 'Transactions', chips: [[ZD.shortMoney(dashTotals.collected_today), 'collected today'], [String(pendN), 'withdrawals waiting'], [String((s.api.completing || []).length), 'cards finishing']] },
       credit: { img: '/assets/img/food-seller-grill.jpg', alt: 'Food seller turning grilled meat at a roadside stall', pos: 'center 40%', note: 'Lend with care', title: 'Loans', chips: [[String(lnActive.length), 'active loans'], [ng(lnActive.reduce((a, l) => a + l.owedRaw, 0)), 'still owed'], [String(lnReqs.filter((q) => q.pending).length), 'waiting for approval']] },
       comm: { img: '/assets/img/mother-daughter-shop.jpg', alt: 'Mother at her shop front with her daughter', pos: 'center 30%', note: 'Talk to them like family', title: 'Communication', chips: [[String(s.api.msgStats.units_this_month || 0), 'SMS units this month'], [String((s.api.messages || []).length), 'messages'], [String(s.api.custCounts.active || 0), 'savers reachable']] },
@@ -1535,7 +1733,303 @@ class Component extends DCLogic {
         this.act('newcard', () => ZD.post('/api/cards', { customer_id: ncSaver.id, daily_amount: ncNum }),
           'Card opened for ' + ncSaver.name + ' at ' + ng(ncNum) + ' a day.');
       },
-      go, bg, fg, fw, cur, v, sh, tabs, hasTabs: tabs.length > 0,
+      // ---- Finance: the period filter, the strip, and the overview ----------------------
+      finPeriods: [
+        ['this_week', 'This week'], ['last_week', 'Last week'], ['this_month', 'This month'],
+        ['last_month', 'Last month'], ['last_3_months', 'Last 3 months'],
+        ['this_year', 'This year'], ['last_year', 'Last year'], ['custom', 'Pick the dates\u2026'],
+      ].map(([v2, label]) => ({ v: v2, label })),
+      finPeriod: s.fin.period,
+      finPickPeriod: (e) => this.setState({ fin: { ...s.fin, period: e.target.value } }),
+      finCustom: s.fin.period === 'custom',
+      finFrom: s.fin.from, finTo: s.fin.to,
+      finOnFrom: (e) => this.setState({ fin: { ...s.fin, from: e.target.value } }),
+      finOnTo: (e) => this.setState({ fin: { ...s.fin, to: e.target.value } }),
+      finRange: fin.ready ? `${ZD.date(fin.range.from)} \u2013 ${ZD.date(fin.range.to)}` : '',
+      finCount: fin.ready ? `${fin.d.entries.toLocaleString('en-NG')} ${fin.d.entries === 1 ? 'entry' : 'entries'}` : '',
+      finBusy: s.finBusy, finReady: fin.ready, finError: s.finError,
+      finRetry: () => this.loadFinance(),
+
+      // The strip that has to move when money does. One set of figures, read by every screen
+      // in the section, so paying a salary cannot leave the cash where it was.
+      finStrip: [
+        { k: 'Office cash', v: fmoney(fin.d.officeCash), s: 'safe and bank', neg: fin.d.officeCash < 0 },
+        { k: 'Collector float', v: fmoney(fin.d.collectorFloat), s: 'rounds not yet handed in', neg: false },
+        { k: 'Spent this period', v: fin.ready ? '\u2212' + ng(fin.d.spent) : '\u2014', s: 'what has gone out', neg: fin.ready && fin.d.spent > 0 },
+        { k: 'Profit this period', v: fmoney(fin.d.profit), s: fin.ready ? ng(fin.d.earned) + ' earned, less what was spent' : '', neg: fin.d.profit < 0 },
+      ],
+
+      finBands: !fin.ready ? [] : [
+        { title: 'What the co-op earned', note: 'Against the same length of time before it.', figs: [
+          { k: 'Day kept on cards', v: ng(fin.d.byKind.commission ? fin.d.byKind.commission.amount : 0),
+            s: (fin.d.byKind.commission ? fin.d.byKind.commission.count : 0) + ' cards completed', dir: 'flat' },
+          { k: 'Interest charged on loans', v: ng(fin.d.byKind.interest ? fin.d.byKind.interest.amount : 0),
+            s: (fin.d.byKind.interest ? fin.d.byKind.interest.count : 0) + ' loans given out', dir: 'flat' },
+          { k: 'Spent', v: '\u2212' + ng(fin.d.spent), ...against(fin.d.spent, fin.d.before.spent), neg: true },
+          { k: 'Profit', v: ng(fin.d.profit), ...against(fin.d.profit, fin.d.before.profit), lead: true, neg: fin.d.profit < 0 },
+        ] },
+        { title: 'Where the money is', note: 'As things stand now, not just for this period.', figs: [
+          { k: 'Held for savers', v: ng(fin.d.heldForSavers), s: 'on running cards \u2014 never the co-op\u2019s', dir: 'flat' },
+          { k: 'Loans still owed to us', v: ng(fin.d.loansOutstanding), s: 'principal and interest together', dir: 'flat' },
+          { k: 'Collector float', v: ng(fin.d.collectorFloat), s: 'in pockets, not yet handed in', dir: 'flat' },
+          { k: 'Office cash', v: ng(fin.d.officeCash), s: 'safe and bank', dir: 'flat', neg: fin.d.officeCash < 0 },
+        ] },
+        { title: 'What actually moved', note: 'Only money that changed hands. The day kept and a hand-in move none.', figs: [
+          { k: 'Cash in', v: ng(fin.d.cashIn), ...against(fin.d.cashIn, fin.d.before.cashIn) },
+          { k: 'Cash out', v: ng(fin.d.cashOut), ...against(fin.d.cashOut, fin.d.before.cashOut) },
+          { k: 'Net', v: ng(fin.d.net), ...against(fin.d.net, fin.d.before.net), lead: true, neg: fin.d.net < 0 },
+        ] },
+      ],
+
+      finKinds: !fin.ready ? [] : Object.entries(fin.d.byKind)
+        .map(([k, row]) => ({ k, label: FIN_LABELS[k] || k, count: String(row.count), amount: ng(row.amount) }))
+        .sort((a, b) => Number(b.count) - Number(a.count)),
+      finHasKinds: fin.ready && Object.keys(fin.d.byKind).length > 0,
+      finNote: FIN_NOTE,
+
+      // ---- what the co-op spends --------------------------------------------------------
+      ...(() => {
+        const sp = fin.spend;
+        const form = s.spendForm;
+        const rows = (sp ? sp.expenses : []).filter((e) => s.spendCat === 'all' || e.category === s.spendCat);
+        const amount = Number(String(form.amount).replace(/\D/g, '')) || 0;
+        const counts = {};
+        (sp ? sp.expenses : []).forEach((e) => { if (!e.voided) counts[e.category] = (counts[e.category] || 0) + 1; });
+        const most = sp && sp.by_category.length ? sp.by_category[0].amount : 0;
+        const set = (patch) => this.setState({ spendForm: { ...form, ...patch } });
+        return {
+          spendReady: !!sp,
+          spendRows: rows.map((e) => ({
+            when: ZD.date(e.spent_at),
+            ref: e.reference,
+            // A voided row says so in the category slot, the way the ledger reads "Declined"
+            // rather than still naming what the posting was for — the thing that matters
+            // once it is voided is that it no longer counts.
+            cat: e.voided ? 'Voided' : e.category_name,
+            payee: e.voided ? e.note || e.payee || '\u2014' : (e.payee || '\u2014'),
+            // Whichever of the two was given; both are optional and both feed the per-market figures.
+            tag: e.voided ? '\u2014' : (e.staff || e.market || '\u2014'),
+            amount: e.voided ? '\u2014' : ng(e.amount),
+            method: e.voided ? '\u2014' : (e.method === 'transfer' ? 'Transfer' : 'Cash'),
+            voided: e.voided,
+            ...(() => { const [b, f] = pill(e.voided ? 'dormant' : 'approved'); return { sBg: b, sFg: f }; })(),
+            ...rowMenu('ex' + e.id, e.reference, e.voided
+              ? [['Already voided', {}, 'n', 'check', null]]
+              : [['Void this expense', {}, 'r', 'x', () => this.voidExpense(e.id, e.reference)]]),
+          })),
+          spendCount: sp ? `${sp.count} ${sp.count === 1 ? 'expense' : 'expenses'} in this period` : '',
+          spendTotal: sp ? ng(sp.total) : '',
+          spendEmpty: !!sp && sp.expenses.length === 0,
+          spendChips: [{ k: 'all', label: 'All', count: String((sp ? sp.expenses : []).length) }]
+            .concat(Object.keys(counts).sort().map((k) => ({ k, label: SPEND_LABELS[k] || k, count: String(counts[k]) })))
+            .map((c) => ({ ...c, on: s.spendCat === c.k, off: s.spendCat !== c.k,
+              pick: () => this.setState({ spendCat: c.k }) })),
+          spendBars: sp ? sp.by_category.map((c) => ({ label: c.label, amount: ng(c.amount),
+            width: (most ? Math.max(3, Math.round((c.amount / most) * 100)) : 0) + '%' })) : [],
+          spendToast: s.spendToast,
+
+          // the form
+          spCats: SPEND_CATS.map(([k, label]) => ({ v: k, label })),
+          spCat: form.category, spOnCat: (e) => set({ category: e.target.value }),
+          spAmount: form.amount, spOnAmount: (e) => set({ amount: e.target.value.replace(/\D/g, '') }),
+          spAmountNote: amount > 0 ? ng(amount) : 'Whole naira',
+          spDate: form.spentAt || ZD.today(), spOnDate: (e) => set({ spentAt: e.target.value }),
+          spMethod: form.method, spOnMethod: (e) => set({ method: e.target.value }),
+          spMethods: [{ v: 'cash', label: 'Cash' }, { v: 'transfer', label: 'Transfer' }],
+          spPayee: form.payee, spOnPayee: (e) => set({ payee: e.target.value }),
+          spNote: form.note, spOnNote: (e) => set({ note: e.target.value }),
+          spMarket: form.marketId, spOnMarket: (e) => set({ marketId: e.target.value }),
+          spMarkets: [{ v: '', label: '\u2014 none \u2014' }].concat((s.api.markets || []).map((m) => ({ v: String(m.id), label: m.name }))),
+          spStaff: form.staffId, spOnStaff: (e) => set({ staffId: e.target.value }),
+          spStaffList: [{ v: '', label: '\u2014 none \u2014' }].concat(staffAll.map((x) => ({ v: String(x.id), label: x.name }))),
+          spCanSave: amount > 0 && !s.busy,
+          spSaving: s.busy === 'spend',
+          spSave: () => this.recordExpense(),
+        };
+      })(),
+
+      // ---- the payroll: who is paid what, and who has been paid this month --------------
+      ...(() => {
+        const pr = s.payroll;
+        const ready = !!pr;
+        const rows = ready ? pr.rows : [];
+        const due = rows.filter((r) => !r.paid);
+        const dueTotal = due.reduce((a, r) => a + r.monthly_salary, 0);
+        const monthLabel = (m) => new Date(m + '-02').toLocaleDateString('en-NG', { month: 'long', year: 'numeric' });
+        // The last 6 months, newest first, so the office can look back at what was paid.
+        const months = Array.from({ length: 6 }, (_, i) => {
+          const d = new Date(s.payMonth + '-02'); d.setMonth(d.getMonth() - i);
+          const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+          return { v: key, label: monthLabel(key) };
+        });
+        if (!months.find((m) => m.v === s.payMonth)) months.unshift({ v: s.payMonth, label: monthLabel(s.payMonth) });
+        const add = s.addStaff;
+        const addAmount = Number(String(add.amount).replace(/\D/g, '')) || 0;
+        return {
+          payReady: ready,
+          payBusyLoad: s.payBusy,
+          payMonthValue: s.payMonth,
+          payMonthLabel: monthLabel(s.payMonth),
+          payMonths: months,
+          payOnMonth: (e) => this.setState({ payMonth: e.target.value }),
+          payToast: s.payToast,
+          payRows: rows.map((r) => ({
+            name: r.name,
+            role: roleLabel[r.role] || r.role,
+            market: r.market || '\u2014',
+            monthly: ng(r.monthly_salary),
+            paid: r.paid,
+            paidLabel: r.paid ? ('Paid ' + ZD.date(r.paid_at)) : 'Not yet paid',
+            amountPaid: r.paid ? ng(r.amount_paid) : '\u2014',
+            ref: r.paid ? r.reference : '\u2014',
+            payLabel: 'Pay ' + ng(r.monthly_salary),
+            busy: s.busy === 'pay' + r.id,
+            canPay: !r.paid && !s.busy,
+            pay: () => this.paySalary(r.id),
+            ...(() => { const [b, f] = pill(r.paid ? 'approved' : 'pending'); return { sBg: b, sFg: f }; })(),
+          })),
+          payCount: ready ? (rows.length + ' staff on the payroll') : '',
+          payGrandTotal: ready ? ng(rows.reduce((a, r) => a + r.monthly_salary, 0)) : '',
+          payState: ready ? ((rows.length - due.length) + ' paid \u00b7 ' + due.length + ' waiting') : '',
+          payPaidTotal: ready ? ng(rows.reduce((a, r) => a + (r.paid ? r.amount_paid : 0), 0)) : '',
+          payAllLabel: due.length === 0 ? 'Everyone is paid for ' + monthLabel(s.payMonth)
+            : 'Pay everyone not yet paid \u00b7 ' + ng(dueTotal),
+          payAllDisabled: !ready || due.length === 0 || !!s.busy,
+          payAllBusy: s.busy === 'payall',
+          payAll: () => this.payAllDue(),
+          payEmpty: ready && rows.length === 0,
+
+          // put someone on the payroll
+          benchEmpty: ready && pr.offPayroll.length === 0,
+          benchList: ready ? [{ v: '', label: '\u2014 pick someone \u2014' }].concat(
+            pr.offPayroll.map((p) => ({ v: String(p.id), label: p.name + ' \u00b7 ' + (roleLabel[p.role] || p.role) }))) : [],
+          addStaffId: add.staffId, addOnStaffId: (e) => this.setState({ addStaff: { ...add, staffId: e.target.value } }),
+          addAmount: add.amount, addOnAmount: (e) => this.setState({ addStaff: { ...add, amount: e.target.value.replace(/\D/g, '') } }),
+          addCanSave: ready && pr.offPayroll.length > 0 && !!add.staffId && addAmount > 0 && !s.busy,
+          addSaving: s.busy === 'addstaff',
+          addSave: () => this.addToPayroll(),
+        };
+      })(),
+
+      // ---- the cash book: one row a day, each opening where the last one closed ---------
+      ...(() => {
+        const cb = s.cashBook;
+        const days = cb ? cb.days : [];
+        return {
+          cashBookReady: !!cb,
+          cashBookBusy: s.cashBookBusy,
+          cashBookEmpty: !!cb && days.length === 0,
+          cashBookRows: days.map((d) => ({
+            day: ZD.date(d.day),
+            opening: ng(d.opening),
+            in: ng(d.in),
+            out: ng(d.out),
+            closing: ng(d.closing),
+            entries: String(d.entries),
+          })),
+          cashBookIn: cb ? ng(days.reduce((a, d) => a + d.in, 0)) : '',
+          cashBookOut: cb ? ng(days.reduce((a, d) => a + d.out, 0)) : '',
+          cashBookClosing: cb ? ng(cb.closing) : '',
+          cashBookNote: 'Each day opens where the one before it closed. The last row is the figure to check against what is actually in the safe right now.',
+        };
+      })(),
+
+      // ---- reconciliation: what a collector marked beside what they handed in -----------
+      ...(() => {
+        const rc = s.recon;
+        const rounds = rc ? rc.rounds : [];
+        const STATUS_LABEL = { confirmed: 'Confirmed', short: 'Short', disputed: 'Disputed', pending: 'Awaiting confirmation', not_handed_in: 'Not handed in' };
+        const STATUS_TONE = { confirmed: 'approved', short: 'flagged', disputed: 'declined', pending: 'pending', not_handed_in: 'pending' };
+        const short = rounds.filter((r) => r.status === 'short' || r.status === 'disputed' || r.status === 'not_handed_in');
+        return {
+          reconReady: !!rc,
+          reconBusy: s.reconBusy,
+          reconEmpty: !!rc && rounds.length === 0,
+          reconRows: rounds.map((r) => {
+            const [b, f] = pill(STATUS_TONE[r.status] || 'dormant');
+            return {
+              collector: r.collector || '—',
+              market: r.market || '—',
+              day: ZD.date(r.day),
+              collected: ng(r.collected),
+              handedIn: r.handedIn === null ? '—' : ng(r.handedIn),
+              difference: r.difference === 0 ? '—' : ng(r.difference),
+              short: r.difference < 0,
+              status: STATUS_LABEL[r.status] || r.status,
+              sBg: b, sFg: f,
+            };
+          }),
+          reconCount: rc ? (rounds.length + (rounds.length === 1 ? ' round' : ' rounds') + ' in this period') : '',
+          reconCollected: rc ? ng(rounds.reduce((a, r) => a + r.collected, 0)) : '',
+          reconHanded: rc ? ng(rounds.reduce((a, r) => a + (r.handedIn || 0), 0)) : '',
+          reconShortTotal: rc ? ng(short.reduce((a, r) => a + Math.abs(Math.min(0, r.difference)), 0)) : '',
+          reconShortCount: short.length,
+          reconHasShort: short.length > 0,
+          reconNote: 'Both halves already exist — what a collector marked, and what they handed in. A difference that is not zero is the thing to ask about the same day, not at month end.',
+        };
+      })(),
+
+      // ---- the stream: every money event in the period, newest first ---------------------
+      ...(() => {
+        const st = s.stream;
+        const all = st ? st.entries : [];
+        // Filtering is in the browser: the page is already here, and a round trip to narrow
+        // a hundred rows would be slower than the eye.
+        const rows = all.filter((e) => (s.streamKind === 'all' || e.kind === s.streamKind)
+          && (s.streamWho === 'all' || String(e.staffId) === s.streamWho));
+        const counts = {};
+        all.forEach((e) => { counts[e.kind] = (counts[e.kind] || 0) + 1; });
+        const whoNames = {};
+        all.forEach((e) => { if (e.staffId !== null && e.staff) whoNames[e.staffId] = e.staff; });
+        return {
+          streamReady: !!st,
+          streamBusy: s.streamBusy,
+          streamRows: rows.map((e) => ({
+            when: ZD.date(e.at) + ', ' + e.at.slice(11, 16),
+            ref: e.reference || '\u2014',
+            kind: FIN_LABELS[e.kind] || e.kind,
+            who: e.party || '\u2014',
+            staff: e.staff || '\u2014',
+            // Only cash moves the balance. The day kept and a hand-in show a dash on purpose:
+            // counting either as money in would count the same naira twice.
+            inAmt: e.cash > 0 ? ng(e.cash) : '\u2014',
+            outAmt: e.cash < 0 ? ng(-e.cash) : '\u2014',
+            isIn: e.cash > 0, isOut: e.cash < 0,
+            balance: ng(e.balance),
+            status: e.status,
+            ...(() => { const [b, f] = pill(STREAM_PILL[e.kind] || 'dormant'); return { sBg: b, sFg: f }; })(),
+          })),
+          streamChips: [['all', 'All', all.length]].concat(
+            Object.keys(counts).sort((a, b) => counts[b] - counts[a])
+              .map((k) => [k, FIN_LABELS[k] || k, counts[k]]))
+            .map(([k, label, n]) => ({ k, label, count: String(n),
+              on: s.streamKind === k, off: s.streamKind !== k,
+              pick: () => this.setState({ streamKind: k }) })),
+          streamWho: s.streamWho,
+          streamWhoList: [{ v: 'all', label: 'Everyone' }].concat(
+            Object.keys(whoNames).sort((a, b) => whoNames[a].localeCompare(whoNames[b]))
+              .map((id) => ({ v: id, label: whoNames[id] }))),
+          streamPickWho: (e) => this.setState({ streamWho: e.target.value }),
+          streamShowing: st ? (rows.length === all.length
+            ? `${all.length} of ${st.total.toLocaleString('en-NG')} entries`
+            : `${rows.length} of ${all.length} on this page \u00b7 ${st.total.toLocaleString('en-NG')} in the period`) : '',
+          streamIn: st ? ng(st.totals.cashIn) : '',
+          streamOut: st ? ng(st.totals.cashOut) : '',
+          streamNet: st ? ng(st.totals.net) : '',
+          streamPage: st ? `Page ${st.page} of ${st.pages}` : '',
+          streamBack: st && st.page > 1 ? () => this.loadStream(st.page - 1) : null,
+          streamNext: st && st.page < st.pages ? () => this.loadStream(st.page + 1) : null,
+          streamHasBack: !!(st && st.page > 1),
+          streamHasNext: !!(st && st.page < st.pages),
+          streamEmpty: !!st && all.length === 0,
+          // A plain link, not a fetch: the session cookie goes with it and a GET needs no
+          // CSRF token, so the browser downloads the file itself.
+          streamCsv: '/api/finance/export?' + new URLSearchParams(this.finQuery()).toString(),
+          streamNote: FIN_NOTE,
+        };
+      })(),
+
+      go, bg, fg, fw, cur, v, sh,
       hub: hubs[sec] || [], hubIntro: intros[sec] ? { title: intros[sec][0], sub: intros[sec][1] } : { title: '', sub: '' },
       signOut: () => ZD.logout(),
       // Drawer visibility only — the structural classes stay static in the markup and the
@@ -1678,31 +2172,37 @@ export default createView(Component, (v) => (
 <path d="M16 14.2a5 5 0 0 1 5.5 5.3"></path></svg>
 {"Users"}
 <span className="zd-he102441">{`${S(v.activeCustomers)}`}</span>
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openPeople) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsPeople).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openPeople) ? (<><div className="zd-adm-subnav">{L(v.subsPeople).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
 <button type="button" onClick={E(v.go?.cards)} aria-current={A(v.cur?.cards)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.cards)}; color: ${S(v.fg?.cards)}; font-weight: ${S(v.fw?.cards)}; box-shadow: ${S(v.sh?.cards)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path><path d="M6.5 14.5h3M12.5 14.5h2"></path></svg>{"Cards"}<span className="zd-he102441">{`${S(v.cardRunning)}`}</span></button>
 <button type="button" onClick={E(v.go?.tx)} aria-current={A(v.cur?.tx)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.tx)}; box-shadow: ${S(v.sh?.tx)}; color: ${S(v.fg?.tx)}; font-weight: ${S(v.fw?.tx)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 3l4 4-4 4"></path>
 <path d="M3 7h18M7 21l-4-4 4-4"></path>
 <path d="M21 17H3"></path></svg>
 {"Transactions"}
 <span className="zd-he82428e">{`${S(v.pendingCount)}`}</span>
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openTx) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsTx).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openTx) ? (<><div className="zd-adm-subnav">{L(v.subsTx).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+{T(v.isSuper) ? (<><button type="button" onClick={E(v.go?.finance)} aria-current={A(v.cur?.finance)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.finance)}; box-shadow: ${S(v.sh?.finance)}; color: ${S(v.fg?.finance)}; font-weight: ${S(v.fw?.finance)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v14.5"></path>
+<path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19"></path>
+<path d="M8 7h7M8 11h7M8 15h4"></path></svg>
+{"Finance"}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openFinance) ? (<><div className="zd-adm-subnav">{L(v.subsFinance).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}</>) : null}
 <button type="button" onClick={E(v.go?.credit)} aria-current={A(v.cur?.credit)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.credit)}; box-shadow: ${S(v.sh?.credit)}; color: ${S(v.fg?.credit)}; font-weight: ${S(v.fw?.credit)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle>
 <path d="M12 6v4M3 21v-3l4-2h5l3 2h4a2 2 0 0 1 2 2v1"></path></svg>
 {"Loans"}
 <span className="zd-h6b490c1">{`${S(v.loanReqCount)}`}</span>
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openCredit) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsCredit).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openCredit) ? (<><div className="zd-adm-subnav">{L(v.subsCredit).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
 <button type="button" onClick={E(v.go?.comm)} aria-current={A(v.cur?.comm)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.comm)}; box-shadow: ${S(v.sh?.comm)}; color: ${S(v.fg?.comm)}; font-weight: ${S(v.fw?.comm)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"></path></svg>
 {"Communication"}
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openComm) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsComm).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openComm) ? (<><div className="zd-adm-subnav">{L(v.subsComm).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
 {T(v.isSuper) ? (<><button type="button" onClick={E(v.go?.settings)} aria-current={A(v.cur?.settings)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.settings)}; box-shadow: ${S(v.sh?.settings)}; color: ${S(v.fg?.settings)}; font-weight: ${S(v.fw?.settings)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle>
 <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg>
 {"Settings"}
-<svg className="zd-adm-chev zd-only-narrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-{T(v.openSettings) ? (<><div className="zd-adm-subnav zd-only-narrow">{L(v.subsSettings).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}</>) : null}</nav>
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openSettings) ? (<><div className="zd-adm-subnav">{L(v.subsSettings).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}</>) : null}</nav>
 <div className="zd-h869f816"></div>
 <button className="zd-h3a13667" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"></path></svg>
@@ -1746,9 +2246,7 @@ export default createView(Component, (v) => (
 <span className="zd-hdc519df">{L(v.banner?.chips).map((_c, $index) => (<Fragment key={$index}><span className="zd-h5083bcb"><span className="zd-serif zd-h359600c">{`${S(_c?.v)}`}</span>
 <span className="zd-hf6b8723">{`${S(_c?.l)}`}</span></span></Fragment>))}</span></div></div></>) : null}
 {" "}
-{T(v.hasTabs) ? (<><div className="zd-hc909414 zd-only-wide" role="tablist" aria-label="Section">{L(v.tabs).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-h11d8e4b" type="button" role="tab" aria-selected="true" onClick={E(_t?.pick)}>{`${S(_t?.label)}`}</button></>) : null}
-{" "}
-{T(_t?.off) ? (<><button className="zd-he96b8c7" type="button" role="tab" aria-selected="false" onClick={E(_t?.pick)}>{`${S(_t?.label)}`}</button></>) : null}</Fragment>))}</div></>) : null}
+
 {" "}
 {T(v.v?.overview) ? (<><div className="zd-h4fdf40a"><div className="zd-hd42f857"><img src={A(v.banner?.img)} alt={A(v.banner?.alt)} style={css(`position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: ${S(v.banner?.pos)}`)} />
 <div className="zd-h62df04b"></div>
@@ -2569,6 +3067,239 @@ export default createView(Component, (v) => (
 {T(_q?.done) ? (<><span className="zd-h062abd0">{"Verified"}</span></>) : null}</div></Fragment>))}</aside></div></div></>) : null}
 {" "}
 {" "}
+{T(v.v?.stream) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"Every naira that moved"}</h1>
+<span className="zd-ha5e900e">{"One row per money event, newest first, with the cash balance it left behind."}</span></div>
+<a className="zd-fin-csv" href={A(v.streamCsv)} download="">{"\u2193 Export CSV"}</a></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-s">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-s" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<label className="zd-fin-lbl" htmlFor="fin-who">{"Done by"}</label>
+<select className="zd-fin-pick" id="fin-who" value={V(v.streamWho)} onChange={E(v.streamPickWho)}>{L(v.streamWhoList).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+<div className="zd-adm-chiprow">{L(v.streamChips).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hb9933db" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-h159f3ed">{`${S(_t?.count)}`}</span></button></>) : null}
+{" "}
+{T(_t?.off) ? (<><button className="zd-he83770c" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-hafa527d">{`${S(_t?.count)}`}</span></button></>) : null}</Fragment>))}</div>
+{T(v.streamBusy) ? (<><p className="zd-fin-wait">{"Reading the books\u2026"}</p></>) : null}
+{T(v.streamEmpty) ? (<><div className="zd-fin-none">{"Nothing moved in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"WHEN"}</th>
+<th className="zd-th">{"REFERENCE"}</th>
+<th className="zd-th">{"TYPE"}</th>
+<th className="zd-th">{"WHO"}</th>
+<th className="zd-th">{"STAFF"}</th>
+<th className="zd-th-right">{"IN"}</th>
+<th className="zd-th-right">{"OUT"}</th>
+<th className="zd-th-right">{"BALANCE"}</th></tr></thead>
+<tbody>{L(v.streamRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="WHEN">{`${S(_r?.when)}`}</td>
+<td className="zd-h24c5bdb" data-l="REFERENCE">{`${S(_r?.ref)}`}</td>
+<td className="zd-td" data-l="TYPE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.kind)}`}</span></td>
+<td className="zd-h1dd1a4e" data-l="WHO">{`${S(_r?.who)}`}</td>
+<td className="zd-h6c912f5" data-l="STAFF">{`${S(_r?.staff)}`}</td>
+<td data-fig="" className={A(_r?.isIn ? 'zd-h2eda27d zd-fin-in' : 'zd-h2eda27d')} data-l="IN">{`${S(_r?.inAmt)}`}</td>
+<td data-fig="" className={A(_r?.isOut ? 'zd-h2eda27d zd-fin-out' : 'zd-h2eda27d')} data-l="OUT">{`${S(_r?.outAmt)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="BALANCE">{`${S(_r?.balance)}`}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.streamShowing)}`}</span>
+<span className="zd-fw-700">{`In ${S(v.streamIn)} \u00b7 Out ${S(v.streamOut)} \u00b7 Net ${S(v.streamNet)}`}</span></div>
+<div className="zd-fin-pager"><button className="zd-fin-page" type="button" onClick={E(v.streamBack)} disabled={B(!v.streamHasBack)}>{"\u2190 Newer"}</button>
+<span className="zd-fin-cap">{`${S(v.streamPage)}`}</span>
+<button className="zd-fin-page" type="button" onClick={E(v.streamNext)} disabled={B(!v.streamHasNext)}>{"Older \u2192"}</button></div>
+<p className="zd-books-foot">{`${S(v.streamNote)}`}</p></div></>) : null}
+{T(v.v?.books) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"The books"}</h1>
+<span className="zd-ha5e900e">{"What the co-op earned, where the money is, and what actually moved."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span>
+<span className="zd-fin-cap">{`${S(v.finCount)}`}</span></div>
+{T(v.finError) ? (<><div className="zd-h029b413" role="alert">{`${S(v.finError)} `}
+<button className="zd-fin-retry" type="button" onClick={E(v.finRetry)}>{"Try again"}</button></div></>) : null}
+<section className="zd-fin-strip" aria-label="Where the money stands">{L(v.finStrip).map((_c, $index) => (<Fragment key={$index}><div className="zd-fin-cell"><span className="zd-fin-k">{`${S(_c?.k)}`}</span>
+<span className={A(_c?.neg ? 'zd-fin-v zd-fin-neg' : 'zd-fin-v')}>{`${S(_c?.v)}`}</span>
+<span className="zd-fin-s">{`${S(_c?.s)}`}</span></div></Fragment>))}</section>
+{T(v.finBusy) ? (<><p className="zd-fin-wait">{"Reading the books\u2026"}</p></>) : null}
+{L(v.finBands).map((_b, $index) => (<Fragment key={$index}><div className="zd-fin-band"><div className="zd-fin-bandh"><h3>{`${S(_b?.title)}`}</h3>
+<span>{`${S(_b?.note)}`}</span></div>
+<div className="zd-fin-figs">{L(_b?.figs).map((_f, $index) => (<Fragment key={$index}><div className={A(_f?.lead ? 'zd-fin-fig zd-fin-lead' : 'zd-fin-fig')}><span className="zd-fin-figk">{`${S(_f?.k)}`}</span>
+<span className={A(_f?.neg ? 'zd-fin-figv zd-fin-neg' : 'zd-fin-figv')}>{`${S(_f?.v)}`}</span>
+<span className={A('zd-fin-figs2 zd-fin-' + S(_f?.dir || 'flat'))}>{`${S(_f?.note || _f?.s || '')}`}</span></div></Fragment>))}</div></div></Fragment>))}
+{T(v.finHasKinds) ? (<><div className="zd-fin-band"><div className="zd-fin-bandh"><h3>{"Everything that happened"}</h3>
+<span>{"Every kind of entry in this period, and how many of each."}</span></div>
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"KIND"}</th>
+<th className="zd-th-right">{"HOW MANY"}</th>
+<th className="zd-th-right">{"TOTAL"}</th></tr></thead>
+<tbody>{L(v.finKinds).map((_k, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="KIND">{`${S(_k?.label)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="HOW MANY">{`${S(_k?.count)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="TOTAL">{`${S(_k?.amount)}`}</td></tr></Fragment>))}</tbody></table></div>
+<p className="zd-books-foot">{`${S(v.finNote)}`}</p></div></>) : null}</div></>) : null}
+{T(v.v?.spend) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"What the co-op spends"}</h1>
+<span className="zd-ha5e900e">{"Record what goes out, so profit means something and a market's own cost is visible."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-sp">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-sp" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+<div className="zd-fin-record"><h3>{"Record an expense"}</h3>
+<p className="zd-fin-s">{"Market and staff are optional \u2014 they are what make the per-market and per-collector figures possible."}</p>
+<div className="zd-fin-form">
+<label className="zd-hd25955b">{"Category"}
+<select className="zd-hb4ff84c" value={V(v.spCat)} onChange={E(v.spOnCat)}>{L(v.spCats).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Amount"}
+<input className="zd-hb4ff84c" type="text" inputMode="numeric" placeholder="0" value={V(v.spAmount)} onChange={E(v.spOnAmount)} /></label>
+<label className="zd-hd25955b">{"Date paid"}
+<input className="zd-hb4ff84c" type="date" value={V(v.spDate)} onChange={E(v.spOnDate)} /></label>
+<label className="zd-hd25955b">{"Paid how"}
+<select className="zd-hb4ff84c" value={V(v.spMethod)} onChange={E(v.spOnMethod)}>{L(v.spMethods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Paid to"}
+<input className="zd-hb4ff84c" type="text" value={V(v.spPayee)} onChange={E(v.spOnPayee)} /></label>
+<label className="zd-hd25955b">{"Market "}
+<span className="zd-ha184580">{"(optional)"}</span>
+<select className="zd-hb4ff84c" value={V(v.spMarket)} onChange={E(v.spOnMarket)}>{L(v.spMarkets).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Staff member "}
+<span className="zd-ha184580">{"(optional)"}</span>
+<select className="zd-hb4ff84c" value={V(v.spStaff)} onChange={E(v.spOnStaff)}>{L(v.spStaffList).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b zd-fin-wide">{"Note "}
+<span className="zd-ha184580">{"(optional)"}</span>
+<input className="zd-hb4ff84c" type="text" value={V(v.spNote)} onChange={E(v.spOnNote)} /></label></div>
+<div className="zd-fin-formfoot"><span className="zd-fin-s">{"A reference is generated \u00b7 recorded against you \u00b7 never deleted, only voided"}</span>
+<button className="zd-h7978d49" type="button" disabled={B(!v.spCanSave)} onClick={E(v.spSave)}>{T(v.spSaving) ? "Recording\u2026" : "Record it"}</button></div></div>
+{T(v.spendToast) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.spendToast)}`}</span></div></>) : null}
+<div className="zd-adm-chiprow">{L(v.spendChips).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hb9933db" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-h159f3ed">{`${S(_t?.count)}`}</span></button></>) : null}
+{" "}
+{T(_t?.off) ? (<><button className="zd-he83770c" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-hafa527d">{`${S(_t?.count)}`}</span></button></>) : null}</Fragment>))}</div>
+{T(v.spendEmpty) ? (<><div className="zd-fin-none">{"No expenses recorded in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"DATE"}</th>
+<th className="zd-th">{"REFERENCE"}</th>
+<th className="zd-th">{"CATEGORY"}</th>
+<th className="zd-th">{"PAID TO"}</th>
+<th className="zd-th">{"MARKET / STAFF"}</th>
+<th className="zd-th-right">{"AMOUNT"}</th>
+<th className="zd-th">{"METHOD"}</th>
+<th className="zd-hfffd6c0"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
+<tbody>{L(v.spendRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="DATE">{`${S(_r?.when)}`}</td>
+<td className="zd-h24c5bdb" data-l="REFERENCE">{`${S(_r?.ref)}`}</td>
+<td className="zd-td" data-l="CATEGORY"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.cat)}`}</span></td>
+<td className="zd-h1dd1a4e" data-l="PAID TO">{`${S(_r?.payee)}`}</td>
+<td className="zd-h6c912f5" data-l="MARKET / STAFF">{`${S(_r?.tag)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="AMOUNT">{`${S(_r?.amount)}`}</td>
+<td className="zd-h6c912f5" data-l="METHOD">{`${S(_r?.method)}`}</td>
+<td className="zd-hfffd6c0"><button className="zd-hb594dc7" type="button" aria-label={A(_r?.menuLabel)} aria-expanded={A(_r?.expanded)} onClick={E(_r?.toggle)}>{"\u22ef"}</button>
+{T(_r?.menuOpen) ? (<><div className="zd-h34eab25" role="menu">{L(_r?.acts).map((_a, $index) => (<Fragment key={$index}><button type="button" role="menuitem" onClick={E(_a?.fn)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: ${S(_a?.fg)}; padding: 10px 12px; width: 100%; text-align: left; border-radius: 10px; white-space: nowrap`)}>{`${S(_a?.label)}`}</button></Fragment>))}
+<div className="zd-h10f0292"></div>
+<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.spendCount)}`}</span>
+<span className="zd-fw-700">{`Total ${S(v.spendTotal)}`}</span></div>
+{T(v.spendReady) ? (<><div className="zd-fin-band"><div className="zd-fin-bandh"><h3>{"Where it went this period"}</h3>
+<span>{`${S(v.spendTotal)} in all.`}</span></div>
+<dl className="zd-books-rows">{L(v.spendBars).map((_b, $index) => (<Fragment key={$index}><div className="zd-books-row"><dt><span className="zd-books-l">{`${S(_b?.label)}`}</span>
+<div className="zd-fin-meter"><i style={css(`width: ${S(_b?.width)}`)}></i></div></dt>
+<dd className="zd-books-v">{`${S(_b?.amount)}`}</dd></div></Fragment>))}</dl></div></>) : null}</div></>) : null}
+{T(v.v?.payroll) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"The payroll"}</h1>
+<span className="zd-ha5e900e">{"Who is paid what, and which months have been paid."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="pay-month">{"Month"}</label>
+<select className="zd-fin-pick" id="pay-month" value={V(v.payMonthValue)} onChange={E(v.payOnMonth)}>{L(v.payMonths).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+<button className="zd-h7978d49 zd-fin-payall" type="button" disabled={B(v.payAllDisabled)} onClick={E(v.payAll)}>{T(v.payAllBusy) ? "Paying\u2026" : S(v.payAllLabel)}</button></div>
+{T(v.payToast) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.payToast)}`}</span></div></>) : null}
+{T(v.payEmpty) ? (<><div className="zd-fin-none">{"Nobody is on the payroll yet \u2014 add someone below."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"STAFF"}</th>
+<th className="zd-th">{"ROLE"}</th>
+<th className="zd-th">{"MARKET"}</th>
+<th className="zd-th-right">{"MONTHLY"}</th>
+<th className="zd-th">{"THIS MONTH"}</th>
+<th className="zd-th">{"REFERENCE"}</th>
+<th className="zd-th-right">{"PAID"}</th></tr></thead>
+<tbody>{L(v.payRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-h1dd1a4e" data-l="STAFF">{`${S(_r?.name)}`}</td>
+<td className="zd-h6c912f5" data-l="ROLE">{`${S(_r?.role)}`}</td>
+<td className="zd-h6c912f5" data-l="MARKET">{`${S(_r?.market)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="MONTHLY">{`${S(_r?.monthly)}`}</td>
+<td className="zd-td" data-l="THIS MONTH"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.paidLabel)}`}</span></td>
+<td className="zd-h24c5bdb" data-l="REFERENCE">{`${S(_r?.ref)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="PAID">{T(_r?.paid) ? (<><span>{"\u2713"}</span></>) : (<><button className="zd-fin-page" type="button" disabled={B(!_r?.canPay)} onClick={E(_r?.pay)}>{T(_r?.busy) ? "Paying\u2026" : S(_r?.payLabel)}</button></>)}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.payCount)} \u00b7 ${S(v.payState)}`}</span>
+<span className="zd-fw-700">{`${S(v.payGrandTotal)} a month \u00b7 ${S(v.payPaidTotal)} paid for ${S(v.payMonthLabel)}`}</span></div>
+
+<div className="zd-fin-record"><h3>{"Put someone on the payroll"}</h3>
+<p className="zd-fin-s">{"Anyone on staff who is not already here. The monthly figure lives on their staff record, so it only has to be set once."}</p>
+{T(v.benchEmpty) ? (<><p className="zd-fin-s">{"Everyone on staff is already on the payroll."}</p></>) : (<><div className="zd-fin-form">
+<label className="zd-hd25955b">{"Staff member"}
+<select className="zd-hb4ff84c" value={V(v.addStaffId)} onChange={E(v.addOnStaffId)}>{L(v.benchList).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Monthly salary"}
+<input className="zd-hb4ff84c" type="text" inputMode="numeric" placeholder="0" value={V(v.addAmount)} onChange={E(v.addOnAmount)} /></label></div>
+<div className="zd-fin-formfoot"><span className="zd-fin-s">{"Applies from next month\u2019s payroll onward."}</span>
+<button className="zd-h7978d49" type="button" disabled={B(!v.addCanSave)} onClick={E(v.addSave)}>{T(v.addSaving) ? "Adding\u2026" : "Add to payroll"}</button></div></>)}</div>
+
+<div className="zd-fin-figs"><div className="zd-fin-fig"><span className="zd-fin-figk">{"What paying actually does"}</span>
+<span className="zd-fin-s">{"Writes an ordinary expense, category Salaries, with that person\u2019s name on it \u2014 so it already appears in the stream and already counts against their market, with no special case needed."}</span></div>
+<div className="zd-fin-fig"><span className="zd-fin-figk">{"Changing a salary"}</span>
+<span className="zd-fin-s">{"Applies to the next payroll run. A month already paid keeps the figure it was paid at."}</span></div>
+<div className="zd-fin-fig"><span className="zd-fin-figk">{"Paying twice by mistake"}</span>
+<span className="zd-fin-s">{"Refused \u2014 one payment per person, per month. The record itself is the guard."}</span></div></div></div></>) : null}
+{T(v.v?.cashbook) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"Day by day"}</h1>
+<span className="zd-ha5e900e">{"Opening, in, out, closing \u2014 the way the books are kept on paper."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-cb">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-cb" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+{T(v.cashBookBusy) ? (<><p className="zd-fin-wait">{"Reading the books\u2026"}</p></>) : null}
+{T(v.cashBookEmpty) ? (<><div className="zd-fin-none">{"Nothing moved in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"DAY"}</th>
+<th className="zd-th-right">{"OPENING"}</th>
+<th className="zd-th-right">{"IN"}</th>
+<th className="zd-th-right">{"OUT"}</th>
+<th className="zd-th-right">{"CLOSING"}</th>
+<th className="zd-th-right">{"ENTRIES"}</th></tr></thead>
+<tbody>{L(v.cashBookRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-h1dd1a4e" data-l="DAY">{`${S(_r?.day)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="OPENING">{`${S(_r?.opening)}`}</td>
+<td data-fig="" className="zd-h2eda27d zd-fin-in" data-l="IN">{`${S(_r?.in)}`}</td>
+<td data-fig="" className="zd-h2eda27d zd-fin-out" data-l="OUT">{`${S(_r?.out)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="CLOSING">{`${S(_r?.closing)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="ENTRIES">{`${S(_r?.entries)}`}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`In ${S(v.cashBookIn)} \u00b7 Out ${S(v.cashBookOut)}`}</span>
+<span className="zd-fw-700">{`Office cash now ${S(v.cashBookClosing)}`}</span></div>
+<p className="zd-books-foot">{`${S(v.cashBookNote)}`}</p></div></>) : null}
+{T(v.v?.recon) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"Collector cash"}</h1>
+<span className="zd-ha5e900e">{"What each collector marked on a round, beside what they actually handed in."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-rc">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-rc" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+{T(v.reconBusy) ? (<><p className="zd-fin-wait">{"Reading the rounds\u2026"}</p></>) : null}
+{T(v.reconHasShort) ? (<><div className="zd-h029b413" role="status">{`${S(v.reconShortCount)} ${v.reconShortCount === 1 ? 'round needs' : 'rounds need'} a look \u2014 ${S(v.reconShortTotal)} short or not yet handed in.`}</div></>) : null}
+{T(v.reconEmpty) ? (<><div className="zd-fin-none">{"No rounds in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"COLLECTOR"}</th>
+<th className="zd-th">{"MARKET"}</th>
+<th className="zd-th">{"ROUND"}</th>
+<th className="zd-th-right">{"COLLECTED"}</th>
+<th className="zd-th-right">{"HANDED IN"}</th>
+<th className="zd-th-right">{"DIFFERENCE"}</th>
+<th className="zd-th">{"OFFICE"}</th></tr></thead>
+<tbody>{L(v.reconRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-h1dd1a4e" data-l="COLLECTOR">{`${S(_r?.collector)}`}</td>
+<td className="zd-h6c912f5" data-l="MARKET">{`${S(_r?.market)}`}</td>
+<td className="zd-h6c912f5" data-l="ROUND">{`${S(_r?.day)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="COLLECTED">{`${S(_r?.collected)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="HANDED IN">{`${S(_r?.handedIn)}`}</td>
+<td data-fig="" className={A(_r?.short ? 'zd-h2eda27d zd-fin-out' : 'zd-h2eda27d')} data-l="DIFFERENCE">{`${S(_r?.difference)}`}</td>
+<td className="zd-td" data-l="OFFICE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.status)}`}</span></td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.reconCount)}`}</span>
+<span className="zd-fw-700">{`Collected ${S(v.reconCollected)} \u00b7 Handed in ${S(v.reconHanded)}`}</span></div>
+<p className="zd-books-foot">{`${S(v.reconNote)}`}</p></div></>) : null}
 {T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
 <h1 className="zd-hc2d679a">{"Cards"}</h1>
 <span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>

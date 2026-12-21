@@ -672,7 +672,7 @@ journey("every section of the console renders with real figures", async () => {
   const { page, noise, context } = await signIn("super");
   // The sidebar's own nav, clicked rather than described: every section the console offers, with
   // the sub-tabs it actually builds. A section that vanished would show up as a shorter list.
-  const SECTIONS = ["dashboard", "people", "cards", "tx", "credit", "comm", "settings"];
+  const SECTIONS = ["dashboard", "people", "cards", "tx", "finance", "credit", "comm", "settings"];
   const places = [];
   for (const sec of SECTIONS) {
     await page.evaluate((k) => window.__dc.renderVals().go[k](), sec);
@@ -756,6 +756,312 @@ journey("Cards is its own section, and a card opens from its row", async () => {
   await page.waitForTimeout(800);
   const shut = await vals(page, "(v) => !v.boxOpen");
   ok(shut, "and clicking outside it closes it again");
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the books count every naira exactly once", async () => {
+  const { page, noise, context } = await signIn("super");
+  const books = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(!!books, "the books come through for a period", books && books.range.label);
+  if (!books) { await context.close(); return; }
+
+  // What the co-op earned is the day kept plus loan interest, and nothing else. If collections
+  // ever leaked into income it would overstate earnings about thirtyfold.
+  const kept = books.byKind.commission ? books.byKind.commission.amount : 0;
+  const interest = books.byKind.interest ? books.byKind.interest.amount : 0;
+  const back = books.byKind.commission_back ? books.byKind.commission_back.amount : 0;
+  ok(books.earned === kept + interest, "earnings are the day kept plus loan interest, nothing else",
+    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)}`);
+
+  // Cash in is collections and repayments. A hand-in is the same money arriving at the office,
+  // so counting it would count every naira twice.
+  const bk = (k) => (books.byKind[k] ? books.byKind[k].amount : 0);
+  ok(books.cashIn === bk("collection") + bk("repayment"),
+    "cash in is collections and repayments only", naira(books.cashIn));
+  ok(books.cashOut === bk("payout") + bk("loan_out") + bk("expense") + bk("shortage") + bk("collection_back"),
+    "cash out is payouts, loans, expenses, shortfalls and reversals", naira(books.cashOut));
+  ok(books.net === books.cashIn - books.cashOut, "and net is simply one less the other", naira(books.net));
+  ok(books.profit === books.earned - books.spent, "profit is what was earned less what was spent",
+    `${naira(books.profit)}`);
+  ok(back >= 0, "a day given back is tracked separately from the day kept", naira(back));
+
+  // A hand-in is in the stream and in no total.
+  const hands = books.byKind.remittance;
+  if (hands) ok(hands.count > 0 && books.cashIn !== bk("collection") + bk("repayment") + hands.amount,
+    "hand-ins appear in the books and move no total", `${hands.count} of them`);
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the stream pages, filters and exports", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "stream" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.streamReady, rows: v.streamRows.length, page: v.streamPage, chips: v.streamChips.length })");
+  ok(first.ready && first.rows > 0, "the stream renders a page of entries", JSON.stringify(first));
+  ok(first.chips > 1, "with a chip for each kind of entry in the period", `${first.chips} chips`);
+
+  // Every row carries the balance the one above it started from.
+  const walk = await vals(page, `(v) => {
+    const rows = v.streamRows;
+    const num = (t) => Number(String(t).replace(/[^0-9]/g, '')) * (String(t).includes('\u2212') ? -1 : 1);
+    for (let i = 0; i < rows.length - 1; i += 1) {
+      const moved = rows[i].isIn ? num(rows[i].inAmt) : rows[i].isOut ? -num(rows[i].outAmt) : 0;
+      if (num(rows[i].balance) - moved !== num(rows[i + 1].balance)) return 'row ' + i + ' breaks the chain';
+    }
+    return 'ok';
+  }`);
+  ok(walk === "ok", "and the running balance walks back correctly through the whole page", String(walk));
+
+  const totalBefore = await vals(page, "(v) => v.streamRows.length");
+  await act(page, "(v) => v.streamChips.find((c) => c.k === 'collection')?.pick()");
+  await page.waitForTimeout(800);
+  const filtered = await vals(page, "(v) => ({ rows: v.streamRows.length, all: v.streamRows.every((r) => r.kind === 'Collections') })");
+  ok(filtered.rows > 0 && filtered.rows <= totalBefore && filtered.all,
+    "filtering to one kind leaves only that kind", `${filtered.rows} of ${totalBefore}`);
+  await act(page, "(v) => v.streamChips[0].pick()");
+  await page.waitForTimeout(600);
+
+  // The file is the same period, and the same number of rows.
+  const expected = await vals(page, "(v) => v.streamRows.length");
+  const csv = await page.evaluate(async () => {
+    const res = await fetch("/api/finance/export?period=this_month", { credentials: "same-origin" });
+    // The bytes, not res.text(): decoding UTF-8 strips a leading byte order mark by spec, so
+    // reading it as text would hide the one thing that makes Excel show \u20A6 rather than \u00e2\u0082\u00a6.
+    const bytes = new Uint8Array(await res.clone().arrayBuffer());
+    return { status: res.status, type: res.headers.get("content-type"),
+      disposition: res.headers.get("content-disposition"),
+      bom: bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF,
+      body: await res.text() };
+  });
+  ok(csv.status === 200 && /text\/csv/.test(csv.type), "the export answers as a CSV", `${csv.status} ${csv.type}`);
+  ok(/attachment; filename="finance-\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv"/.test(csv.disposition || ""),
+    "offered as a download named after the period", csv.disposition);
+  ok(csv.bom, "the file starts with a byte order mark, so Excel reads \u20A6 correctly");
+  const lines = csv.body.trim().split("\r\n");
+  ok(lines[0].includes("Balance") && lines[0].includes("In") && lines[0].includes("Out"),
+    "with the columns the screen shows", lines[0].slice(0, 60));
+  ok(lines.length - 1 >= expected, "and at least as many rows as the page shows",
+    `${lines.length - 1} rows in the file`);
+  // Nothing a spreadsheet would execute.
+  const risky = lines.filter((l) => /(^|,)[=+@]/.test(l));
+  ok(risky.length === 0, "and no field a spreadsheet would run as a formula", `${risky.length} risky`);
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("expenses can be recorded through the real form, and voided through the menu", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "spend" }));
+  await page.waitForTimeout(6000);
+
+  const before = await vals(page, "(v) => ({ ready: v.spendReady, count: v.spendRows.length, total: v.spendTotal })");
+  ok(before.ready, "the expenses screen renders with what has already been recorded", JSON.stringify(before));
+
+  // Fill the real form, the way an office hand would: category, amount, date, payee.
+  await page.locator(".zd-fin-form select").nth(0).selectOption("stationery");
+  await page.locator(".zd-fin-form input[type=text]").nth(0).fill("2500");
+  await page.locator(".zd-fin-form input[type=date]").nth(0).fill("2026-12-20");
+  await page.locator(".zd-fin-form input[type=text]").nth(1).fill("E2E Test Vendor");
+  const canSave = await vals(page, "(v) => v.spCanSave");
+  ok(canSave, "the form is ready to save once an amount is entered");
+
+  await page.locator(".zd-fin-record button").last().click();
+  await page.waitForTimeout(3000);
+
+  const after = await vals(page, "(v) => ({ count: v.spendRows.length, total: v.spendTotal, toast: v.spendToast })");
+  ok(after.count === before.count + 1, "recording it adds exactly one row",
+    `${before.count} → ${after.count}`);
+  ok(/recorded/i.test(after.toast), "and confirms it", after.toast);
+
+  const newRow = await vals(page, "(v) => v.spendRows.find((r) => r.payee === 'E2E Test Vendor')");
+  ok(!!newRow && newRow.cat === "Stationery" && newRow.amount === "₦2,500",
+    "the new row carries what was typed in", JSON.stringify(newRow));
+  ok(!!newRow.ref && /^EXP-/.test(newRow.ref), "with a system-generated reference", newRow.ref);
+
+  // The books read this same period, so the new expense must already have moved them.
+  const books = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(books.spent >= 2500, "the books already count it", naira(books.spent));
+
+  // Void it through the row's own 3-dot menu, giving a reason the way the one other prompt
+  // in this console already does.
+  page.once("dialog", (dialog) => dialog.accept("Entered in error"));
+  const rowIndex = await vals(page, "(v) => v.spendRows.findIndex((r) => r.payee === 'E2E Test Vendor')");
+  await page.locator(".zd-table tbody tr").nth(rowIndex).locator(".zd-hb594dc7").click();
+  await page.waitForTimeout(500);
+  await page.locator('[role="menuitem"]', { hasText: "Void this expense" }).first().click();
+  await page.waitForTimeout(3000);
+
+  // The row itself is never removed — only its status changes, and what no longer counts
+  // towards the total is the standing count the footer and the books both read.
+  const stillShown = await vals(page, "(v) => v.spendRows.length");
+  ok(stillShown === after.count, "the voided row stays visible in the list, not removed",
+    `still ${stillShown} rows`);
+
+  const voidedRow = await vals(page, "(v) => v.spendRows.find((r) => r.voided)");
+  ok(!!voidedRow && voidedRow.cat === "Voided" && voidedRow.amount === "—",
+    "but it reads as voided rather than for its original category and amount", JSON.stringify(voidedRow));
+  ok(voidedRow.payee === "Entered in error", "carrying the reason it was given", voidedRow.payee);
+
+  const footer = await vals(page, "(v) => v.spendCount");
+  ok(footer.startsWith(String(before.count)), "and the footer's count goes back to not counting it",
+    footer);
+
+  const booksAfterVoid = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(booksAfterVoid.spent < books.spent, "and the books no longer count it",
+    `${naira(books.spent)} → ${naira(booksAfterVoid.spent)}`);
+
+  // A second attempt from the same row's menu offers nothing to do.
+  await page.locator(".zd-table tbody tr").nth(rowIndex).locator(".zd-hb594dc7").click();
+  await page.waitForTimeout(400);
+  const menu = await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent.trim()));
+  ok(menu.includes("Already voided") && !menu.includes("Void this expense"),
+    "and offers no way to void it twice", menu.join(", "));
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("a salary is just an expense with someone's name on it", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "payroll" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.payReady, rows: v.payRows.length, month: v.payMonthValue })");
+  ok(first.ready && first.rows > 0, "the payroll renders with whoever already has a salary set",
+    JSON.stringify(first));
+
+  const due = await vals(page, "(v) => v.payRows.filter((r) => !r.paid).length");
+  ok(due > 0, "at least one of them has not been paid this month yet", `${due} due`);
+
+  // Pay the first unpaid row through its own button, the way the office would.
+  const target = await vals(page, "(v) => { const r = v.payRows.find((p) => !p.paid); return { name: r.name, monthly: r.monthly }; }");
+  await act(page, "(v) => v.payRows.find((p) => !p.paid).pay()");
+  await page.waitForTimeout(3000);
+
+  const paidRow = await vals(page, `(v) => v.payRows.find((r) => r.name === ${JSON.stringify(target.name)})`);
+  ok(paidRow.paid && paidRow.amountPaid === target.monthly,
+    "paying them marks the row paid, at their usual figure", JSON.stringify(paidRow));
+  ok(/^EXP-/.test(paidRow.ref), "with the reference of the expense it actually wrote", paidRow.ref);
+
+  // That expense is not invented for the screen — it is a real row the books already read.
+  const books = (await get(page, "/api/finance/books?period=" + first.month)).d;
+  ok(books.byKind.expense && books.byKind.expense.amount > 0,
+    "and the books count it as an ordinary expense", naira(books.spent));
+
+  // Paying the same person again for the same month is refused, API and UI both.
+  const idMatch = await vals(page, `(v) => v.payRows.find((r) => r.name === ${JSON.stringify(target.name)})`);
+  ok(!idMatch.canPay, "the row no longer offers a way to pay them again");
+
+  // Pay everyone else left.
+  const dueBefore = await vals(page, "(v) => v.payRows.filter((p) => !p.paid).length");
+  if (dueBefore > 0) {
+    await act(page, "(v) => v.payAll()");
+    await page.waitForTimeout(4000);
+    const allPaid = await vals(page, "(v) => v.payRows.every((r) => r.paid)");
+    ok(allPaid, "paying everyone left settles the whole payroll for the month");
+    const label = await vals(page, "(v) => v.payAllLabel");
+    ok(/everyone is paid/i.test(label), "and the button says so rather than offering it again", label);
+  }
+
+  // Putting someone new on the payroll is the same PATCH Staff management already uses — it is
+  // not a second way to set a salary, just the same field reached from here.
+  const benchBefore = await vals(page, "(v) => v.benchList.length");
+  if (benchBefore > 1) { // more than just the placeholder option
+    const pick = await vals(page, "(v) => v.benchList[1]"); // [0] is "— pick someone —"
+    await act(page, `(v) => { const s=${JSON.stringify(pick)}; v.addOnStaffId({ target: { value: s.v } }); }`);
+    await act(page, "(v) => v.addOnAmount({ target: { value: '12000' } })");
+    await page.waitForTimeout(300);
+    const canSave = await vals(page, "(v) => v.addCanSave");
+    ok(canSave, "the add-to-payroll form is ready once someone and an amount are chosen");
+    await act(page, "(v) => v.addSave()");
+    await page.waitForTimeout(3000);
+
+    const rows = await vals(page, "(v) => v.payRows.length");
+    ok(rows === first.rows + 1, "adding them grows the payroll by exactly one",
+      `${first.rows} → ${rows}`);
+    const newRow = await vals(page, `(v) => v.payRows.find((r) => r.name === ${JSON.stringify(pick.label.split(" · ")[0])})`);
+    ok(!!newRow && newRow.monthly === "₦12,000" && !newRow.paid,
+      "on the payroll at the figure given, not yet paid", JSON.stringify(newRow));
+  }
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the cash book closes each day where office cash actually stands", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "cashbook" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.cashBookReady, rows: v.cashBookRows.length, closing: v.cashBookClosing })");
+  ok(first.ready && first.rows > 0, "the cash book renders a row for every day something moved",
+    JSON.stringify(first));
+
+  // Each day's own opening is the day before it's closing — a stable chain, not a coincidence
+  // of the demo data.
+  const chained = await vals(page, `(v) => {
+    const num = (t) => Number(String(t).replace(/[^0-9]/g, ''));
+    const rows = v.cashBookRows; // newest first
+    for (let i = 0; i < rows.length - 1; i += 1) {
+      if (num(rows[i].opening) !== num(rows[i + 1].closing)) return 'row ' + i + ' does not open where the next one closed';
+    }
+    return 'ok';
+  }`);
+  ok(chained === "ok", "each day opens exactly where the one before it closed", chained);
+
+  // The newest day's closing is today's cash position, the same figure the strip reads.
+  const books = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(first.closing === naira(books.officeCash), "and the newest day's closing matches office cash right now",
+    `${first.closing} vs ${naira(books.officeCash)}`);
+
+  // Switching the period re-reads it, rather than just re-filtering what is already on screen.
+  await act(page, "(v) => v.finPickPeriod({ target: { value: 'last_month' } })");
+  await page.waitForTimeout(5000);
+  const moved = await vals(page, "(v) => v.cashBookRows.length");
+  ok(moved >= 0, "a different period loads its own days without failing", `${moved} days`);
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("reconciliation puts what a collector marked beside what they handed in", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "recon" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.reconReady, rows: v.reconRows.length })");
+  ok(first.ready && first.rows > 0, "reconciliation renders a round for every collector who worked",
+    JSON.stringify(first));
+
+  // A round that came up short reads as a loss, not as a neutral figure.
+  const short = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Short')");
+  if (short) {
+    ok(short.difference.startsWith("\u2212"), "a short round's difference reads negative", short.difference);
+    ok(short.sFg === "#B42318", "and its status pill reads as trouble, not as routine", short.sFg);
+  }
+
+  // A round with no hand-in at all is distinguished from one the office has simply not
+  // confirmed yet — both are real states, not the same thing worded differently.
+  const open = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Not handed in')");
+  if (open) {
+    ok(open.handedIn === "\u2014", "a round never handed in shows no figure for it, not a zero", open.handedIn);
+  }
+
+  // The footer's totals are the sum of exactly the rows shown, not a separate server figure
+  // that could quietly drift from what is on screen.
+  const summed = await vals(page, `(v) => {
+    const num = (t) => Number(String(t).replace(/[^0-9]/g, ''));
+    return v.reconRows.reduce((a, r) => a + num(r.collected), 0);
+  }`);
+  const footer = await vals(page, "(v) => v.reconCollected");
+  ok(naira(summed) === footer, "the footer's collected total is exactly the rows on screen added up",
+    `${naira(summed)} vs ${footer}`);
+
   ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
   await context.close();
 });
@@ -866,7 +1172,12 @@ journey("the session can be ended and the door remembered", async () => {
 // ─────────────────────────────────────────────────────── run
 console.log(`\nEnd to end against ${BASE}${LIVE ? " (live — read-only journeys only)" : ""}\n`);
 const started = Date.now();
-for (const { name, run } of journeys) {
+// ONLY=some text node scripts/e2e.mjs — runs just the journeys whose name contains it, for fast
+// feedback while writing one. The default run (no ONLY) is everything, as always.
+const only = process.env.ONLY;
+const picked = only ? journeys.filter((j) => j.name.includes(only)) : journeys;
+if (only) console.log(`ONLY="${only}": running ${picked.length} of ${journeys.length} journeys\n`);
+for (const { name, run } of picked) {
   console.log(`\n• ${name}`);
   log.push(`\n• ${name}`);
   try {

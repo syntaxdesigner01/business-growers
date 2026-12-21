@@ -64,6 +64,7 @@ function entry(card: Card, days: number, reference: string, data: NewPosting): P
     syncedAt: now(),
     status: "pending",
     approvedBy: null,
+    decidedAt: null,
     note: text(data.note),
   };
 }
@@ -198,6 +199,7 @@ async function takeBack(
 
   tx.update(refs.postings().doc(posting.reference), {
     status: outcome,
+    decidedAt: now(),
     approvedBy: actorId,
     note: note ?? posting.note,
   });
