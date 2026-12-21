@@ -126,3 +126,80 @@ what makes *Settings* show the figures rather than nothing.
 is safe to re-run, and leaves any figure the office has changed alone. Then the markets each
 collector walks have to be added from *Settings → Markets setup* — they are the co-op's own data,
 not something a script should invent — and a saver cannot be onboarded until one exists.
+
+---
+
+## `APP_DEBUG` is still switched on in production
+
+**Now:** `APP_DEBUG=1` is set in the Vercel project for businessgrow.com.ng, on purpose. It makes
+a failed API call return the real error message to the browser instead of "Something went wrong."
+
+**Why:** the generic message hid the actual fault when the deployment was first being debugged
+(Vercel's `FIREBASE_PROJECT_ID` still pointed at the emulator's project), so it was switched on
+to find it, and kept on while the remaining setup work was done.
+
+**What closes it:** remove `APP_DEBUG` from Vercel and redeploy **before the site goes live**.
+While it is on, an internal error message is visible to anyone who can trigger a 500, and
+`lib/server/api/route.ts` no longer refuses to honour it in production, so nothing else will
+stop it.
+
+---
+
+## SMS cannot honestly be costed yet
+
+**Now:** `settings.sms_unit_cost` exists and every message records its `units`, so the spend is
+arithmetic. But no provider is wired and **nothing is actually sent** — `queueMessage` writes a
+row and stops there.
+
+**Why it matters:** booking those units as an expense would record money that never left the
+co-op, in the one place that is supposed to be exact. The Finance overview therefore shows it as
+*"SMS, if it were sent: ₦X"* — clearly an estimate, counting towards nothing.
+
+**What closes it:** choosing an SMS provider. On the day sending is real, the estimate becomes an
+ordinary expense in the `sms` category and the label goes away. Same for email.
+
+---
+
+## Clicking a section both moves you and opens it
+
+**Now:** clicking a parent in the sidebar navigates to that section *and* expands its sub-pages.
+The mockup the client approved showed a chevron that opened a section without moving you.
+
+**Why:** it is what the phone drawer already did before M3, and it is one click fewer to reach a
+screen. Expanding without navigating means a section can sit open while you are somewhere else,
+which is more state to keep true.
+
+**What closes it:** a word from the client. If they want the mockup's behaviour, the section
+button splits into two targets — the label navigates, the chevron toggles — and `navSubs` grows
+an open/closed flag of its own instead of deriving it from which section you are in.
+
+---
+
+## The `commissions` collection is written and never read
+
+**Now:** `services/cards.ts` creates `commissions/{cardId}` and `services/withdrawals.ts`
+deletes it, but no read path anywhere uses it. Everything that reports the day kept —
+`commissionTotal()`, and now the Finance ledger — reads `cards.commissionTakenAt` instead.
+There is even a composite index on it that nothing queries.
+
+**Why it is like that:** the card is the source of truth, because a declined payout rewrites the
+card and deletes the commission row. Reading the collection would disagree with the card.
+
+**What closes it:** decide what the collection is *for*. It is a useful audit artefact — one
+immutable row per charge — but only if it stops being deleted, at which point a voided row would
+need a status instead. Until then it is a write nobody reads, and the index can go.
+
+---
+
+## The audit log cannot be read by date
+
+**Now:** `audit_log` has no index on `createdAt`, and its ids come from `bigId()`, which is
+time-ordered only by construction and not guaranteed. `listAudit()` therefore orders by `id` and
+clamps to the newest 500.
+
+**Why it matters:** "who approved this, and when" is answerable for a single record, but "show me
+everything anyone did last March" is not. The Finance stream deliberately does not use the audit
+log for this reason, among others.
+
+**What closes it:** an index on `createdAt desc` and a range query, if anyone ever needs an audit
+report for a period. Nobody has asked yet.
