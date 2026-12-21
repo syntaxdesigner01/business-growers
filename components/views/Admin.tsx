@@ -26,6 +26,7 @@ class Component extends DCLogic {
       spendCat: 'all', spendToast: '',
       payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
       addStaff: { staffId: '', amount: '' },
+      cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -71,6 +72,13 @@ class Component extends DCLogic {
     const arrivedPayroll = onPayroll && (prevState.sub !== 'payroll' || prevState.sec !== 'finance');
     const monthMoved = prevState.payMonth !== this.state.payMonth;
     if (onPayroll && (arrivedPayroll || monthMoved || this.state.payroll === null)) this.loadPayroll();
+    // Cash book and Reconciliation share the same period filter as the rest of Finance.
+    const onCashBook = this.state.sec === 'finance' && this.state.sub === 'cashbook';
+    const arrivedCashBook = onCashBook && (prevState.sub !== 'cashbook' || prevState.sec !== 'finance');
+    if (onCashBook && (arrivedCashBook || moved || this.state.cashBook === null)) this.loadCashBook();
+    const onRecon = this.state.sec === 'finance' && this.state.sub === 'recon';
+    const arrivedRecon = onRecon && (prevState.sub !== 'recon' || prevState.sec !== 'finance');
+    if (onRecon && (arrivedRecon || moved || this.state.recon === null)) this.loadReconciliation();
   }
 
   /** The query string every Finance screen is read with. */
@@ -121,6 +129,22 @@ class Component extends DCLogic {
         return Promise.all([this.loadPayroll(), this.loadFinance()]);
       })
       .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  loadCashBook() {
+    if (this.state.cashBookBusy) return Promise.resolve();
+    this.setState({ cashBookBusy: true, apiError: '' });
+    return ZD.get('/api/finance/cash-book', this.finQuery())
+      .then((d) => this.setState({ cashBook: d, cashBookBusy: false }))
+      .catch((e) => this.setState({ cashBookBusy: false, apiError: e.message }));
+  }
+
+  loadReconciliation() {
+    if (this.state.reconBusy) return Promise.resolve();
+    this.setState({ reconBusy: true, apiError: '' });
+    return ZD.get('/api/finance/reconciliation', this.finQuery())
+      .then((d) => this.setState({ recon: d, reconBusy: false }))
+      .catch((e) => this.setState({ reconBusy: false, apiError: e.message }));
   }
 
   /** Setting a salary is what puts someone on the payroll — the same PATCH Staff management uses. */
@@ -1887,6 +1911,64 @@ class Component extends DCLogic {
         };
       })(),
 
+      // ---- the cash book: one row a day, each opening where the last one closed ---------
+      ...(() => {
+        const cb = s.cashBook;
+        const days = cb ? cb.days : [];
+        return {
+          cashBookReady: !!cb,
+          cashBookBusy: s.cashBookBusy,
+          cashBookEmpty: !!cb && days.length === 0,
+          cashBookRows: days.map((d) => ({
+            day: ZD.date(d.day),
+            opening: ng(d.opening),
+            in: ng(d.in),
+            out: ng(d.out),
+            closing: ng(d.closing),
+            entries: String(d.entries),
+          })),
+          cashBookIn: cb ? ng(days.reduce((a, d) => a + d.in, 0)) : '',
+          cashBookOut: cb ? ng(days.reduce((a, d) => a + d.out, 0)) : '',
+          cashBookClosing: cb ? ng(cb.closing) : '',
+          cashBookNote: 'Each day opens where the one before it closed. The last row is the figure to check against what is actually in the safe right now.',
+        };
+      })(),
+
+      // ---- reconciliation: what a collector marked beside what they handed in -----------
+      ...(() => {
+        const rc = s.recon;
+        const rounds = rc ? rc.rounds : [];
+        const STATUS_LABEL = { confirmed: 'Confirmed', short: 'Short', disputed: 'Disputed', pending: 'Awaiting confirmation', not_handed_in: 'Not handed in' };
+        const STATUS_TONE = { confirmed: 'approved', short: 'flagged', disputed: 'declined', pending: 'pending', not_handed_in: 'pending' };
+        const short = rounds.filter((r) => r.status === 'short' || r.status === 'disputed' || r.status === 'not_handed_in');
+        return {
+          reconReady: !!rc,
+          reconBusy: s.reconBusy,
+          reconEmpty: !!rc && rounds.length === 0,
+          reconRows: rounds.map((r) => {
+            const [b, f] = pill(STATUS_TONE[r.status] || 'dormant');
+            return {
+              collector: r.collector || '—',
+              market: r.market || '—',
+              day: ZD.date(r.day),
+              collected: ng(r.collected),
+              handedIn: r.handedIn === null ? '—' : ng(r.handedIn),
+              difference: r.difference === 0 ? '—' : ng(r.difference),
+              short: r.difference < 0,
+              status: STATUS_LABEL[r.status] || r.status,
+              sBg: b, sFg: f,
+            };
+          }),
+          reconCount: rc ? (rounds.length + (rounds.length === 1 ? ' round' : ' rounds') + ' in this period') : '',
+          reconCollected: rc ? ng(rounds.reduce((a, r) => a + r.collected, 0)) : '',
+          reconHanded: rc ? ng(rounds.reduce((a, r) => a + (r.handedIn || 0), 0)) : '',
+          reconShortTotal: rc ? ng(short.reduce((a, r) => a + Math.abs(Math.min(0, r.difference)), 0)) : '',
+          reconShortCount: short.length,
+          reconHasShort: short.length > 0,
+          reconNote: 'Both halves already exist — what a collector marked, and what they handed in. A difference that is not zero is the thing to ask about the same day, not at month end.',
+        };
+      })(),
+
       // ---- the stream: every money event in the period, newest first ---------------------
       ...(() => {
         const st = s.stream;
@@ -3163,6 +3245,61 @@ export default createView(Component, (v) => (
 <span className="zd-fin-s">{"Applies to the next payroll run. A month already paid keeps the figure it was paid at."}</span></div>
 <div className="zd-fin-fig"><span className="zd-fin-figk">{"Paying twice by mistake"}</span>
 <span className="zd-fin-s">{"Refused \u2014 one payment per person, per month. The record itself is the guard."}</span></div></div></div></>) : null}
+{T(v.v?.cashbook) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"Day by day"}</h1>
+<span className="zd-ha5e900e">{"Opening, in, out, closing \u2014 the way the books are kept on paper."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-cb">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-cb" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+{T(v.cashBookBusy) ? (<><p className="zd-fin-wait">{"Reading the books\u2026"}</p></>) : null}
+{T(v.cashBookEmpty) ? (<><div className="zd-fin-none">{"Nothing moved in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"DAY"}</th>
+<th className="zd-th-right">{"OPENING"}</th>
+<th className="zd-th-right">{"IN"}</th>
+<th className="zd-th-right">{"OUT"}</th>
+<th className="zd-th-right">{"CLOSING"}</th>
+<th className="zd-th-right">{"ENTRIES"}</th></tr></thead>
+<tbody>{L(v.cashBookRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-h1dd1a4e" data-l="DAY">{`${S(_r?.day)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="OPENING">{`${S(_r?.opening)}`}</td>
+<td data-fig="" className="zd-h2eda27d zd-fin-in" data-l="IN">{`${S(_r?.in)}`}</td>
+<td data-fig="" className="zd-h2eda27d zd-fin-out" data-l="OUT">{`${S(_r?.out)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="CLOSING">{`${S(_r?.closing)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="ENTRIES">{`${S(_r?.entries)}`}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`In ${S(v.cashBookIn)} \u00b7 Out ${S(v.cashBookOut)}`}</span>
+<span className="zd-fw-700">{`Office cash now ${S(v.cashBookClosing)}`}</span></div>
+<p className="zd-books-foot">{`${S(v.cashBookNote)}`}</p></div></>) : null}
+{T(v.v?.recon) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"Collector cash"}</h1>
+<span className="zd-ha5e900e">{"What each collector marked on a round, beside what they actually handed in."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-rc">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-rc" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+{T(v.reconBusy) ? (<><p className="zd-fin-wait">{"Reading the rounds\u2026"}</p></>) : null}
+{T(v.reconHasShort) ? (<><div className="zd-h029b413" role="status">{`${S(v.reconShortCount)} ${v.reconShortCount === 1 ? 'round needs' : 'rounds need'} a look \u2014 ${S(v.reconShortTotal)} short or not yet handed in.`}</div></>) : null}
+{T(v.reconEmpty) ? (<><div className="zd-fin-none">{"No rounds in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"COLLECTOR"}</th>
+<th className="zd-th">{"MARKET"}</th>
+<th className="zd-th">{"ROUND"}</th>
+<th className="zd-th-right">{"COLLECTED"}</th>
+<th className="zd-th-right">{"HANDED IN"}</th>
+<th className="zd-th-right">{"DIFFERENCE"}</th>
+<th className="zd-th">{"OFFICE"}</th></tr></thead>
+<tbody>{L(v.reconRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-h1dd1a4e" data-l="COLLECTOR">{`${S(_r?.collector)}`}</td>
+<td className="zd-h6c912f5" data-l="MARKET">{`${S(_r?.market)}`}</td>
+<td className="zd-h6c912f5" data-l="ROUND">{`${S(_r?.day)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="COLLECTED">{`${S(_r?.collected)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="HANDED IN">{`${S(_r?.handedIn)}`}</td>
+<td data-fig="" className={A(_r?.short ? 'zd-h2eda27d zd-fin-out' : 'zd-h2eda27d')} data-l="DIFFERENCE">{`${S(_r?.difference)}`}</td>
+<td className="zd-td" data-l="OFFICE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.status)}`}</span></td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.reconCount)}`}</span>
+<span className="zd-fw-700">{`Collected ${S(v.reconCollected)} \u00b7 Handed in ${S(v.reconHanded)}`}</span></div>
+<p className="zd-books-foot">{`${S(v.reconNote)}`}</p></div></>) : null}
 {T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
 <h1 className="zd-hc2d679a">{"Cards"}</h1>
 <span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>

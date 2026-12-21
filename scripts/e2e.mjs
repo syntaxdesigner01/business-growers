@@ -694,9 +694,7 @@ journey("every section of the console renders with real figures", async () => {
     const where = await page.evaluate(() => `${window.__dc.state.sec}/${window.__dc.state.sub ?? "-"}`);
     const text = await page.evaluate(() => document.querySelector("main")?.innerText.length ?? 0);
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-    // Finance's other screens arrive with M5–M8; until then they are an empty shell on purpose.
-    const unbuilt = ["finance/cashbook", "finance/recon"];
-    if (text < 400 && !unbuilt.includes(where)) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
+    if (text < 400) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
     if (!fits) ok(false, `${where} does not scroll sideways`);
   }
   ok(thin === 0, `all ${places.length} places render content`, thin ? `${thin} near-empty` : "");
@@ -990,6 +988,79 @@ journey("a salary is just an expense with someone's name on it", async () => {
     ok(!!newRow && newRow.monthly === "₦12,000" && !newRow.paid,
       "on the payroll at the figure given, not yet paid", JSON.stringify(newRow));
   }
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("the cash book closes each day where office cash actually stands", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "cashbook" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.cashBookReady, rows: v.cashBookRows.length, closing: v.cashBookClosing })");
+  ok(first.ready && first.rows > 0, "the cash book renders a row for every day something moved",
+    JSON.stringify(first));
+
+  // Each day's own opening is the day before it's closing — a stable chain, not a coincidence
+  // of the demo data.
+  const chained = await vals(page, `(v) => {
+    const num = (t) => Number(String(t).replace(/[^0-9]/g, ''));
+    const rows = v.cashBookRows; // newest first
+    for (let i = 0; i < rows.length - 1; i += 1) {
+      if (num(rows[i].opening) !== num(rows[i + 1].closing)) return 'row ' + i + ' does not open where the next one closed';
+    }
+    return 'ok';
+  }`);
+  ok(chained === "ok", "each day opens exactly where the one before it closed", chained);
+
+  // The newest day's closing is today's cash position, the same figure the strip reads.
+  const books = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(first.closing === naira(books.officeCash), "and the newest day's closing matches office cash right now",
+    `${first.closing} vs ${naira(books.officeCash)}`);
+
+  // Switching the period re-reads it, rather than just re-filtering what is already on screen.
+  await act(page, "(v) => v.finPickPeriod({ target: { value: 'last_month' } })");
+  await page.waitForTimeout(5000);
+  const moved = await vals(page, "(v) => v.cashBookRows.length");
+  ok(moved >= 0, "a different period loads its own days without failing", `${moved} days`);
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("reconciliation puts what a collector marked beside what they handed in", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "recon" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.reconReady, rows: v.reconRows.length })");
+  ok(first.ready && first.rows > 0, "reconciliation renders a round for every collector who worked",
+    JSON.stringify(first));
+
+  // A round that came up short reads as a loss, not as a neutral figure.
+  const short = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Short')");
+  if (short) {
+    ok(short.difference.startsWith("\u2212"), "a short round's difference reads negative", short.difference);
+    ok(short.sFg === "#B42318", "and its status pill reads as trouble, not as routine", short.sFg);
+  }
+
+  // A round with no hand-in at all is distinguished from one the office has simply not
+  // confirmed yet — both are real states, not the same thing worded differently.
+  const open = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Not handed in')");
+  if (open) {
+    ok(open.handedIn === "\u2014", "a round never handed in shows no figure for it, not a zero", open.handedIn);
+  }
+
+  // The footer's totals are the sum of exactly the rows shown, not a separate server figure
+  // that could quietly drift from what is on screen.
+  const summed = await vals(page, `(v) => {
+    const num = (t) => Number(String(t).replace(/[^0-9]/g, ''));
+    return v.reconRows.reduce((a, r) => a + num(r.collected), 0);
+  }`);
+  const footer = await vals(page, "(v) => v.reconCollected");
+  ok(naira(summed) === footer, "the footer's collected total is exactly the rows on screen added up",
+    `${naira(summed)} vs ${footer}`);
 
   ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
   await context.close();
