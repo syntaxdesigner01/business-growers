@@ -84,6 +84,40 @@ class Component extends DCLogic {
       .catch((e) => this.setState({ finBusy: false, finError: e.message }));
   }
 
+  recordExpense() {
+    if (this.state.busy) return;
+    const f = this.state.spendForm;
+    const amount = Number(String(f.amount).replace(/\D/g, '')) || 0;
+    if (amount < 1) return;
+    this.setState({ busy: 'spend', apiError: '' });
+    ZD.post('/api/finance/expenses', {
+      category: f.category, amount, spent_at: f.spentAt || ZD.today(), method: f.method,
+      payee: f.payee || null, note: f.note || null,
+      market_id: f.marketId || null, staff_id: f.staffId || null,
+    })
+      .then(() => {
+        this.setState({ busy: '', spendToast: 'Expense recorded.',
+          spendForm: { category: 'transport', amount: '', spentAt: '', method: 'cash', payee: '', marketId: '', staffId: '', note: '' } });
+        return Promise.all([this.loadFinance(), this.state.sub === 'payroll' && typeof this.loadPayroll === 'function' ? this.loadPayroll() : null]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  voidExpense(id, ref) {
+    if (this.state.busy) return;
+    const reason = window.prompt('Why are you voiding ' + ref + '? (optional)');
+    if (reason === null) return; // cancelled, not "no reason given"
+    this.setState({ busy: 'voidexp' + id, apiError: '' });
+    ZD.post('/api/finance/expenses/' + id + '/void', { reason: reason || null })
+      .then(() => {
+        this.setState({ busy: '', spendToast: 'Expense ' + ref + ' voided.' });
+        // Not this.act/this.reload: the expense list and the books are their own reads,
+        // separate from the bulk api that reload() refreshes.
+        return Promise.all([this.loadFinance(), this.state.sub === 'payroll' && typeof this.loadPayroll === 'function' ? this.loadPayroll() : null]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
   /** The stream, a page at a time. Read on its own so the Overview never waits for it. */
   loadStream(page) {
     if (this.state.streamBusy) return Promise.resolve();
@@ -285,6 +319,11 @@ class Component extends DCLogic {
     // Money in reads approved, money out reads pending-orange, a loss reads red, and the two
     // that move nothing read grey — so the direction is visible before you read the figure.
     const FIN_NOTE = 'The day the co-op keeps is earnings on money already in hand, and a hand-in is the same money moving from a pocket to the safe. Neither moves the balance \u2014 counting either as cash would count every naira twice.';
+    // The categories an expense can carry. Mirrors CATEGORIES in services/expenses.ts.
+    const SPEND_CATS = [['salaries', 'Salaries'], ['transport', 'Transport'], ['rent', 'Rent'],
+      ['sms', 'SMS'], ['stationery', 'Stationery'], ['equipment', 'Equipment'],
+      ['bank_charges', 'Bank charges'], ['written_off', 'Written off'], ['other', 'Other']];
+    const SPEND_LABELS = Object.fromEntries(SPEND_CATS);
     const STREAM_PILL = { collection: 'approved', repayment: 'approved', commission: 'approved',
       collection_back: 'declined', shortage: 'declined', commission_back: 'declined',
       payout: 'pending', loan_out: 'pending', expense: 'pending',
@@ -1670,6 +1709,67 @@ class Component extends DCLogic {
       finHasKinds: fin.ready && Object.keys(fin.d.byKind).length > 0,
       finNote: FIN_NOTE,
 
+      // ---- what the co-op spends --------------------------------------------------------
+      ...(() => {
+        const sp = fin.spend;
+        const form = s.spendForm;
+        const rows = (sp ? sp.expenses : []).filter((e) => s.spendCat === 'all' || e.category === s.spendCat);
+        const amount = Number(String(form.amount).replace(/\D/g, '')) || 0;
+        const counts = {};
+        (sp ? sp.expenses : []).forEach((e) => { if (!e.voided) counts[e.category] = (counts[e.category] || 0) + 1; });
+        const most = sp && sp.by_category.length ? sp.by_category[0].amount : 0;
+        const set = (patch) => this.setState({ spendForm: { ...form, ...patch } });
+        return {
+          spendReady: !!sp,
+          spendRows: rows.map((e) => ({
+            when: ZD.date(e.spent_at),
+            ref: e.reference,
+            // A voided row says so in the category slot, the way the ledger reads "Declined"
+            // rather than still naming what the posting was for — the thing that matters
+            // once it is voided is that it no longer counts.
+            cat: e.voided ? 'Voided' : e.category_name,
+            payee: e.voided ? e.note || e.payee || '\u2014' : (e.payee || '\u2014'),
+            // Whichever of the two was given; both are optional and both feed the per-market figures.
+            tag: e.voided ? '\u2014' : (e.staff || e.market || '\u2014'),
+            amount: e.voided ? '\u2014' : ng(e.amount),
+            method: e.voided ? '\u2014' : (e.method === 'transfer' ? 'Transfer' : 'Cash'),
+            voided: e.voided,
+            ...(() => { const [b, f] = pill(e.voided ? 'dormant' : 'approved'); return { sBg: b, sFg: f }; })(),
+            ...rowMenu('ex' + e.id, e.reference, e.voided
+              ? [['Already voided', {}, 'n', 'check', null]]
+              : [['Void this expense', {}, 'r', 'x', () => this.voidExpense(e.id, e.reference)]]),
+          })),
+          spendCount: sp ? `${sp.count} ${sp.count === 1 ? 'expense' : 'expenses'} in this period` : '',
+          spendTotal: sp ? ng(sp.total) : '',
+          spendEmpty: !!sp && sp.expenses.length === 0,
+          spendChips: [{ k: 'all', label: 'All', count: String((sp ? sp.expenses : []).length) }]
+            .concat(Object.keys(counts).sort().map((k) => ({ k, label: SPEND_LABELS[k] || k, count: String(counts[k]) })))
+            .map((c) => ({ ...c, on: s.spendCat === c.k, off: s.spendCat !== c.k,
+              pick: () => this.setState({ spendCat: c.k }) })),
+          spendBars: sp ? sp.by_category.map((c) => ({ label: c.label, amount: ng(c.amount),
+            width: (most ? Math.max(3, Math.round((c.amount / most) * 100)) : 0) + '%' })) : [],
+          spendToast: s.spendToast,
+
+          // the form
+          spCats: SPEND_CATS.map(([k, label]) => ({ v: k, label })),
+          spCat: form.category, spOnCat: (e) => set({ category: e.target.value }),
+          spAmount: form.amount, spOnAmount: (e) => set({ amount: e.target.value.replace(/\D/g, '') }),
+          spAmountNote: amount > 0 ? ng(amount) : 'Whole naira',
+          spDate: form.spentAt || ZD.today(), spOnDate: (e) => set({ spentAt: e.target.value }),
+          spMethod: form.method, spOnMethod: (e) => set({ method: e.target.value }),
+          spMethods: [{ v: 'cash', label: 'Cash' }, { v: 'transfer', label: 'Transfer' }],
+          spPayee: form.payee, spOnPayee: (e) => set({ payee: e.target.value }),
+          spNote: form.note, spOnNote: (e) => set({ note: e.target.value }),
+          spMarket: form.marketId, spOnMarket: (e) => set({ marketId: e.target.value }),
+          spMarkets: [{ v: '', label: '\u2014 none \u2014' }].concat((s.api.markets || []).map((m) => ({ v: String(m.id), label: m.name }))),
+          spStaff: form.staffId, spOnStaff: (e) => set({ staffId: e.target.value }),
+          spStaffList: [{ v: '', label: '\u2014 none \u2014' }].concat(staffAll.map((x) => ({ v: String(x.id), label: x.name }))),
+          spCanSave: amount > 0 && !s.busy,
+          spSaving: s.busy === 'spend',
+          spSave: () => this.recordExpense(),
+        };
+      })(),
+
       // ---- the stream: every money event in the period, newest first ---------------------
       ...(() => {
         const st = s.stream;
@@ -2839,6 +2939,72 @@ export default createView(Component, (v) => (
 <td data-fig="" className="zd-h2eda27d" data-l="HOW MANY">{`${S(_k?.count)}`}</td>
 <td data-fig="" className="zd-h2eda27d" data-l="TOTAL">{`${S(_k?.amount)}`}</td></tr></Fragment>))}</tbody></table></div>
 <p className="zd-books-foot">{`${S(v.finNote)}`}</p></div></>) : null}</div></>) : null}
+{T(v.v?.spend) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"What the co-op spends"}</h1>
+<span className="zd-ha5e900e">{"Record what goes out, so profit means something and a market's own cost is visible."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period-sp">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period-sp" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span></div>
+<div className="zd-fin-record"><h3>{"Record an expense"}</h3>
+<p className="zd-fin-s">{"Market and staff are optional \u2014 they are what make the per-market and per-collector figures possible."}</p>
+<div className="zd-fin-form">
+<label className="zd-hd25955b">{"Category"}
+<select className="zd-hb4ff84c" value={V(v.spCat)} onChange={E(v.spOnCat)}>{L(v.spCats).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Amount"}
+<input className="zd-hb4ff84c" type="text" inputMode="numeric" placeholder="0" value={V(v.spAmount)} onChange={E(v.spOnAmount)} /></label>
+<label className="zd-hd25955b">{"Date paid"}
+<input className="zd-hb4ff84c" type="date" value={V(v.spDate)} onChange={E(v.spOnDate)} /></label>
+<label className="zd-hd25955b">{"Paid how"}
+<select className="zd-hb4ff84c" value={V(v.spMethod)} onChange={E(v.spOnMethod)}>{L(v.spMethods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Paid to"}
+<input className="zd-hb4ff84c" type="text" value={V(v.spPayee)} onChange={E(v.spOnPayee)} /></label>
+<label className="zd-hd25955b">{"Market "}
+<span className="zd-ha184580">{"(optional)"}</span>
+<select className="zd-hb4ff84c" value={V(v.spMarket)} onChange={E(v.spOnMarket)}>{L(v.spMarkets).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Staff member "}
+<span className="zd-ha184580">{"(optional)"}</span>
+<select className="zd-hb4ff84c" value={V(v.spStaff)} onChange={E(v.spOnStaff)}>{L(v.spStaffList).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b zd-fin-wide">{"Note "}
+<span className="zd-ha184580">{"(optional)"}</span>
+<input className="zd-hb4ff84c" type="text" value={V(v.spNote)} onChange={E(v.spOnNote)} /></label></div>
+<div className="zd-fin-formfoot"><span className="zd-fin-s">{"A reference is generated \u00b7 recorded against you \u00b7 never deleted, only voided"}</span>
+<button className="zd-h7978d49" type="button" disabled={B(!v.spCanSave)} onClick={E(v.spSave)}>{T(v.spSaving) ? "Recording\u2026" : "Record it"}</button></div></div>
+{T(v.spendToast) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.spendToast)}`}</span></div></>) : null}
+<div className="zd-adm-chiprow">{L(v.spendChips).map((_t, $index) => (<Fragment key={$index}>{T(_t?.on) ? (<><button className="zd-hb9933db" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-h159f3ed">{`${S(_t?.count)}`}</span></button></>) : null}
+{" "}
+{T(_t?.off) ? (<><button className="zd-he83770c" type="button" onClick={E(_t?.pick)}>{`${S(_t?.label)} `}
+<span className="zd-hafa527d">{`${S(_t?.count)}`}</span></button></>) : null}</Fragment>))}</div>
+{T(v.spendEmpty) ? (<><div className="zd-fin-none">{"No expenses recorded in this period."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"DATE"}</th>
+<th className="zd-th">{"REFERENCE"}</th>
+<th className="zd-th">{"CATEGORY"}</th>
+<th className="zd-th">{"PAID TO"}</th>
+<th className="zd-th">{"MARKET / STAFF"}</th>
+<th className="zd-th-right">{"AMOUNT"}</th>
+<th className="zd-th">{"METHOD"}</th>
+<th className="zd-hfffd6c0"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
+<tbody>{L(v.spendRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="DATE">{`${S(_r?.when)}`}</td>
+<td className="zd-h24c5bdb" data-l="REFERENCE">{`${S(_r?.ref)}`}</td>
+<td className="zd-td" data-l="CATEGORY"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.cat)}`}</span></td>
+<td className="zd-h1dd1a4e" data-l="PAID TO">{`${S(_r?.payee)}`}</td>
+<td className="zd-h6c912f5" data-l="MARKET / STAFF">{`${S(_r?.tag)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="AMOUNT">{`${S(_r?.amount)}`}</td>
+<td className="zd-h6c912f5" data-l="METHOD">{`${S(_r?.method)}`}</td>
+<td className="zd-hfffd6c0"><button className="zd-hb594dc7" type="button" aria-label={A(_r?.menuLabel)} aria-expanded={A(_r?.expanded)} onClick={E(_r?.toggle)}>{"\u22ef"}</button>
+{T(_r?.menuOpen) ? (<><div className="zd-h34eab25" role="menu">{L(_r?.acts).map((_a, $index) => (<Fragment key={$index}><button type="button" role="menuitem" onClick={E(_a?.fn)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: ${S(_a?.fg)}; padding: 10px 12px; width: 100%; text-align: left; border-radius: 10px; white-space: nowrap`)}>{`${S(_a?.label)}`}</button></Fragment>))}
+<div className="zd-h10f0292"></div>
+<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.spendCount)}`}</span>
+<span className="zd-fw-700">{`Total ${S(v.spendTotal)}`}</span></div>
+{T(v.spendReady) ? (<><div className="zd-fin-band"><div className="zd-fin-bandh"><h3>{"Where it went this period"}</h3>
+<span>{`${S(v.spendTotal)} in all.`}</span></div>
+<dl className="zd-books-rows">{L(v.spendBars).map((_b, $index) => (<Fragment key={$index}><div className="zd-books-row"><dt><span className="zd-books-l">{`${S(_b?.label)}`}</span>
+<div className="zd-fin-meter"><i style={css(`width: ${S(_b?.width)}`)}></i></div></dt>
+<dd className="zd-books-v">{`${S(_b?.amount)}`}</dd></div></Fragment>))}</dl></div></>) : null}</div></>) : null}
 {T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
 <h1 className="zd-hc2d679a">{"Cards"}</h1>
 <span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>

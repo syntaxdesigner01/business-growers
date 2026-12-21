@@ -6159,3 +6159,46 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   border-radius: 14px;
   margin-bottom: 12px;
 }
+
+/* ---- recording an expense: a form inside a raised card, the same idiom as .zd-fin-fig ---- */
+.zd-fin-record {
+  background: #FFFFFF;
+  border: 1px solid #E8ECEF;
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(13,13,13,0.05), 0 16px 32px -20px rgba(13,13,13,0.22);
+}
+.zd-fin-record h3 { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: #1A1205; }
+.zd-fin-record > .zd-fin-s { margin-bottom: 14px; display: block; }
+
+.zd-fin-form {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.zd-fin-form .zd-fin-wide { grid-column: 1 / -1; }
+
+.zd-fin-formfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid #E8E1CE;
+}
+.zd-fin-formfoot .zd-fin-s { flex: 1 1 auto; }
+.zd-fin-formfoot button { margin-left: auto; }
+
+/* The category breakdown's bars, sitting beside the row/label/value shape .zd-books-row
+   already uses — the meter is just appended under the label. */
+.zd-fin-meter {
+  height: 7px;
+  border-radius: 999px;
+  background: #E8E1CE;
+  overflow: hidden;
+  margin-top: 5px;
+  max-width: 220px;
+}
+.zd-fin-meter i { display: block; height: 100%; background: #E3B93C; }

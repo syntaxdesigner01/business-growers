@@ -695,7 +695,7 @@ journey("every section of the console renders with real figures", async () => {
     const text = await page.evaluate(() => document.querySelector("main")?.innerText.length ?? 0);
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     // Finance's other screens arrive with M5–M8; until then they are an empty shell on purpose.
-    const unbuilt = ["finance/cashbook", "finance/recon", "finance/spend", "finance/payroll"];
+    const unbuilt = ["finance/cashbook", "finance/recon", "finance/payroll"];
     if (text < 400 && !unbuilt.includes(where)) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
     if (!fits) ok(false, `${where} does not scroll sideways`);
   }
@@ -856,6 +856,78 @@ journey("the stream pages, filters and exports", async () => {
   await context.close();
 });
 
+journey("expenses can be recorded through the real form, and voided through the menu", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "spend" }));
+  await page.waitForTimeout(6000);
+
+  const before = await vals(page, "(v) => ({ ready: v.spendReady, count: v.spendRows.length, total: v.spendTotal })");
+  ok(before.ready, "the expenses screen renders with what has already been recorded", JSON.stringify(before));
+
+  // Fill the real form, the way an office hand would: category, amount, date, payee.
+  await page.locator(".zd-fin-form select").nth(0).selectOption("stationery");
+  await page.locator(".zd-fin-form input[type=text]").nth(0).fill("2500");
+  await page.locator(".zd-fin-form input[type=date]").nth(0).fill("2026-12-20");
+  await page.locator(".zd-fin-form input[type=text]").nth(1).fill("E2E Test Vendor");
+  const canSave = await vals(page, "(v) => v.spCanSave");
+  ok(canSave, "the form is ready to save once an amount is entered");
+
+  await page.locator(".zd-fin-record button").last().click();
+  await page.waitForTimeout(3000);
+
+  const after = await vals(page, "(v) => ({ count: v.spendRows.length, total: v.spendTotal, toast: v.spendToast })");
+  ok(after.count === before.count + 1, "recording it adds exactly one row",
+    `${before.count} → ${after.count}`);
+  ok(/recorded/i.test(after.toast), "and confirms it", after.toast);
+
+  const newRow = await vals(page, "(v) => v.spendRows.find((r) => r.payee === 'E2E Test Vendor')");
+  ok(!!newRow && newRow.cat === "Stationery" && newRow.amount === "₦2,500",
+    "the new row carries what was typed in", JSON.stringify(newRow));
+  ok(!!newRow.ref && /^EXP-/.test(newRow.ref), "with a system-generated reference", newRow.ref);
+
+  // The books read this same period, so the new expense must already have moved them.
+  const books = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(books.spent >= 2500, "the books already count it", naira(books.spent));
+
+  // Void it through the row's own 3-dot menu, giving a reason the way the one other prompt
+  // in this console already does.
+  page.once("dialog", (dialog) => dialog.accept("Entered in error"));
+  const rowIndex = await vals(page, "(v) => v.spendRows.findIndex((r) => r.payee === 'E2E Test Vendor')");
+  await page.locator(".zd-table tbody tr").nth(rowIndex).locator(".zd-hb594dc7").click();
+  await page.waitForTimeout(500);
+  await page.locator('[role="menuitem"]', { hasText: "Void this expense" }).first().click();
+  await page.waitForTimeout(3000);
+
+  // The row itself is never removed — only its status changes, and what no longer counts
+  // towards the total is the standing count the footer and the books both read.
+  const stillShown = await vals(page, "(v) => v.spendRows.length");
+  ok(stillShown === after.count, "the voided row stays visible in the list, not removed",
+    `still ${stillShown} rows`);
+
+  const voidedRow = await vals(page, "(v) => v.spendRows.find((r) => r.voided)");
+  ok(!!voidedRow && voidedRow.cat === "Voided" && voidedRow.amount === "—",
+    "but it reads as voided rather than for its original category and amount", JSON.stringify(voidedRow));
+  ok(voidedRow.payee === "Entered in error", "carrying the reason it was given", voidedRow.payee);
+
+  const footer = await vals(page, "(v) => v.spendCount");
+  ok(footer.startsWith(String(before.count)), "and the footer's count goes back to not counting it",
+    footer);
+
+  const booksAfterVoid = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(booksAfterVoid.spent < books.spent, "and the books no longer count it",
+    `${naira(books.spent)} → ${naira(booksAfterVoid.spent)}`);
+
+  // A second attempt from the same row's menu offers nothing to do.
+  await page.locator(".zd-table tbody tr").nth(rowIndex).locator(".zd-hb594dc7").click();
+  await page.waitForTimeout(400);
+  const menu = await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent.trim()));
+  ok(menu.includes("Already voided") && !menu.includes("Void this expense"),
+    "and offers no way to void it twice", menu.join(", "));
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
 journey("the overview reads as the co-op's books", async () => {
   const { page, noise, context } = await signIn("super");
   const d = (await get(page, "/api/dashboard")).d;
@@ -962,7 +1034,12 @@ journey("the session can be ended and the door remembered", async () => {
 // ─────────────────────────────────────────────────────── run
 console.log(`\nEnd to end against ${BASE}${LIVE ? " (live — read-only journeys only)" : ""}\n`);
 const started = Date.now();
-for (const { name, run } of journeys) {
+// ONLY=some text node scripts/e2e.mjs — runs just the journeys whose name contains it, for fast
+// feedback while writing one. The default run (no ONLY) is everything, as always.
+const only = process.env.ONLY;
+const picked = only ? journeys.filter((j) => j.name.includes(only)) : journeys;
+if (only) console.log(`ONLY="${only}": running ${picked.length} of ${journeys.length} journeys\n`);
+for (const { name, run } of picked) {
   console.log(`\n• ${name}`);
   log.push(`\n• ${name}`);
   try {
