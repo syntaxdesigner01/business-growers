@@ -19,6 +19,7 @@ function allocatedNames(): string[] {
     "../lib/server/services/loans.ts",
     "../lib/server/services/remittances.ts",
     "../lib/server/services/messages.ts",
+    "../lib/server/services/expenses.ts",
   ];
   const found = new Set<string>();
   for (const path of sources) {

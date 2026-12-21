@@ -13,7 +13,7 @@ const random = (alphabet: string, length: number) =>
   Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join("");
 
 /** SAV-261026-YQEVV2SB — prefix, the date, then 8 random uppercase letters and numbers. */
-export function reference(prefix: "SAV" | "WDR" | "LN" | "REM", date = today()): string {
+export function reference(prefix: "SAV" | "WDR" | "LN" | "REM" | "EXP", date = today()): string {
   return `${prefix}-${date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}-${random(REFERENCE_ALPHABET, 8)}`;
 }
 

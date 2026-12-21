@@ -2,8 +2,8 @@ import "server-only";
 import type { CollectionReference, DocumentReference } from "firebase-admin/firestore";
 import { db } from "../db";
 import type {
-  AuditEntry, Card, Commission, Customer, KycRecord, Loan, Market, Message, Posting, Remittance, Staff,
-  Withdrawal,
+  AuditEntry, Card, Commission, Customer, Expense, KycRecord, Loan, Market, Message, Posting,
+  Remittance, SalaryPayment, Staff, Withdrawal,
 } from "./types";
 
 const collection = <T>(name: string) => () => db().collection(name) as CollectionReference<T>;
@@ -20,6 +20,10 @@ export const postings = collection<Posting>("postings");
 export const withdrawals = collection<Withdrawal>("withdrawals");
 export const loans = collection<Loan>("loans");
 export const remittances = collection<Remittance>("remittances");
+export const expenses = collection<Expense>("expenses");
+/** salary_payments/{staffId}_{month}: keyed so a month can only be paid once per person. */
+export const salaryPayments = collection<SalaryPayment>("salary_payments");
+export const salaryKey = (staffId: number, month: string) => `${staffId}_${month}`;
 export const messages = collection<Message>("messages");
 export const auditLog = collection<AuditEntry>("audit_log");
 export const settings = collection<{ value: string }>("settings");

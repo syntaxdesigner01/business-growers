@@ -297,6 +297,7 @@ const routes = [
         email: input.required("email"),
         marketId: input.optionalInt("market_id"),
         dailyTarget: input.optionalInt("daily_target") ?? 0,
+        monthlySalary: input.optionalInt("monthly_salary"),
         password: input.string("password"),
         kyc: {
           nin: input.string("nin"),

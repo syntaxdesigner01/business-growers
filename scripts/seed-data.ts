@@ -19,6 +19,12 @@ const lagosToday = () => new Date(Date.now() + 3_600_000).toISOString().slice(0,
 const at = (date: string, time = "09:15:00") => `${date} ${time}`;
 const back = (from: string, days: number) =>
   new Date(Date.parse(`${from}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+/** "2026-12" shifted by whole months, the same way lib/server/time.ts does it. */
+const shiftMonth = (month: string, by: number) => {
+  const d = new Date(Date.parse(`${month}-01T00:00:00Z`));
+  d.setUTCMonth(d.getUTCMonth() + by);
+  return d.toISOString().slice(0, 7);
+};
 
 /** The key format of uniques/ — the same as unique() in lib/server/data/refs.ts. */
 const uniqueKey = (kind: string, value: string) => `${kind}:${encodeURIComponent(value.trim().toLowerCase())}`;
@@ -36,14 +42,15 @@ const MARKETS = [
 ];
 
 const STAFF = [
-  { id: 1, role: "super_admin", name: "Admin Super", email: "superadmin", phone: "08030000001", market: null, target: 0 },
-  { id: 2, role: "admin", name: "Oluwaseun Adeyemi", email: "admin", phone: "08030000002", market: null, target: 0 },
-  { id: 3, role: "collector", name: "Ifunanya Q. Ezieke", email: "ifunanya", phone: "08030000003", market: 1, target: 110_000 },
-  { id: 4, role: "collector", name: "NiceZ Brad", email: "nicez", phone: "08030000004", market: 2, target: 80_000 },
-  { id: 5, role: "collector", name: "Tunde Adewale", email: "tunde", phone: "08030000005", market: 3, target: 90_000 },
-  { id: 6, role: "collector", name: "Chioma Okafor", email: "chioma", phone: "08030000006", market: 4, target: 60_000 },
-  { id: 7, role: "collector", name: "Musa Bello", email: "musa", phone: "08030000007", market: 5, target: 75_000 },
-  { id: 8, role: "admin", name: "Kemi Nnamdi", email: "kemi", phone: "08030000008", market: null, target: 0 },
+  { id: 1, role: "super_admin", name: "Admin Super", email: "superadmin", phone: "08030000001", market: null, target: 0, salary: 60_000 },
+  { id: 2, role: "admin", name: "Oluwaseun Adeyemi", email: "admin", phone: "08030000002", market: null, target: 0, salary: 45_000 },
+  { id: 3, role: "collector", name: "Ifunanya Q. Ezieke", email: "ifunanya", phone: "08030000003", market: 1, target: 110_000, salary: 35_000 },
+  { id: 4, role: "collector", name: "NiceZ Brad", email: "nicez", phone: "08030000004", market: 2, target: 80_000, salary: 35_000 },
+  { id: 5, role: "collector", name: "Tunde Adewale", email: "tunde", phone: "08030000005", market: 3, target: 90_000, salary: 35_000 },
+  { id: 6, role: "collector", name: "Chioma Okafor", email: "chioma", phone: "08030000006", market: 4, target: 60_000, salary: 35_000 },
+  { id: 7, role: "collector", name: "Musa Bello", email: "musa", phone: "08030000007", market: 5, target: 75_000, salary: 35_000 },
+  // Not on the payroll, so the Salaries screen has somebody to add.
+  { id: 8, role: "admin", name: "Kemi Nnamdi", email: "kemi", phone: "08030000008", market: null, target: 0, salary: null },
 ];
 
 const PERMISSIONS: Record<string, Record<string, boolean>> = {
@@ -83,6 +90,21 @@ const SAVERS = [
 ];
 
 /**
+ * What the co-op spent. Enough shape for the Finance screens to have something to show: a
+ * payroll run, the market rents, and the small running costs. `ago` is days back from today.
+ */
+const EXPENSES: {
+  category: string; amount: number; ago: number; method: "cash" | "transfer";
+  payee: string; market: number | null; staff: number | null; note: string | null;
+}[] = [
+  { category: "rent", amount: 60_000, ago: 0, method: "transfer", payee: "Lagos Island LG", market: 1, staff: null, note: "Stall rent, December" },
+  { category: "transport", amount: 4_500, ago: 0, method: "cash", payee: "Ifunanya Q. Ezieke", market: 1, staff: 3, note: "Danfo fare, week 3" },
+  { category: "stationery", amount: 8_500, ago: 2, method: "cash", payee: "Jide Prints", market: null, staff: null, note: "500 contribution cards" },
+  { category: "bank_charges", amount: 2_150, ago: 8, method: "transfer", payee: "GTBank", market: null, staff: null, note: null },
+  { category: "transport", amount: 3_800, ago: 9, method: "cash", payee: "Tunde Adewale", market: 3, staff: 5, note: "Danfo fare, week 2" },
+];
+
+/**
  * Each card the demo needs. `daysPaid` is what has been approved; a card at CYCLE_DAYS - 1 is
  * the one to use by hand for watching a roll happen.
  */
@@ -118,9 +140,9 @@ const CARDS: { saver: number; daily: number; daysPaid: number; note?: string; ro
  * handed an id that is already taken. So a seed empties these first: it is a reset, not a merge.
  */
 const OWNED = [
-  "audit_log", "cards", "commissions", "counters", "customer_kyc", "customers", "loans", "markets",
-  "messages", "postings", "remittances", "role_permissions", "sessions", "settings", "staff",
-  "staff_kyc", "uniques", "withdrawals",
+  "audit_log", "cards", "commissions", "counters", "customer_kyc", "customers", "expenses", "loans",
+  "markets", "messages", "postings", "remittances", "role_permissions", "salary_payments",
+  "sessions", "settings", "staff", "staff_kyc", "uniques", "withdrawals",
 ];
 
 async function empty(db: Firestore): Promise<number> {
@@ -163,6 +185,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       role: person.role,
       marketId: person.market,
       dailyTarget: person.target,
+      monthlySalary: person.salary,
       status: "active",
       passwordHash: person.role === "collector" ? null : person.id === 1 ? SUPER_HASH : ADMIN_HASH,
       pinHash: person.role === "collector" ? PIN_HASH : null,
@@ -241,6 +264,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
         syncedAt: postedAt,
         status: "approved",
         approvedBy: 2,
+        decidedAt: null,
         note: null,
       });
       lastPaid.set(id, postedAt);
@@ -350,6 +374,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       syncedAt: at(today, "11:05:00"),
       status: "pending",
       approvedBy: null,
+      decidedAt: null,
       note: null,
     });
   });
@@ -373,6 +398,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     syncedAt: at(reversedDay, "12:00:00"),
     status: "reversed",
     approvedBy: 2,
+    decidedAt: at(reversedDay, "16:40:00"),
     note: "Counted twice on the round.",
   });
 
@@ -452,6 +478,53 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     note: "₦2,000 short — collector checking.",
   });
 
+  // ---- what the co-op spent -------------------------------------------------------------
+  let expenseNo = 0;
+  const expense = (
+    category: string, amount: number, day: string, method: "cash" | "transfer",
+    payee: string, market: number | null, staffId: number | null, note: string | null,
+  ) => {
+    expenseNo += 1;
+    put("expenses", expenseNo, {
+      id: expenseNo,
+      reference: reference("EXP", day, expenseNo),
+      category, amount,
+      spentAt: day,
+      method, payee, note,
+      marketId: market,
+      staffId,
+      status: "recorded",
+      voidedAt: null,
+      voidedBy: null,
+      createdBy: 1,
+      createdAt: at(day, "17:30:00"),
+    });
+    return expenseNo;
+  };
+
+  for (const row of EXPENSES) {
+    expense(row.category, row.amount, back(asOf, row.ago), row.method, row.payee, row.market, row.staff, row.note);
+  }
+
+  // Last month's payroll, paid. One expense each, so a collector's salary lands on their market.
+  const payMonth = shiftMonth(asOf.slice(0, 7), -1);
+  const payDay = `${payMonth}-28`;
+  for (const person of STAFF) {
+    if (!person.salary) continue;
+    const id = expense("salaries", person.salary, payDay, "transfer", person.name, person.market, person.id,
+      `Salary for ${payMonth}`);
+    put("salary_payments", `${person.id}_${payMonth}`, {
+      staffId: person.id,
+      month: payMonth,
+      expected: person.salary,
+      amount: person.salary,
+      note: null,
+      expenseId: id,
+      paidAt: at(payDay, "16:00:00"),
+      paidBy: 1,
+    });
+  }
+
   put("settings", "company_name", { value: "Business Growers Thrift & Credit Co-op" });
   put("settings", "currency", { value: "NGN" });
   put("settings", "cycle_days", { value: String(CYCLE_DAYS) });
@@ -478,6 +551,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     staff_codes: STAFF.length,
     loans: loans.length,
     loan_repayments: 1,
+    expenses: expenseNo, // every expense written above, payroll included — not EXPENSES.length
     withdrawals: 0,
     remittances: 2,
   };
