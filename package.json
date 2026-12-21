@@ -17,10 +17,15 @@
     "firebase:connect": "node scripts/firebase.mjs connect",
     "firebase:check": "node scripts/firebase.mjs check",
     "firebase:rules": "node scripts/firebase.mjs rules",
+    "preseed": "node scripts/node-version.mjs",
     "seed": "node --env-file=.env.local scripts/seed.ts",
+    "prebootstrap:admin": "node scripts/node-version.mjs",
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.ts",
+    "prebootstrap:config": "node scripts/node-version.mjs",
     "bootstrap:config": "node --env-file=.env.local scripts/bootstrap-config.ts",
+    "prebootstrap:config:live": "node scripts/node-version.mjs",
     "bootstrap:config:live": "node --env-file=.env.local --env-file=.env.firebase.local scripts/bootstrap-config.ts --force",
+    "prebootstrap:admin:live": "node scripts/node-version.mjs",
     "bootstrap:admin:live": "node --env-file=.env.local --env-file=.env.firebase.local scripts/bootstrap-admin.ts --force"
   },
   "dependencies": {

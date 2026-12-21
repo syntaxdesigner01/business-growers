@@ -49,7 +49,10 @@ npm run seed
 npm run dev                       # http://localhost:3000
 ```
 
-`npm run seed` fills an empty emulator; re-running it resets the demo data. Sign-ins are in `README.md`.
+`npm run seed` **resets** the emulator: it clears the collections the app owns, then writes the
+demo data. That includes the staff collection, so the super admin `npm run bootstrap:admin`
+made from your `ADMIN_EMAIL` goes with it — the seed puts that account straight back
+afterwards whenever those settings are still in `.env.local`. Sign-ins are in `README.md`.
 
 ## Routes
 
