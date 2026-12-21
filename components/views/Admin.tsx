@@ -19,6 +19,10 @@ class Component extends DCLogic {
       cardFilter: 'all', cardSel: null, cardBoxes: null, boxSel: null,
       newCard: { open: false, customerId: null, q: '', listOpen: false, amount: '' }, cardToast: '',
       navOpen: false,
+      // The books are always read for a period; every Finance screen shares this one.
+      fin: { period: 'this_month', from: '', to: '' }, finData: null, finBusy: false, finError: '',
+      spendForm: { category: 'transport', amount: '', spentAt: '', method: 'cash', payee: '', marketId: '', staffId: '', note: '' },
+      spendCat: 'all', spendToast: '',
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -49,6 +53,31 @@ class Component extends DCLogic {
   componentDidUpdate(prevProps, prevState) {
     // The dashboard chart range is read server-side, so changing it refetches.
     if (prevState && prevState.chart !== this.state.chart) this.loadDashboard();
+    if (!prevState) return;
+    // The books are read for a period, and only when you are looking at them — they are the
+    // heaviest read in the console and most sessions never open Finance at all.
+    const was = prevState.fin, now = this.state.fin;
+    const entered = prevState.sec !== 'finance' && this.state.sec === 'finance';
+    const moved = was.period !== now.period || was.from !== now.from || was.to !== now.to;
+    if (this.state.sec === 'finance' && (entered || moved || this.state.finData === null)) this.loadFinance();
+  }
+
+  /** The query string every Finance screen is read with. */
+  finQuery() {
+    const { period, from, to } = this.state.fin;
+    return period === 'custom' && from && to ? { from, to } : { period };
+  }
+
+  loadFinance() {
+    if (this.state.finBusy) return Promise.resolve();
+    this.setState({ finBusy: true, finError: '' });
+    const q = this.finQuery();
+    return Promise.all([
+      ZD.get('/api/finance/books', q),
+      ZD.get('/api/finance/expenses', q),
+    ])
+      .then(([books, spend]) => this.setState({ finData: { books, spend }, finBusy: false }))
+      .catch((e) => this.setState({ finBusy: false, finError: e.message }));
   }
 
   patchApi(patch) {
@@ -235,6 +264,29 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state;
     const ng = ZD.money; // same formatting as every other screen (public/assets/js/zd-api.js)
+    // What each kind of money event is called on screen. Mirrors KIND_LABELS on the server.
+    const FIN_LABELS = { collection: 'Collections', collection_back: 'Taken back', commission: 'Day kept',
+      commission_back: 'Day given back', payout: 'Payouts', loan_out: 'Loans given', interest: 'Interest charged',
+      repayment: 'Repayments', remittance: 'Hand-ins', shortage: 'Short', expense: 'Expenses' };
+
+    // ---- the books -------------------------------------------------------------------
+    // One period, read once, shared by every Finance screen. `fin.d` is the books for it;
+    // until the first read lands every figure reads as a dash rather than as zero, because
+    // "nothing yet" and "none" are different answers and only one of them is true.
+    const fin = (() => {
+      const data = s.finData;
+      const books = data ? data.books : null;
+      return { ready: !!books, d: books || {}, spend: data ? data.spend.expenses : null, range: books ? books.range : null };
+    })();
+    const fmoney = (n) => (fin.ready && typeof n === 'number' ? ng(n) : '\u2014');
+    /** A figure against the same length of time before it: "up from ₦9,100". */
+    const against = (now, was) => {
+      if (!fin.ready || typeof was !== 'number') return { note: '', dir: 'flat' };
+      if (was === now) return { note: 'the same as the period before', dir: 'flat' };
+      const up = now > was;
+      return { note: (up ? '\u2191 up from ' : '\u2193 down from ') + ng(was), dir: up ? 'up' : 'down' };
+    };
+
     const isSuper = s.role === 'super';
     // True while THIS collector has an outstanding, unexpired "Send code" — drives the
     // Send code / Review code toggle on their row. Only one code is tracked client-side at a
@@ -246,6 +298,9 @@ class Component extends DCLogic {
       // Cards stands on its own: it is what the co-op does, not a corner of Users.
       cards: { title: 'Cards', subs: [] },
       tx: { title: 'Transactions', subs: [['overview', 'Overview'], ['ledger', 'Posting ledger'], ['withdrawals', 'Withdrawals'], ['remittance', 'Marketer remittance']] },
+      // The books. Alongside Transactions, not inside it: that section is the day's work,
+      // this one is what the day's work added up to. Super admin only, like Settings.
+      finance: { title: 'Finance', land: 'books', subs: [['books', 'Overview'], ['stream', 'Transactions'], ['cashbook', 'Cash book'], ['recon', 'Reconciliation'], ['spend', 'Expenses'], ['payroll', 'Salaries']] },
       credit: { title: 'Loans', subs: [['kyc', 'New application'], ['loans', 'Loan book']] },
       comm: { title: 'Communication', subs: [['overview', 'Overview'], ['sms', 'SMS'], ['email', 'Email']] },
       settings: { title: 'Settings', subs: [['overview', 'Overview'], ['roles', 'Roles & permissions'], ['staff', 'Staff management'], ['markets', 'Markets setup']] }
@@ -256,12 +311,14 @@ class Component extends DCLogic {
       roles: ['Settings', 'Choose what Admins and Agents can see and do, with simple on/off permissions.'],
       staff: ['Settings', 'Add or deactivate staff accounts, assign markets, and reset passwords or collector PINs.']
     };
-    const sec = (!isSuper && s.sec === 'settings') ? 'dashboard' : s.sec;
+    const sec = (!isSuper && (s.sec === 'settings' || s.sec === 'finance')) ? 'dashboard' : s.sec;
     const view = secs[sec] && secs[sec].subs.length === 0 ? sec : s.sub;
     const go = {}, bg = {}, fg = {}, fw = {}, cur = {}, v = {}, sh = {};
     Object.keys(secs).forEach((k) => {
       const on = sec === k;
-      go[k] = () => this.setState({ sec: k, sub: 'overview', sel: null });
+      // Most sections land on the shared hub; one that has no 'overview' of its own says
+      // where it lands instead, rather than every section having to.
+      go[k] = () => this.setState({ sec: k, sub: secs[k].land || 'overview', sel: null });
       bg[k] = on ? '#FFFFFF' : 'transparent';
       sh[k] = on ? '0 1px 2px rgba(13,13,13,0.06), 0 4px 12px rgba(13,13,13,0.06)' : 'none';
       fg[k] = on ? '#9A7410' : '#334155';
@@ -276,7 +333,8 @@ class Component extends DCLogic {
     // Tapping a nav target also dismisses the phone off-canvas sidebar (a no-op on desktop,
     // where navOpen is always false).
     Object.keys(go).forEach((k) => { const jump = go[k]; const leaf = !secs[k] || !secs[k].subs.length; go[k] = () => { jump(); if (leaf) this.closeNav(); }; });
-    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'cards', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets'].forEach((k) => { v[k] = view === k; });
+    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'cards', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets',
+      'books', 'stream', 'cashbook', 'recon', 'spend', 'payroll'].forEach((k) => { v[k] = view === k; });
     // The drawer's sub-lists: a section is expanded when it is the one you are in,
     // so no extra state is held and the 900px block can hide them outright.
     const navSubs = {};
@@ -1107,6 +1165,9 @@ class Component extends DCLogic {
     const BANNERS = {
       people: { img: '/assets/img/market-woman-stall.jpg', alt: 'Market woman arranging pepper and tomatoes at her stall', pos: 'center 35%', note: 'Every saver, every collector', title: 'Users', chips: [[String(s.api.custCounts.active || 0), 'active savers'], [String(staffAll.length), 'staff'], [String(vqOpen.length), 'to verify']] },
       cards: { img: '/assets/img/plantain-seller.jpg', alt: 'Plantain seller counting out her bunches', pos: 'center 40%', note: 'Small small, e go gather', title: 'Cards', chips: [[String(cardCounts.active || 0), 'running'], [String(cardCounts.completed || 0), 'to collect'], [ZD.shortMoney(s.api.cardHeld || 0), 'held']] },
+      finance: { img: '/assets/img/calabash-woman.jpg', alt: 'Trader counting her takings into a calabash at the end of the day', pos: 'center 40%', note: 'Every naira, on record', title: 'Finance', chips: fin.ready
+        ? [[ZD.shortMoney(fin.d.officeCash), 'office cash'], [ZD.shortMoney(fin.d.profit), fin.d.profit < 0 ? 'lost this period' : 'profit this period'], [String(fin.d.entries), 'entries']]
+        : [['—', 'office cash'], ['—', 'profit'], ['—', 'entries']] },
       tx: { img: '/assets/img/fruit-seller-naira.jpg', alt: 'Fruit seller counting naira notes at his stall', pos: 'center 40%', note: 'Money in, money out', title: 'Transactions', chips: [[ZD.shortMoney(dashTotals.collected_today), 'collected today'], [String(pendN), 'withdrawals waiting'], [String((s.api.completing || []).length), 'cards finishing']] },
       credit: { img: '/assets/img/food-seller-grill.jpg', alt: 'Food seller turning grilled meat at a roadside stall', pos: 'center 40%', note: 'Lend with care', title: 'Loans', chips: [[String(lnActive.length), 'active loans'], [ng(lnActive.reduce((a, l) => a + l.owedRaw, 0)), 'still owed'], [String(lnReqs.filter((q) => q.pending).length), 'waiting for approval']] },
       comm: { img: '/assets/img/mother-daughter-shop.jpg', alt: 'Mother at her shop front with her daughter', pos: 'center 30%', note: 'Talk to them like family', title: 'Communication', chips: [[String(s.api.msgStats.units_this_month || 0), 'SMS units this month'], [String((s.api.messages || []).length), 'messages'], [String(s.api.custCounts.active || 0), 'savers reachable']] },
@@ -1534,6 +1595,60 @@ class Component extends DCLogic {
         this.act('newcard', () => ZD.post('/api/cards', { customer_id: ncSaver.id, daily_amount: ncNum }),
           'Card opened for ' + ncSaver.name + ' at ' + ng(ncNum) + ' a day.');
       },
+      // ---- Finance: the period filter, the strip, and the overview ----------------------
+      finPeriods: [
+        ['this_week', 'This week'], ['last_week', 'Last week'], ['this_month', 'This month'],
+        ['last_month', 'Last month'], ['last_3_months', 'Last 3 months'],
+        ['this_year', 'This year'], ['last_year', 'Last year'], ['custom', 'Pick the dates\u2026'],
+      ].map(([v2, label]) => ({ v: v2, label })),
+      finPeriod: s.fin.period,
+      finPickPeriod: (e) => this.setState({ fin: { ...s.fin, period: e.target.value } }),
+      finCustom: s.fin.period === 'custom',
+      finFrom: s.fin.from, finTo: s.fin.to,
+      finOnFrom: (e) => this.setState({ fin: { ...s.fin, from: e.target.value } }),
+      finOnTo: (e) => this.setState({ fin: { ...s.fin, to: e.target.value } }),
+      finRange: fin.ready ? `${ZD.date(fin.range.from)} \u2013 ${ZD.date(fin.range.to)}` : '',
+      finCount: fin.ready ? `${fin.d.entries.toLocaleString('en-NG')} ${fin.d.entries === 1 ? 'entry' : 'entries'}` : '',
+      finBusy: s.finBusy, finReady: fin.ready, finError: s.finError,
+      finRetry: () => this.loadFinance(),
+
+      // The strip that has to move when money does. One set of figures, read by every screen
+      // in the section, so paying a salary cannot leave the cash where it was.
+      finStrip: [
+        { k: 'Office cash', v: fmoney(fin.d.officeCash), s: 'safe and bank', neg: fin.d.officeCash < 0 },
+        { k: 'Collector float', v: fmoney(fin.d.collectorFloat), s: 'rounds not yet handed in', neg: false },
+        { k: 'Spent this period', v: fin.ready ? '\u2212' + ng(fin.d.spent) : '\u2014', s: 'what has gone out', neg: fin.ready && fin.d.spent > 0 },
+        { k: 'Profit this period', v: fmoney(fin.d.profit), s: fin.ready ? ng(fin.d.earned) + ' earned, less what was spent' : '', neg: fin.d.profit < 0 },
+      ],
+
+      finBands: !fin.ready ? [] : [
+        { title: 'What the co-op earned', note: 'Against the same length of time before it.', figs: [
+          { k: 'Day kept on cards', v: ng(fin.d.byKind.commission ? fin.d.byKind.commission.amount : 0),
+            s: (fin.d.byKind.commission ? fin.d.byKind.commission.count : 0) + ' cards completed', dir: 'flat' },
+          { k: 'Interest charged on loans', v: ng(fin.d.byKind.interest ? fin.d.byKind.interest.amount : 0),
+            s: (fin.d.byKind.interest ? fin.d.byKind.interest.count : 0) + ' loans given out', dir: 'flat' },
+          { k: 'Spent', v: '\u2212' + ng(fin.d.spent), ...against(fin.d.spent, fin.d.before.spent), neg: true },
+          { k: 'Profit', v: ng(fin.d.profit), ...against(fin.d.profit, fin.d.before.profit), lead: true, neg: fin.d.profit < 0 },
+        ] },
+        { title: 'Where the money is', note: 'As things stand now, not just for this period.', figs: [
+          { k: 'Held for savers', v: ng(fin.d.heldForSavers), s: 'on running cards \u2014 never the co-op\u2019s', dir: 'flat' },
+          { k: 'Loans still owed to us', v: ng(fin.d.loansOutstanding), s: 'principal and interest together', dir: 'flat' },
+          { k: 'Collector float', v: ng(fin.d.collectorFloat), s: 'in pockets, not yet handed in', dir: 'flat' },
+          { k: 'Office cash', v: ng(fin.d.officeCash), s: 'safe and bank', dir: 'flat', neg: fin.d.officeCash < 0 },
+        ] },
+        { title: 'What actually moved', note: 'Only money that changed hands. The day kept and a hand-in move none.', figs: [
+          { k: 'Cash in', v: ng(fin.d.cashIn), ...against(fin.d.cashIn, fin.d.before.cashIn) },
+          { k: 'Cash out', v: ng(fin.d.cashOut), ...against(fin.d.cashOut, fin.d.before.cashOut) },
+          { k: 'Net', v: ng(fin.d.net), ...against(fin.d.net, fin.d.before.net), lead: true, neg: fin.d.net < 0 },
+        ] },
+      ],
+
+      finKinds: !fin.ready ? [] : Object.entries(fin.d.byKind)
+        .map(([k, row]) => ({ k, label: FIN_LABELS[k] || k, count: String(row.count), amount: ng(row.amount) }))
+        .sort((a, b) => Number(b.count) - Number(a.count)),
+      finHasKinds: fin.ready && Object.keys(fin.d.byKind).length > 0,
+      finNote: 'The day the co-op keeps is earnings on money already in hand, and a hand-in is the same money moving from a pocket to the safe. Neither moves the balance \u2014 counting either as cash would count every naira twice.',
+
       go, bg, fg, fw, cur, v, sh,
       hub: hubs[sec] || [], hubIntro: intros[sec] ? { title: intros[sec][0], sub: intros[sec][1] } : { title: '', sub: '' },
       signOut: () => ZD.logout(),
@@ -1687,6 +1802,12 @@ export default createView(Component, (v) => (
 <span className="zd-he82428e">{`${S(v.pendingCount)}`}</span>
 <svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
 {T(v.openTx) ? (<><div className="zd-adm-subnav">{L(v.subsTx).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+{T(v.isSuper) ? (<><button type="button" onClick={E(v.go?.finance)} aria-current={A(v.cur?.finance)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.finance)}; box-shadow: ${S(v.sh?.finance)}; color: ${S(v.fg?.finance)}; font-weight: ${S(v.fw?.finance)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v14.5"></path>
+<path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19"></path>
+<path d="M8 7h7M8 11h7M8 15h4"></path></svg>
+{"Finance"}
+<svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+{T(v.openFinance) ? (<><div className="zd-adm-subnav">{L(v.subsFinance).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}</>) : null}
 <button type="button" onClick={E(v.go?.credit)} aria-current={A(v.cur?.credit)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.credit)}; box-shadow: ${S(v.sh?.credit)}; color: ${S(v.fg?.credit)}; font-weight: ${S(v.fw?.credit)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle>
 <path d="M12 6v4M3 21v-3l4-2h5l3 2h4a2 2 0 0 1 2 2v1"></path></svg>
 {"Loans"}
@@ -2566,6 +2687,36 @@ export default createView(Component, (v) => (
 {T(_q?.done) ? (<><span className="zd-h062abd0">{"Verified"}</span></>) : null}</div></Fragment>))}</aside></div></div></>) : null}
 {" "}
 {" "}
+{T(v.v?.books) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"The books"}</h1>
+<span className="zd-ha5e900e">{"What the co-op earned, where the money is, and what actually moved."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="fin-period">{"Period"}</label>
+<select className="zd-fin-pick" id="fin-period" value={V(v.finPeriod)} onChange={E(v.finPickPeriod)}>{L(v.finPeriods).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+{T(v.finCustom) ? (<><span className="zd-fin-dates"><input className="zd-fin-date" type="date" value={V(v.finFrom)} onChange={E(v.finOnFrom)} aria-label="From" />
+<span>{"to"}</span>
+<input className="zd-fin-date" type="date" value={V(v.finTo)} onChange={E(v.finOnTo)} aria-label="To" /></span></>) : null}
+<span className="zd-fin-cap">{`${S(v.finRange)}`}</span>
+<span className="zd-fin-cap">{`${S(v.finCount)}`}</span></div>
+{T(v.finError) ? (<><div className="zd-h029b413" role="alert">{`${S(v.finError)} `}
+<button className="zd-fin-retry" type="button" onClick={E(v.finRetry)}>{"Try again"}</button></div></>) : null}
+<section className="zd-fin-strip" aria-label="Where the money stands">{L(v.finStrip).map((_c, $index) => (<Fragment key={$index}><div className="zd-fin-cell"><span className="zd-fin-k">{`${S(_c?.k)}`}</span>
+<span className={A(_c?.neg ? 'zd-fin-v zd-fin-neg' : 'zd-fin-v')}>{`${S(_c?.v)}`}</span>
+<span className="zd-fin-s">{`${S(_c?.s)}`}</span></div></Fragment>))}</section>
+{T(v.finBusy) ? (<><p className="zd-fin-wait">{"Reading the books\u2026"}</p></>) : null}
+{L(v.finBands).map((_b, $index) => (<Fragment key={$index}><div className="zd-fin-band"><div className="zd-fin-bandh"><h3>{`${S(_b?.title)}`}</h3>
+<span>{`${S(_b?.note)}`}</span></div>
+<div className="zd-fin-figs">{L(_b?.figs).map((_f, $index) => (<Fragment key={$index}><div className={A(_f?.lead ? 'zd-fin-fig zd-fin-lead' : 'zd-fin-fig')}><span className="zd-fin-figk">{`${S(_f?.k)}`}</span>
+<span className={A(_f?.neg ? 'zd-fin-figv zd-fin-neg' : 'zd-fin-figv')}>{`${S(_f?.v)}`}</span>
+<span className={A('zd-fin-figs2 zd-fin-' + S(_f?.dir || 'flat'))}>{`${S(_f?.note || _f?.s || '')}`}</span></div></Fragment>))}</div></div></Fragment>))}
+{T(v.finHasKinds) ? (<><div className="zd-fin-band"><div className="zd-fin-bandh"><h3>{"Everything that happened"}</h3>
+<span>{"Every kind of entry in this period, and how many of each."}</span></div>
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"KIND"}</th>
+<th className="zd-th-right">{"HOW MANY"}</th>
+<th className="zd-th-right">{"TOTAL"}</th></tr></thead>
+<tbody>{L(v.finKinds).map((_k, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-td" data-l="KIND">{`${S(_k?.label)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="HOW MANY">{`${S(_k?.count)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="TOTAL">{`${S(_k?.amount)}`}</td></tr></Fragment>))}</tbody></table></div>
+<p className="zd-books-foot">{`${S(v.finNote)}`}</p></div></>) : null}</div></>) : null}
 {T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
 <h1 className="zd-hc2d679a">{"Cards"}</h1>
 <span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>

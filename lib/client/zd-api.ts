@@ -362,14 +362,23 @@ export const ZD = {
    */
   stands: (status: unknown) => status === "pending" || status === "approved",
 
-  money: (naira: unknown) => "₦" + Math.round(Number(naira) || 0).toLocaleString("en-NG"),
+  /**
+   * ₦12,400, and −₦9,350 rather than ₦-9,350: the sign belongs to the amount, not to the
+   * symbol. Nothing showed a negative figure until the books did.
+   */
+  money: (naira: unknown) => {
+    const whole = Math.round(Number(naira) || 0);
+    return (whole < 0 ? "\u2212\u20a6" : "\u20a6") + Math.abs(whole).toLocaleString("en-NG");
+  },
 
   /** ₦1.2m / ₦94k — for chart labels and tight cards. */
   shortMoney(naira: unknown): string {
     const n = Number(naira) || 0;
-    if (Math.abs(n) >= 1000000) return "₦" + (n / 1000000).toFixed(1).replace(/\.0$/, "") + "m";
-    if (Math.abs(n) >= 1000) return "₦" + Math.round(n / 1000) + "k";
-    return "₦" + n;
+    const sign = n < 0 ? "\u2212" : "";
+    const size = Math.abs(n);
+    if (size >= 1000000) return sign + "\u20a6" + (size / 1000000).toFixed(1).replace(/\.0$/, "") + "m";
+    if (size >= 1000) return sign + "\u20a6" + Math.round(size / 1000) + "k";
+    return sign + "\u20a6" + size;
   },
 
   /** 29 Oct 2026 */

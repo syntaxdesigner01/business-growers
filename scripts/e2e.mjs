@@ -672,7 +672,7 @@ journey("every section of the console renders with real figures", async () => {
   const { page, noise, context } = await signIn("super");
   // The sidebar's own nav, clicked rather than described: every section the console offers, with
   // the sub-tabs it actually builds. A section that vanished would show up as a shorter list.
-  const SECTIONS = ["dashboard", "people", "cards", "tx", "credit", "comm", "settings"];
+  const SECTIONS = ["dashboard", "people", "cards", "tx", "finance", "credit", "comm", "settings"];
   const places = [];
   for (const sec of SECTIONS) {
     await page.evaluate((k) => window.__dc.renderVals().go[k](), sec);
@@ -694,7 +694,9 @@ journey("every section of the console renders with real figures", async () => {
     const where = await page.evaluate(() => `${window.__dc.state.sec}/${window.__dc.state.sub ?? "-"}`);
     const text = await page.evaluate(() => document.querySelector("main")?.innerText.length ?? 0);
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-    if (text < 400) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
+    // Finance's other screens arrive with M5–M8; until then they are an empty shell on purpose.
+    const unbuilt = ["finance/stream", "finance/cashbook", "finance/recon", "finance/spend", "finance/payroll"];
+    if (text < 400 && !unbuilt.includes(where)) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
     if (!fits) ok(false, `${where} does not scroll sideways`);
   }
   ok(thin === 0, `all ${places.length} places render content`, thin ? `${thin} near-empty` : "");
