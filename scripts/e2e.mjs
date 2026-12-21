@@ -695,7 +695,7 @@ journey("every section of the console renders with real figures", async () => {
     const text = await page.evaluate(() => document.querySelector("main")?.innerText.length ?? 0);
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     // Finance's other screens arrive with M5–M8; until then they are an empty shell on purpose.
-    const unbuilt = ["finance/cashbook", "finance/recon", "finance/payroll"];
+    const unbuilt = ["finance/cashbook", "finance/recon"];
     if (text < 400 && !unbuilt.includes(where)) { thin += 1; ok(false, `${where} renders something`, `${text} characters`); }
     if (!fits) ok(false, `${where} does not scroll sideways`);
   }
@@ -923,6 +923,73 @@ journey("expenses can be recorded through the real form, and voided through the 
   const menu = await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent.trim()));
   ok(menu.includes("Already voided") && !menu.includes("Void this expense"),
     "and offers no way to void it twice", menu.join(", "));
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
+journey("a salary is just an expense with someone's name on it", async () => {
+  const { page, noise, context } = await signIn("super");
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "payroll" }));
+  await page.waitForTimeout(6000);
+
+  const first = await vals(page, "(v) => ({ ready: v.payReady, rows: v.payRows.length, month: v.payMonthValue })");
+  ok(first.ready && first.rows > 0, "the payroll renders with whoever already has a salary set",
+    JSON.stringify(first));
+
+  const due = await vals(page, "(v) => v.payRows.filter((r) => !r.paid).length");
+  ok(due > 0, "at least one of them has not been paid this month yet", `${due} due`);
+
+  // Pay the first unpaid row through its own button, the way the office would.
+  const target = await vals(page, "(v) => { const r = v.payRows.find((p) => !p.paid); return { name: r.name, monthly: r.monthly }; }");
+  await act(page, "(v) => v.payRows.find((p) => !p.paid).pay()");
+  await page.waitForTimeout(3000);
+
+  const paidRow = await vals(page, `(v) => v.payRows.find((r) => r.name === ${JSON.stringify(target.name)})`);
+  ok(paidRow.paid && paidRow.amountPaid === target.monthly,
+    "paying them marks the row paid, at their usual figure", JSON.stringify(paidRow));
+  ok(/^EXP-/.test(paidRow.ref), "with the reference of the expense it actually wrote", paidRow.ref);
+
+  // That expense is not invented for the screen — it is a real row the books already read.
+  const books = (await get(page, "/api/finance/books?period=" + first.month)).d;
+  ok(books.byKind.expense && books.byKind.expense.amount > 0,
+    "and the books count it as an ordinary expense", naira(books.spent));
+
+  // Paying the same person again for the same month is refused, API and UI both.
+  const idMatch = await vals(page, `(v) => v.payRows.find((r) => r.name === ${JSON.stringify(target.name)})`);
+  ok(!idMatch.canPay, "the row no longer offers a way to pay them again");
+
+  // Pay everyone else left.
+  const dueBefore = await vals(page, "(v) => v.payRows.filter((p) => !p.paid).length");
+  if (dueBefore > 0) {
+    await act(page, "(v) => v.payAll()");
+    await page.waitForTimeout(4000);
+    const allPaid = await vals(page, "(v) => v.payRows.every((r) => r.paid)");
+    ok(allPaid, "paying everyone left settles the whole payroll for the month");
+    const label = await vals(page, "(v) => v.payAllLabel");
+    ok(/everyone is paid/i.test(label), "and the button says so rather than offering it again", label);
+  }
+
+  // Putting someone new on the payroll is the same PATCH Staff management already uses — it is
+  // not a second way to set a salary, just the same field reached from here.
+  const benchBefore = await vals(page, "(v) => v.benchList.length");
+  if (benchBefore > 1) { // more than just the placeholder option
+    const pick = await vals(page, "(v) => v.benchList[1]"); // [0] is "— pick someone —"
+    await act(page, `(v) => { const s=${JSON.stringify(pick)}; v.addOnStaffId({ target: { value: s.v } }); }`);
+    await act(page, "(v) => v.addOnAmount({ target: { value: '12000' } })");
+    await page.waitForTimeout(300);
+    const canSave = await vals(page, "(v) => v.addCanSave");
+    ok(canSave, "the add-to-payroll form is ready once someone and an amount are chosen");
+    await act(page, "(v) => v.addSave()");
+    await page.waitForTimeout(3000);
+
+    const rows = await vals(page, "(v) => v.payRows.length");
+    ok(rows === first.rows + 1, "adding them grows the payroll by exactly one",
+      `${first.rows} → ${rows}`);
+    const newRow = await vals(page, `(v) => v.payRows.find((r) => r.name === ${JSON.stringify(pick.label.split(" · ")[0])})`);
+    ok(!!newRow && newRow.monthly === "₦12,000" && !newRow.paid,
+      "on the payroll at the figure given, not yet paid", JSON.stringify(newRow));
+  }
 
   ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
   await context.close();

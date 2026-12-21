@@ -7,7 +7,9 @@ import * as refs from "../data/refs";
 import { Store } from "../data/store";
 import * as finance from "../repositories/finance";
 import * as expenseReads from "../repositories/expenses";
+import * as payrollReads from "../repositories/payroll";
 import * as expenses from "../services/expenses";
+import * as salaries from "../services/salaries";
 import { MAX_RANGE_DAYS, presets, readRange } from "../finance/range";
 import { csvFilename, entriesCsv } from "../finance/csv";
 import * as cardReads from "../repositories/cards";
@@ -548,6 +550,24 @@ const routes = [
   post("/finance/expenses/:id/void", superAdmin(async ({ params, input, actor }) => {
     await expenses.voidExpense(Number(params.id), actor.id, input.string("reason"));
     return { voided: true };
+  })),
+
+  // Who is paid what, and who has been paid this month. Pay-with-override is deliberately a
+  // single staff member at a time; paying several at once never takes a figure other than the
+  // one already on each record, which is why there is no "amount" on the all-at-once route.
+  get("/finance/payroll", superAdmin(async ({ input }) => {
+    const month = input.query("month") ?? today().slice(0, 7);
+    return payrollReads.payrollFor(new Store(), month);
+  })),
+  post("/finance/payroll/:id/pay", superAdmin(async ({ params, input, actor }) => {
+    const month = input.string("month") ?? today().slice(0, 7);
+    return created(await salaries.paySalary(
+      Number(params.id), month, input.optionalInt("amount"), input.string("note"), actor.id,
+    ));
+  })),
+  post("/finance/payroll/pay-all", superAdmin(async ({ input, actor }) => {
+    const month = input.string("month") ?? today().slice(0, 7);
+    return created(await salaries.payAllDue(month, actor.id));
   })),
 
   // ---------- communication ----------

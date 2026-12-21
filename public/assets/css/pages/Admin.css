@@ -6202,3 +6202,7 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   max-width: 220px;
 }
 .zd-fin-meter i { display: block; height: 100%; background: #E3B93C; }
+
+/* The pay-everyone button sits at the end of the month filter bar, same idiom as
+   .zd-fin-cap:last-child pushing the entry count to the right. */
+.zd-fin-payall { margin-left: auto; white-space: nowrap; }

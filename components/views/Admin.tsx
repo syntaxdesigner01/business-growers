@@ -24,6 +24,8 @@ class Component extends DCLogic {
       stream: null, streamBusy: false, streamPage: 1, streamKind: 'all', streamWho: 'all',
       spendForm: { category: 'transport', amount: '', spentAt: '', method: 'cash', payee: '', marketId: '', staffId: '', note: '' },
       spendCat: 'all', spendToast: '',
+      payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
+      addStaff: { staffId: '', amount: '' },
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -64,6 +66,11 @@ class Component extends DCLogic {
     const onStream = this.state.sec === 'finance' && this.state.sub === 'stream';
     const arrived = onStream && (prevState.sub !== 'stream' || prevState.sec !== 'finance');
     if (onStream && (arrived || moved || this.state.stream === null)) this.loadStream(moved ? 1 : this.state.streamPage);
+    // Salaries is its own read: payroll is tracked by calendar month, not the shared period.
+    const onPayroll = this.state.sec === 'finance' && this.state.sub === 'payroll';
+    const arrivedPayroll = onPayroll && (prevState.sub !== 'payroll' || prevState.sec !== 'finance');
+    const monthMoved = prevState.payMonth !== this.state.payMonth;
+    if (onPayroll && (arrivedPayroll || monthMoved || this.state.payroll === null)) this.loadPayroll();
   }
 
   /** The query string every Finance screen is read with. */
@@ -82,6 +89,53 @@ class Component extends DCLogic {
     ])
       .then(([books, spend]) => this.setState({ finData: { books, spend }, finBusy: false }))
       .catch((e) => this.setState({ finBusy: false, finError: e.message }));
+  }
+
+  loadPayroll() {
+    if (this.state.payBusy) return Promise.resolve();
+    this.setState({ payBusy: true, apiError: '' });
+    return ZD.get('/api/finance/payroll', { month: this.state.payMonth })
+      .then((d) => this.setState({ payroll: d, payBusy: false }))
+      .catch((e) => this.setState({ payBusy: false, apiError: e.message }));
+  }
+
+  /** One person, at their own figure — nothing to override on a single row's own button. */
+  paySalary(id) {
+    if (this.state.busy) return;
+    this.setState({ busy: 'pay' + id, apiError: '' });
+    ZD.post('/api/finance/payroll/' + id + '/pay', { month: this.state.payMonth })
+      .then(() => {
+        this.setState({ busy: '', payToast: 'Paid.' });
+        return Promise.all([this.loadPayroll(), this.loadFinance()]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  payAllDue() {
+    if (this.state.busy) return;
+    this.setState({ busy: 'payall', apiError: '' });
+    ZD.post('/api/finance/payroll/pay-all', { month: this.state.payMonth })
+      .then((r) => {
+        const n = (r.paid || []).length;
+        this.setState({ busy: '', payToast: n === 0 ? 'Nobody was left to pay.' : (n === 1 ? '1 person paid.' : n + ' people paid.') });
+        return Promise.all([this.loadPayroll(), this.loadFinance()]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
+  }
+
+  /** Setting a salary is what puts someone on the payroll — the same PATCH Staff management uses. */
+  addToPayroll() {
+    if (this.state.busy) return;
+    const f = this.state.addStaff;
+    const amount = Number(String(f.amount).replace(/\D/g, '')) || 0;
+    if (!f.staffId || amount < 1) return;
+    this.setState({ busy: 'addstaff', apiError: '' });
+    ZD.patch('/api/staff/' + f.staffId, { monthly_salary: amount })
+      .then(() => {
+        this.setState({ busy: '', payToast: 'Added to the payroll.', addStaff: { staffId: '', amount: '' } });
+        return Promise.all([this.loadPayroll(), this.reload()]);
+      })
+      .catch((e) => this.setState({ busy: '', apiError: e.message }));
   }
 
   recordExpense() {
@@ -1770,6 +1824,69 @@ class Component extends DCLogic {
         };
       })(),
 
+      // ---- the payroll: who is paid what, and who has been paid this month --------------
+      ...(() => {
+        const pr = s.payroll;
+        const ready = !!pr;
+        const rows = ready ? pr.rows : [];
+        const due = rows.filter((r) => !r.paid);
+        const dueTotal = due.reduce((a, r) => a + r.monthly_salary, 0);
+        const monthLabel = (m) => new Date(m + '-02').toLocaleDateString('en-NG', { month: 'long', year: 'numeric' });
+        // The last 6 months, newest first, so the office can look back at what was paid.
+        const months = Array.from({ length: 6 }, (_, i) => {
+          const d = new Date(s.payMonth + '-02'); d.setMonth(d.getMonth() - i);
+          const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+          return { v: key, label: monthLabel(key) };
+        });
+        if (!months.find((m) => m.v === s.payMonth)) months.unshift({ v: s.payMonth, label: monthLabel(s.payMonth) });
+        const add = s.addStaff;
+        const addAmount = Number(String(add.amount).replace(/\D/g, '')) || 0;
+        return {
+          payReady: ready,
+          payBusyLoad: s.payBusy,
+          payMonthValue: s.payMonth,
+          payMonthLabel: monthLabel(s.payMonth),
+          payMonths: months,
+          payOnMonth: (e) => this.setState({ payMonth: e.target.value }),
+          payToast: s.payToast,
+          payRows: rows.map((r) => ({
+            name: r.name,
+            role: roleLabel[r.role] || r.role,
+            market: r.market || '\u2014',
+            monthly: ng(r.monthly_salary),
+            paid: r.paid,
+            paidLabel: r.paid ? ('Paid ' + ZD.date(r.paid_at)) : 'Not yet paid',
+            amountPaid: r.paid ? ng(r.amount_paid) : '\u2014',
+            ref: r.paid ? r.reference : '\u2014',
+            payLabel: 'Pay ' + ng(r.monthly_salary),
+            busy: s.busy === 'pay' + r.id,
+            canPay: !r.paid && !s.busy,
+            pay: () => this.paySalary(r.id),
+            ...(() => { const [b, f] = pill(r.paid ? 'approved' : 'pending'); return { sBg: b, sFg: f }; })(),
+          })),
+          payCount: ready ? (rows.length + ' staff on the payroll') : '',
+          payGrandTotal: ready ? ng(rows.reduce((a, r) => a + r.monthly_salary, 0)) : '',
+          payState: ready ? ((rows.length - due.length) + ' paid \u00b7 ' + due.length + ' waiting') : '',
+          payPaidTotal: ready ? ng(rows.reduce((a, r) => a + (r.paid ? r.amount_paid : 0), 0)) : '',
+          payAllLabel: due.length === 0 ? 'Everyone is paid for ' + monthLabel(s.payMonth)
+            : 'Pay everyone not yet paid \u00b7 ' + ng(dueTotal),
+          payAllDisabled: !ready || due.length === 0 || !!s.busy,
+          payAllBusy: s.busy === 'payall',
+          payAll: () => this.payAllDue(),
+          payEmpty: ready && rows.length === 0,
+
+          // put someone on the payroll
+          benchEmpty: ready && pr.offPayroll.length === 0,
+          benchList: ready ? [{ v: '', label: '\u2014 pick someone \u2014' }].concat(
+            pr.offPayroll.map((p) => ({ v: String(p.id), label: p.name + ' \u00b7 ' + (roleLabel[p.role] || p.role) }))) : [],
+          addStaffId: add.staffId, addOnStaffId: (e) => this.setState({ addStaff: { ...add, staffId: e.target.value } }),
+          addAmount: add.amount, addOnAmount: (e) => this.setState({ addStaff: { ...add, amount: e.target.value.replace(/\D/g, '') } }),
+          addCanSave: ready && pr.offPayroll.length > 0 && !!add.staffId && addAmount > 0 && !s.busy,
+          addSaving: s.busy === 'addstaff',
+          addSave: () => this.addToPayroll(),
+        };
+      })(),
+
       // ---- the stream: every money event in the period, newest first ---------------------
       ...(() => {
         const st = s.stream;
@@ -3005,6 +3122,47 @@ export default createView(Component, (v) => (
 <dl className="zd-books-rows">{L(v.spendBars).map((_b, $index) => (<Fragment key={$index}><div className="zd-books-row"><dt><span className="zd-books-l">{`${S(_b?.label)}`}</span>
 <div className="zd-fin-meter"><i style={css(`width: ${S(_b?.width)}`)}></i></div></dt>
 <dd className="zd-books-v">{`${S(_b?.amount)}`}</dd></div></Fragment>))}</dl></div></>) : null}</div></>) : null}
+{T(v.v?.payroll) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Finance"}</span>
+<h1 className="zd-hc2d679a">{"The payroll"}</h1>
+<span className="zd-ha5e900e">{"Who is paid what, and which months have been paid."}</span></div></div>
+<div className="zd-fin-filter"><label className="zd-fin-lbl" htmlFor="pay-month">{"Month"}</label>
+<select className="zd-fin-pick" id="pay-month" value={V(v.payMonthValue)} onChange={E(v.payOnMonth)}>{L(v.payMonths).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select>
+<button className="zd-h7978d49 zd-fin-payall" type="button" disabled={B(v.payAllDisabled)} onClick={E(v.payAll)}>{T(v.payAllBusy) ? "Paying\u2026" : S(v.payAllLabel)}</button></div>
+{T(v.payToast) ? (<><div className="zd-h3771ab3" role="status"><span className="zd-hd2dc0a7">{`${S(v.payToast)}`}</span></div></>) : null}
+{T(v.payEmpty) ? (<><div className="zd-fin-none">{"Nobody is on the payroll yet \u2014 add someone below."}</div></>) : null}
+<div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"STAFF"}</th>
+<th className="zd-th">{"ROLE"}</th>
+<th className="zd-th">{"MARKET"}</th>
+<th className="zd-th-right">{"MONTHLY"}</th>
+<th className="zd-th">{"THIS MONTH"}</th>
+<th className="zd-th">{"REFERENCE"}</th>
+<th className="zd-th-right">{"PAID"}</th></tr></thead>
+<tbody>{L(v.payRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-h1dd1a4e" data-l="STAFF">{`${S(_r?.name)}`}</td>
+<td className="zd-h6c912f5" data-l="ROLE">{`${S(_r?.role)}`}</td>
+<td className="zd-h6c912f5" data-l="MARKET">{`${S(_r?.market)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="MONTHLY">{`${S(_r?.monthly)}`}</td>
+<td className="zd-td" data-l="THIS MONTH"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.paidLabel)}`}</span></td>
+<td className="zd-h24c5bdb" data-l="REFERENCE">{`${S(_r?.ref)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="PAID">{T(_r?.paid) ? (<><span>{"\u2713"}</span></>) : (<><button className="zd-fin-page" type="button" disabled={B(!_r?.canPay)} onClick={E(_r?.pay)}>{T(_r?.busy) ? "Paying\u2026" : S(_r?.payLabel)}</button></>)}</td></tr></Fragment>))}</tbody></table></div>
+<div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.payCount)} \u00b7 ${S(v.payState)}`}</span>
+<span className="zd-fw-700">{`${S(v.payGrandTotal)} a month \u00b7 ${S(v.payPaidTotal)} paid for ${S(v.payMonthLabel)}`}</span></div>
+
+<div className="zd-fin-record"><h3>{"Put someone on the payroll"}</h3>
+<p className="zd-fin-s">{"Anyone on staff who is not already here. The monthly figure lives on their staff record, so it only has to be set once."}</p>
+{T(v.benchEmpty) ? (<><p className="zd-fin-s">{"Everyone on staff is already on the payroll."}</p></>) : (<><div className="zd-fin-form">
+<label className="zd-hd25955b">{"Staff member"}
+<select className="zd-hb4ff84c" value={V(v.addStaffId)} onChange={E(v.addOnStaffId)}>{L(v.benchList).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+<label className="zd-hd25955b">{"Monthly salary"}
+<input className="zd-hb4ff84c" type="text" inputMode="numeric" placeholder="0" value={V(v.addAmount)} onChange={E(v.addOnAmount)} /></label></div>
+<div className="zd-fin-formfoot"><span className="zd-fin-s">{"Applies from next month\u2019s payroll onward."}</span>
+<button className="zd-h7978d49" type="button" disabled={B(!v.addCanSave)} onClick={E(v.addSave)}>{T(v.addSaving) ? "Adding\u2026" : "Add to payroll"}</button></div></>)}</div>
+
+<div className="zd-fin-figs"><div className="zd-fin-fig"><span className="zd-fin-figk">{"What paying actually does"}</span>
+<span className="zd-fin-s">{"Writes an ordinary expense, category Salaries, with that person\u2019s name on it \u2014 so it already appears in the stream and already counts against their market, with no special case needed."}</span></div>
+<div className="zd-fin-fig"><span className="zd-fin-figk">{"Changing a salary"}</span>
+<span className="zd-fin-s">{"Applies to the next payroll run. A month already paid keeps the figure it was paid at."}</span></div>
+<div className="zd-fin-fig"><span className="zd-fin-figk">{"Paying twice by mistake"}</span>
+<span className="zd-fin-s">{"Refused \u2014 one payment per person, per month. The record itself is the guard."}</span></div></div></div></>) : null}
 {T(v.v?.cards) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Savings"}</span>
 <h1 className="zd-hc2d679a">{"Cards"}</h1>
 <span className="zd-ha5e900e">{"Every card a saver is running. 31 boxes at one daily amount — the co-op keeps one day a card."}</span></div>
