@@ -203,3 +203,26 @@ log for this reason, among others.
 
 **What closes it:** an index on `createdAt desc` and a range query, if anyone ever needs an audit
 report for a period. Nobody has asked yet.
+
+---
+
+## The four new staff roles are a guess, not a spec
+
+**Now:** `manager`, `accountant`, `cashier` and `secretary` exist in `ROLES`
+(`lib/server/auth/types.ts`), each with a `role_permissions` doc. Accountant was given the same
+Finance read/record access an admin already has (`FINANCE` in `lib/server/api/routes.ts`);
+manager was given the same `role_permissions` doc as admin (approve postings and withdrawals,
+confirm remittances, onboard savers — not settings or staff management); cashier and secretary
+were given an empty matrix — sign in, see nothing extra.
+
+**Why it is like that:** these came from a recorded call with the owner that was cut off
+mid-sentence — the owner lists the roles, starts describing a "CO" (reads as Credit or
+Collection Officer) and a manager-versus-accountant distinction, then says *"let me draft a
+document with all of these things listed out... instead of this impromptu interview"* and the
+recording ends. "Marketers" in the same call reads as the owner's own word for the existing
+`collector` role, not a fifth one — it was not added.
+
+**What closes it:** the owner's own written breakdown of who should be able to edit what. When
+it arrives, expect the `role_permissions` docs above — and possibly the role list itself — to
+change; nothing downstream (sign-in, the Settings role picker, the Finance route guard) assumes
+these four are final.
