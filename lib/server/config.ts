@@ -28,6 +28,9 @@ export const withdrawalNoticeDays = () => intSetting("withdrawal_notice_days", 2
 export const microCreditRate = () => numberSetting("micro_credit_rate", 4);
 export const businessGoalRate = () => numberSetting("business_goal_rate", 50);
 
+/** What one SMS unit costs. Nothing is actually sent yet — see smsEstimate() in finance.ts. */
+export const smsUnitCost = () => intSetting("sms_unit_cost", 4);
+
 /** role → permission → allowed, as the Roles & permissions screen draws it. */
 export async function permissionMatrix(): Promise<Record<string, Record<string, boolean>>> {
   const found = await rolePermissions().get();

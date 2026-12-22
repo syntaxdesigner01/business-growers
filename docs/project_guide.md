@@ -104,8 +104,10 @@ BROWSER=chrome npm run e2e # every journey end to end, against the seeded emulat
 ```
 
 - The smoke check needs the app running (`BASE` defaults to http://localhost:3123; pass another URL as an argument), and for the signed-in screens the emulator seeded. It drives Microsoft Edge.
-- `npm run e2e` ([scripts/e2e.mjs](../scripts/e2e.mjs)) is the end-to-end suite: twenty journeys,
-  183 checks, about 11 minutes. It needs the emulator seeded and the app running on port 3123,
+- `npm run e2e` ([scripts/e2e.mjs](../scripts/e2e.mjs)) is the end-to-end suite: every journey
+  the co-op runs, including the Finance section (the books, the stream and its export, expenses,
+  salaries, the cash book and reconciliation, loan aging and dormant money), about 16 minutes.
+  It needs the emulator seeded and the app running on port 3123,
   and it **writes** — savers, cards, postings, loans — so re-seed afterwards. Sign-in always goes
   through the real form; after that each journey drives the console's own handlers where a person
   would click and `window.ZD` where the point is the rule rather than the button.

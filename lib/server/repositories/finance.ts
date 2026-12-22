@@ -1,11 +1,14 @@
 import "server-only";
 import { AggregateField } from "firebase-admin/firestore";
+import { availableNow } from "../cards";
+import { smsUnitCost } from "../config";
 import * as refs from "../data/refs";
 import { sum, type Store } from "../data/store";
 import { stands, type Expense, type Loan, type Posting } from "../data/types";
 import { byDay, compareEntries, entry, runningCash, totals, type Entry, type Totals } from "../finance/entries";
 import { at19, endOf, previous, startOf, within, type Range } from "../finance/range";
 import { flat } from "../interest";
+import { addDays, addMonths, daysBetween, today } from "../time";
 import { isOpen } from "./cards";
 
 // The books, assembled. One builder per place money is recorded, each turning its rows into the
@@ -288,6 +291,117 @@ export async function collectorFloat(store: Store): Promise<number> {
   return marked.reduce((a, b) => a + b, 0) - handed;
 }
 
+export interface AgingBucket {
+  key: "not_due" | "due_30" | "due_60" | "due_over";
+  label: string;
+  count: number;
+  amount: number;
+}
+
+/**
+ * Which running loans have gone past their date, bucketed by how far over. Nothing in the
+ * console has ever shown this — the due date is computable today from fields that already
+ * exist (`disbursedAt` + `termMonths`), it has simply never been worked out and surfaced.
+ */
+export async function loanAging(store: Store): Promise<AgingBucket[]> {
+  const buckets: Record<AgingBucket["key"], AgingBucket> = {
+    not_due: { key: "not_due", label: "Not yet due", count: 0, amount: 0 },
+    due_30: { key: "due_30", label: "1–30 days over", count: 0, amount: 0 },
+    due_60: { key: "due_60", label: "31–60 days over", count: 0, amount: 0 },
+    due_over: { key: "due_over", label: "Over 60 days over", count: 0, amount: 0 },
+  };
+  const now = today();
+  for (const loan of await store.loans()) {
+    if (loan.status !== "active" || loan.disbursedAt === null) continue;
+    const due = addMonths(loan.disbursedAt, loan.termMonths);
+    const over = due < now ? daysBetween(due, now) : 0;
+    const bucket = over === 0 ? buckets.not_due : over <= 30 ? buckets.due_30 : over <= 60 ? buckets.due_60 : buckets.due_over;
+    bucket.count += 1;
+    bucket.amount += loan.balance;
+  }
+  return Object.values(buckets);
+}
+
+export interface Dormant {
+  count: number;
+  amount: number;
+  /** How long the longest-untouched one has sat, for "longest N months" on the screen. */
+  longestDays: number;
+}
+
+/**
+ * Cards with money on them that nobody has come back for in 90 days. Surfacing this changes no
+ * rule — the open question in context.md about what happens to a card like this is still
+ * open — it only stops the figure being invisible while that is decided.
+ */
+export async function dormantMoney(store: Store): Promise<Dormant> {
+  const cutoff = addDays(today(), -90);
+  let count = 0;
+  let amount = 0;
+  let longestDays = 0;
+  for (const card of await store.cards()) {
+    if (!isOpen(card)) continue;
+    const lastTouched = card.lastPaidAt ?? card.openedOn;
+    if (lastTouched >= cutoff) continue; // touched inside the last 90 days
+    const held = availableNow(card);
+    if (held <= 0) continue; // nothing sitting on it either way
+    count += 1;
+    amount += held;
+    longestDays = Math.max(longestDays, daysBetween(lastTouched, today()));
+  }
+  return { count, amount, longestDays };
+}
+
+export interface MarketProfit {
+  marketId: number;
+  market: string;
+  earned: number;
+  spent: number;
+  profit: number;
+}
+
+/**
+ * What was earned in each market in the period, less what it cost to run — every entry
+ * already carries the market it belongs to (a collection's saver, a commission's card, an
+ * expense's own tag), so this is a grouping of rows `books()` has already read, not a second
+ * pass over the ledger.
+ */
+function groupByMarket(rows: Entry[], markets: Map<number, { name: string }>): MarketProfit[] {
+  const by = new Map<number, { earned: number; spent: number }>();
+  for (const row of rows) {
+    if (row.marketId === null) continue;
+    const slot = by.get(row.marketId) ?? { earned: 0, spent: 0 };
+    if (row.income > 0) slot.earned += row.income;
+    if (row.income < 0) slot.spent -= row.income;
+    by.set(row.marketId, slot);
+  }
+  return [...by.entries()]
+    .map(([marketId, { earned, spent }]) => ({
+      marketId, market: markets.get(marketId)?.name ?? "—", earned, spent, profit: earned - spent,
+    }))
+    .sort((a, b) => b.profit - a.profit);
+}
+
+/**
+ * What SMS would cost if it were ever sent. No provider is wired — `queueMessage` writes a
+ * row and stops there — so this is deliberately never folded into `spent` or `profit`:
+ * booking it as a real expense would record money that never left the co-op. The day a provider
+ * exists, this number becomes an ordinary expense and the estimate goes away.
+ */
+async function smsEstimate(range: Range) {
+  const [unitCost, result] = await Promise.all([
+    smsUnitCost(),
+    refs.messages()
+      .where("channel", "==", "sms")
+      .where("createdAt", ">=", startOf(range.from))
+      .where("createdAt", "<=", endOf(range.to))
+      .aggregate({ units: AggregateField.sum("units") })
+      .get(),
+  ]);
+  const units = result.data().units ?? 0;
+  return { units, unitCost, estimate: units * unitCost };
+}
+
 export interface Books extends Totals {
   range: Range;
   /** The same figures for the period just before, so a screen can say "up from". */
@@ -296,12 +410,18 @@ export interface Books extends Totals {
   collectorFloat: number;
   heldForSavers: number;
   loansOutstanding: number;
+  loanAging: AgingBucket[];
+  dormant: Dormant;
+  byMarket: MarketProfit[];
+  sms: { units: number; unitCost: number; estimate: number };
 }
 
 export async function books(store: Store, range: Range): Promise<Books> {
-  const [rows, earlier] = await Promise.all([
+  const [rows, earlier, markets, sms] = await Promise.all([
     entriesFor(store, range),
     entriesFor(store, previous(range)),
+    store.marketsById(),
+    smsEstimate(range),
   ]);
   const sums = totals(rows);
   const was = totals(earlier);
@@ -316,6 +436,10 @@ export async function books(store: Store, range: Range): Promise<Books> {
     // The standing position, not the period's movement: what savers hold on running cards.
     heldForSavers: sum(cards.filter(isOpen), (c) => c.dailyAmount * c.daysPaid - c.commissionAmount - c.withdrawnAmount),
     loansOutstanding: sum(loans.filter((l: Loan) => l.status === "active"), (l) => l.balance),
+    loanAging: await loanAging(store),
+    dormant: await dormantMoney(store),
+    byMarket: groupByMarket(rows, markets),
+    sms,
   };
 }
 

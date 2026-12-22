@@ -6206,3 +6206,12 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 /* The pay-everyone button sits at the end of the month filter bar, same idiom as
    .zd-fin-cap:last-child pushing the entry count to the right. */
 .zd-fin-payall { margin-left: auto; white-space: nowrap; }
+
+/* The overview's stat tiles and books cards are flat — .zd-hce9f073 has a border the same
+   colour as its own fill, and .zd-books-card has no shadow at all. Both get the house "raised"
+   idiom already used by the hub card (.zd-h606d683): a hairline plus a wide soft spread, never
+   a grey blob. A hashed zd-h* rule is never hand-edited (docs/design_architecture.md §1a), so
+   this is an override here rather than a change at either selector. */
+.zd-hce9f073, .zd-books-card {
+  box-shadow: 0 1px 2px rgba(13,13,13,0.05), 0 16px 32px -20px rgba(13,13,13,0.22);
+}

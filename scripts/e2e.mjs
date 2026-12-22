@@ -795,6 +795,46 @@ journey("the books count every naira exactly once", async () => {
   await context.close();
 });
 
+journey("the overview shows aging loans, dormant money and who pays their way", async () => {
+  const { page, noise, context } = await signIn("super");
+  const books = (await get(page, "/api/finance/books?period=this_month")).d;
+  ok(!!books, "the books come through for a period", books && books.range.label);
+  if (!books) { await context.close(); return; }
+
+  ok(Array.isArray(books.loanAging) && books.loanAging.length === 4,
+    "every loan falls into one of the four aging buckets", books.loanAging.map((b) => b.label).join(", "));
+  const totalLoans = books.loanAging.reduce((n, b) => n + b.count, 0);
+  const totalLent = books.loanAging.reduce((n, b) => n + b.amount, 0);
+  ok(totalLent === books.loansReceivable, "the buckets add up to the same total owed as the books report",
+    `${naira(totalLent)} across ${totalLoans} loans`);
+
+  ok(!!books.dormant && "count" in books.dormant && "amount" in books.dormant && "longestDays" in books.dormant,
+    "dormant money is reported as a count, an amount and the longest wait", JSON.stringify(books.dormant));
+  ok(books.dormant.amount >= 0 && books.dormant.count >= 0, "dormant figures are never negative");
+
+  ok(!!books.sms && "units" in books.sms && "unitCost" in books.sms && "estimate" in books.sms,
+    "the SMS line is a clearly separate estimate, not real spend", JSON.stringify(books.sms));
+  ok(books.sms.estimate === books.sms.units * books.sms.unitCost,
+    "the SMS estimate is just units times the unit cost", `${books.sms.units} × ${naira(books.sms.unitCost)}`);
+
+  ok(Array.isArray(books.byMarket), "per-market profit is reported", `${books.byMarket.length} markets`);
+  for (const m of books.byMarket) {
+    ok(m.profit === m.earned - m.spent, `${m.market}'s profit is earned less spent`,
+      `${naira(m.profit)} = ${naira(m.earned)} − ${naira(m.spent)}`);
+  }
+
+  await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "books" }));
+  await page.waitForTimeout(3000);
+  const shown = await page.evaluate(() => document.body.innerText);
+  ok(/Loans past their date/i.test(shown), "the overview shows the loan aging band");
+  ok(/Money nobody has come back for/i.test(shown), "and the dormant money band");
+  if (books.byMarket.length) ok(/pay their way/i.test(shown), "and the per-market band, when there is more than one market");
+  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  ok(fits, "no sideways scroll");
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
 journey("the stream pages, filters and exports", async () => {
   const { page, noise, context } = await signIn("super");
   await page.evaluate(() => window.__dc.setState({ sec: "finance", sub: "stream" }));
