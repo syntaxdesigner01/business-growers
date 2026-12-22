@@ -162,7 +162,7 @@ Loaded from Google Fonts in `app/layout.tsx`. Tables use `white-space: nowrap`: 
 
 | Pattern | Where | Notes |
 |---|---|---|
-| **Sidebar nav** with count badges | Admin, CollectorDesk | Sticky. Sections: Dashboard, Users, Transactions, Loans, Communication, Settings. Help card and profile chip at the bottom. |
+| **Sidebar nav** with count badges | Admin, CollectorDesk | Sticky. Sections: Dashboard, Users, Cards, Transactions, Finance, Loans, Communication, Settings. Help card and profile chip at the bottom. |
 | **Sub-navigation in the sidebar** | every admin section with sub-pages | The `secs` map in Admin's logic gives each section its sub-pages; `navSubs` builds `subsPeople`, `subsTx` and so on, and the section you are in is the one expanded. There is no pill tab row above the content any more — it was a second shape for the same idea, and it ran out of room as sections grew. |
 | **Photo hero** | top of each admin section, collector home | Market photo + green gradient overlay, Caveat line, Fraunces title, glass "chips" with key numbers. |
 | **Hub cards** | each section's Overview | Icon tile, title, one-line description, big number, chart, a 3-stat strip and 2 actions. |

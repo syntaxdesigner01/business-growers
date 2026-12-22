@@ -117,6 +117,10 @@ Friendly, plain, a little Nigerian Pidgin in the right places ("If you dey sell 
 ## Status of this repo
 - **Done:** every screen, ported to React (`components/views`) and reading from Firestore through the JSON API (`app/api`).
 - **Done:** sign-in and sessions, the business rules in `lib/server/services`, ID generation, the audit trail, the collector app's offline queue and sync, and private photos on Cloudinary.
+- **Done:** a super-admin-only **Finance** section — the books (earned, spent, profit, positions, loan
+  aging, dormant money, per-market profit), the transaction stream with a CSV export, expenses
+  (recorded and voided), payroll (a staff member's monthly salary paid as an expense), a daily cash
+  book, and collector reconciliation. See `lib/server/finance/entries.ts` for the accounting model.
 - **Done:** the Firestore seed with demo sign-ins (see `README.md`) and a local emulator in Docker. The original PHP + MySQL app is removed from the tree (it is in git history).
 - **Open:** what is unverified or unfinished is tracked in `list.md`.
 - **Not done:** actually sending SMS and email. Messages are queued in the `messages` collection and wait
@@ -126,9 +130,11 @@ Friendly, plain, a little Nigerian Pidgin in the right places ("If you dey sell 
 - Business goal: whether the co-op literally buys the item and disburses to the vendor,
   or whether the member buys it and is reimbursed. The build assumes the former.
 - **Dormancy**: a saver stops at box 12 and never comes back. Does the co-op ever close the
-  card and take its day, or does it sit forever? Today it sits forever.
+  card and take its day, or does it sit forever? Today it still sits forever — no rule changed —
+  but Finance → Overview now surfaces how much is dormant (90+ days untouched) and for how long,
+  so the question is no longer invisible.
 - SMS alert unit cost confirmation, and whether it is ever deducted automatically from a
-  balance or always billed separately (`settings.sms_unit_cost` exists; nothing deducts
-  it yet).
+  balance or always billed separately (`settings.sms_unit_cost` exists and now drives a cost
+  **estimate** on the Finance overview; nothing is actually sent or deducted yet).
 - SMS provider. Email sender.
 - Real office address, phone and email. The pages show `[Office address]`, `[Phone number]` and `[email address]` placeholders on purpose.

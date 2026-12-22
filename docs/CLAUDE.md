@@ -19,6 +19,12 @@ A savings and credit co-operative platform for Lagos market savers, built around
 - The spine is `customers → cards → postings`. A card is 31 boxes at a fixed daily amount; a saver may hold several at once, and a posting always names which card and **how many days** it covers. The amount is computed server-side as `days × dailyAmount`, never taken from the device. Boxes fill on approval. See `context.md` §The card.
 - **The co-op keeps one day's amount per card** that has at least one box filled — taken when the card completes, or when the saver withdraws, whichever comes first, and written once to `commissions/{cardId}`. Savings earn no interest. Withdrawal notice is 2 days (`settings.withdrawal_notice_days`), waivable by a super admin.
 - Stored messages never hold a PIN or reset link: `queueEmail` stores `[hidden]` in their place.
+- **Finance** (super admin only) is the books: a saver's collection is a liability, not income — the
+  co-op's only income is the day kept per card plus loan interest, less expenses. The accounting
+  model is `lib/server/finance/entries.ts` (one `EntryKind` per money event, a signed effects table);
+  reads are range-capped (92 days) and derived in memory, not a precomputed ledger. See
+  `lib/server/repositories/finance.ts` and the section comment at the top of `entries.ts` before
+  touching any money total.
 - Staff and saver photos are private Cloudinary assets served only through `/api/photos/…` to signed-in staff. Never commit a photo, `.env*` file or key file.
 - After changes: `npm run typecheck`, `npm run lint`, `npm test`, and open every route at 390px and 1440px with a clean console (`node scripts/smoke.mjs`). See "Checks" in project_guide.md.
 - Demo sign-ins are in README.md.
