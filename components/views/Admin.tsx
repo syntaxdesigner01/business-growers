@@ -1779,6 +1779,20 @@ class Component extends DCLogic {
           { k: 'Cash out', v: ng(fin.d.cashOut), ...against(fin.d.cashOut, fin.d.before.cashOut) },
           { k: 'Net', v: ng(fin.d.net), ...against(fin.d.net, fin.d.before.net), lead: true, neg: fin.d.net < 0 },
         ] },
+        { title: 'Loans past their date', note: 'From the term on each loan — nothing else in the console shows this.', figs:
+          fin.d.loanAging.map((b) => ({ k: b.label, v: ng(b.amount),
+            s: b.count + (b.count === 1 ? ' loan' : ' loans'), dir: 'flat',
+            neg: (b.key === 'due_60' || b.key === 'due_over') && b.amount > 0 })) },
+        { title: 'Money nobody has come back for', note: 'No rule changes here — the figures just stop being invisible.', figs: [
+          { k: 'Dormant savings', v: ng(fin.d.dormant.amount),
+            s: fin.d.dormant.count + (fin.d.dormant.count === 1 ? ' card' : ' cards')
+              + (fin.d.dormant.count ? ' · untouched 90+ days' : ''), dir: 'flat' },
+          { k: 'SMS, if it were sent', v: ng(fin.d.sms.estimate),
+            s: fin.d.sms.units.toLocaleString('en-NG') + ' units × ' + ng(fin.d.sms.unitCost) + ' — an estimate, no provider wired', dir: 'flat' },
+        ] },
+        ...(fin.d.byMarket.length ? [{ title: 'Which markets pay their way', note: 'What was earned there, less what it cost to run.', figs:
+          fin.d.byMarket.map((m) => ({ k: m.market, v: ng(m.profit),
+            s: ng(m.earned) + ' earned − ' + ng(m.spent) + ' cost', dir: 'flat', neg: m.profit < 0 })) }] : []),
       ],
 
       finKinds: !fin.ready ? [] : Object.entries(fin.d.byKind)

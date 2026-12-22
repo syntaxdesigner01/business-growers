@@ -10,7 +10,7 @@ import { openCard } from "@/lib/server/services/cards";
 import { recordExpense, voidExpense } from "@/lib/server/services/expenses";
 import { handIn, decideRemittance } from "@/lib/server/services/remittances";
 import { approve, decline, post } from "@/lib/server/services/savings";
-import { now, today } from "@/lib/server/time";
+import { addDays, now, today } from "@/lib/server/time";
 
 // The books read against a real database. The unit tests prove the arithmetic; these prove the
 // right rows reach it — that a figure on screen is not quietly missing a whole source, which is
@@ -259,5 +259,107 @@ describe("the whole of a card, through the books", () => {
     const got = await books(new Store(), ALL);
     expect(got.collectorFloat).toBe(31_000);
     expect(got.officeCash).toBe(-400); // spent before any cash reached the office
+  });
+});
+
+describe("loan aging, dormant money, and per-market profit", () => {
+  beforeEach(async () => {
+    await wipe();
+    await db().collection("markets").doc("1").set({ id: 1, name: "Balogun Market", lga: "Lagos Island", state: "Lagos" });
+    await db().collection("markets").doc("2").set({ id: 2, name: "Oyingbo Market", lga: "Lagos Mainland", state: "Lagos" });
+    await people();
+  });
+
+  /** Writes a loan doc directly, so its disbursement date can be set to an arbitrary point in
+   * the past without waiting for real time to pass. */
+  async function loan(id: number, customerId: number, termMonths: number, disbursedDaysAgo: number, balance: number) {
+    const disbursedAt = addDays(today(), -disbursedDaysAgo);
+    await db().collection("loans").doc(String(id)).set({
+      id, reference: `LN-TEST-${id}`, kind: "micro_credit", customerId, amount: balance, interestRate: 4,
+      termMonths, purpose: null, itemDescription: null, itemCost: null, status: "active", balance,
+      createdBy: OFFICE, decidedBy: OFFICE, decidedAt: disbursedAt, disbursedAt, createdAt: disbursedAt,
+      kyc: null, repayments: [],
+    });
+  }
+
+  it("buckets a loan by how far it has gone past its due date", async () => {
+    // A 1-month loan disbursed 100 days ago is 70 days (roughly) past a due date 30 days in —
+    // comfortably into "over 60", without pinning the test to an exact day count.
+    await loan(1, SAVER, 1, 10, 50_000); // due in ~20 days: not due yet
+    await loan(2, SAVER, 1, 40, 40_000); // ~10 days over
+    await loan(3, SAVER, 1, 75, 30_000); // ~45 days over
+    await loan(4, SAVER, 1, 120, 20_000); // ~90 days over
+
+    const buckets = (await books(new Store(), ALL)).loanAging;
+    const by = Object.fromEntries(buckets.map((b) => [b.key, b]));
+    expect(by.not_due.count).toBe(1);
+    expect(by.not_due.amount).toBe(50_000);
+    expect(by.due_30.count).toBe(1);
+    expect(by.due_60.count).toBe(1);
+    expect(by.due_over.count).toBe(1);
+    expect(by.due_over.amount).toBe(20_000);
+  });
+
+  it("leaves out anything that is not an active, disbursed loan", async () => {
+    await loan(1, SAVER, 1, 400, 10_000);
+    await db().collection("loans").doc("1").update({ status: "repaid" });
+    const buckets = (await books(new Store(), ALL)).loanAging;
+    expect(buckets.every((b) => b.count === 0)).toBe(true);
+  });
+
+  it("finds a card nobody has touched in 90 days, and leaves a fresh one alone", async () => {
+    const stale = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await payIn(stale.id, 5); // ₦5,000 paid in, less the one day it would be charged on a
+    // withdrawal right now — the same rule availableNow applies everywhere else.
+    await db().collection("cards").doc(String(stale.id)).update({
+      lastPaidAt: addDays(today(), -120), openedOn: addDays(today(), -150),
+    });
+
+    const fresh = await openCard({ customerId: SAVER, dailyAmount: 500 }, OFFICE);
+    await payIn(fresh.id, 2); // touched today, not dormant
+
+    const dormant = (await books(new Store(), ALL)).dormant;
+    expect(dormant.count).toBe(1);
+    expect(dormant.amount).toBe(4_000);
+    expect(dormant.longestDays).toBeGreaterThanOrEqual(120);
+  });
+
+  it("does not count an untouched card that never had anything paid onto it", async () => {
+    const empty = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await db().collection("cards").doc(String(empty.id)).update({ openedOn: addDays(today(), -200) });
+    const dormant = (await books(new Store(), ALL)).dormant;
+    expect(dormant.count).toBe(0);
+  });
+
+  it("attributes a commission and an expense to the right market, and nets them", async () => {
+    // Market 1's saver completes a card: ₦1,000 earned, attributed to market 1.
+    const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await payIn(card.id, 31);
+    // An expense tagged to market 1 directly.
+    await spend(300);
+    await db().collection("expenses").get().then(async (snap) => {
+      for (const doc of snap.docs) await doc.ref.update({ marketId: 1 });
+    });
+
+    const byMarket = (await books(new Store(), ALL)).byMarket;
+    const market1 = byMarket.find((m) => m.marketId === 1);
+    expect(market1).toBeDefined();
+    expect(market1!.earned).toBe(1_000);
+    expect(market1!.spent).toBe(300);
+    expect(market1!.profit).toBe(700);
+  });
+
+  it("shows SMS cost as an estimate, separate from what was actually spent", async () => {
+    await db().collection("settings").doc("sms_unit_cost").set({ value: "4" });
+    await db().collection("messages").doc("1").set({
+      id: 1, channel: "sms", audience: "all_savers", body: "Test", sentBy: OFFICE,
+      status: "queued", units: 100, createdAt: now(),
+    });
+    await spend(1_000); // a real expense, which must not be touched by the SMS estimate
+
+    const got = await books(new Store(), ALL);
+    expect(got.sms).toEqual({ units: 100, unitCost: 4, estimate: 400 });
+    // The estimate is never folded into what was actually spent or into profit.
+    expect(got.spent).toBe(1_000);
   });
 });
