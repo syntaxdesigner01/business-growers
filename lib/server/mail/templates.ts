@@ -19,11 +19,6 @@ const esc = (value: string) =>
 const paragraph = (text: string) =>
   `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">${esc(text)}</p>`;
 
-const pinBlock = (label: string, code: string) =>
-  `<div style="background:#F4FBF5;border:1.5px solid #CFE8D6;border-radius:12px;padding:18px;text-align:center;margin:0 0 16px;">` +
-  `<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;margin-bottom:8px;">${esc(label)}</div>` +
-  `<div style="font-size:30px;font-weight:700;letter-spacing:.3em;color:#0E5E3F;font-family:'Courier New',Courier,monospace;">${esc(code)}</div></div>`;
-
 /** A small label and value strip under the introduction. */
 function factsTable(facts: [string, string][]): string {
   if (facts.length === 0) return "";
@@ -68,8 +63,8 @@ ${body}
 </html>`;
 }
 
-/** An admin asked to reset their password. */
-export function adminResetLink(name: string, resetUrl: string): Mail {
+/** Self-service: anyone asked to reset their own password, any role, any door. */
+export function passwordResetLink(name: string, resetUrl: string): Mail {
   return {
     subject: "Reset your Business Growers password",
     text:
@@ -85,100 +80,56 @@ export function adminResetLink(name: string, resetUrl: string): Mail {
   };
 }
 
-/** The office started a collector PIN reset. The PIN is not live until the collector confirms it. */
-export function collectorResetLink(name: string, pin: string, confirmUrl: string): Mail {
+/** A fresh account's first password is chosen by the person themselves, not typed for them. */
+export function passwordSetupLink(name: string, setUrl: string): Mail {
   return {
-    subject: "Confirm your Business Growers PIN reset",
+    subject: "Set your Business Growers password",
     text:
-      `The office started a PIN reset for your account, ${name}.\n\nYour new PIN is: ${pin}\n\n` +
-      `This isn't active yet — call the office for your one-time confirmation code, then finish the reset here: ${confirmUrl}\n\n` +
-      `This link expires in 10 minutes.\n\nSmall small, e go gather.`,
+      `Welcome to Business Growers, ${name}. Your account is ready — choose your own password to finish setting it up.\n\n` +
+      `Set it here: ${setUrl}\n\nThis link expires in 24 hours.\n\nSmall small, e go gather.`,
     html: shell(
-      "Confirm your PIN reset",
-      `Hi ${name}, the office started a PIN reset for your account.`,
-      pinBlock("Your new PIN", pin) +
-        paragraph("This PIN isn't active yet. Call the office for your one-time confirmation code, then use the button below to enter both and finish the reset. The link expires in 10 minutes."),
-      confirmUrl,
-      "Confirm and activate",
+      "Set your password",
+      `Hi ${name}, your account is ready. Choose your own password to finish setting it up.`,
+      paragraph("This link expires in 24 hours."),
+      setUrl,
+      "Set your password",
     ),
   };
 }
 
-/** The confirmation succeeded and the PIN is live. */
-export function pinConfirmed(name: string, pin: string): Mail {
-  const loginUrl = appUrl("/collector/login");
+/** The confirmation that a password change went through. */
+export function passwordChanged(name: string, loginUrl: string): Mail {
   return {
-    subject: "Your Business Growers PIN has been set",
+    subject: "Your Business Growers password was changed",
     text:
-      `Your Business Growers PIN has been successfully set, ${name}.\n\nYour PIN is: ${pin}\n\n` +
-      `Check it against the PIN you entered just now — that's the one you should always sign in with. ` +
-      `Keep it somewhere confidential and never share it with anyone, including office staff.\n\n` +
-      `Sign in at ${loginUrl}.\n\nIf you didn't make this change, contact the office immediately.\n\nSmall small, e go gather.`,
+      `Your password was just changed, ${name}.\n\nSign in at ${loginUrl}.\n\n` +
+      `If you didn't make this change, contact the office immediately.\n\nSmall small, e go gather.`,
     html: shell(
-      "PIN successfully set",
-      `Hi ${name}, your sign-in PIN has been successfully set.`,
-      pinBlock("Your PIN", pin) +
-        paragraph("Check this against the PIN you just entered to confirm it’s right, then use that one every time you sign in. Keep it somewhere confidential — never share it with anyone, including office staff. If you didn’t make this change, contact the office immediately."),
+      "Password changed",
+      `Hi ${name}, your password was just changed.`,
+      paragraph("If you didn't make this change, contact the office immediately."),
       loginUrl,
-      "Open the collector app",
+      "Sign in",
     ),
   };
 }
 
 const naira = (amount: number) => `₦${amount.toLocaleString("en-US")}`;
 
-/** A collector's account is live, with the PIN they sign in with. */
-export function staffWelcomeCollector(name: string, email: string, pin: string): Mail {
-  const loginUrl = appUrl("/collector/login");
-  return {
-    subject: "Welcome to Business Growers",
-    text:
-      `Welcome to Business Growers, ${name}.\n\nYour collector account is ready. Sign in at ${loginUrl} with:\n` +
-      `Email: ${email}\nPIN: ${pin}\n\n` +
-      `Keep this PIN private — if you ever forget it, ask the office to reset it. Nobody else can set it for you.\n\n` +
-      `Small small, e go gather.`,
-    html: shell(
-      "Welcome to the team",
-      `Hi ${name}, your collector account is ready. Sign in on your phone or the collector desk with the details below.`,
-      factsTable([["Email", email]]) +
-        pinBlock("Your sign-in PIN", pin) +
-        paragraph("Keep this PIN private. If you ever forget it, ask the office to reset it — nobody else can set a new one for you."),
-      loginUrl,
-      "Open the collector app",
-    ),
-  };
-}
-
-/** An admin's account is live. The password was set at onboarding and is not repeated. */
+/** An office account is live. The password was set at onboarding and is not repeated. */
 export function staffWelcomeAdmin(name: string, email: string): Mail {
   const loginUrl = appUrl("/staff/login");
   return {
     subject: "Welcome to Business Growers",
     text:
-      `Welcome to Business Growers, ${name}.\n\nYour admin account is ready. Sign in at ${loginUrl} with your email (${email}) and the password set for you.\n\n` +
+      `Welcome to Business Growers, ${name}.\n\nYour account is ready. Sign in at ${loginUrl} with your email (${email}) and the password set for you.\n\n` +
       `Small small, e go gather.`,
     html: shell(
       "Welcome to the team",
-      `Hi ${name}, your admin account is ready. Sign in with the email and password set for you at onboarding.`,
+      `Hi ${name}, your account is ready. Sign in with the email and password set for you at onboarding.`,
       factsTable([["Email", email]]),
       loginUrl,
       "Open the admin console",
-    ),
-  };
-}
-
-/** The office reset a collector's PIN. */
-export function pinReset(name: string, pin: string): Mail {
-  const loginUrl = appUrl("/collector/login");
-  return {
-    subject: "Your Business Growers PIN was reset",
-    text: `Your sign-in PIN was reset, ${name}.\n\nYour new PIN is: ${pin}\n\nSign in at ${loginUrl}.\n\nSmall small, e go gather.`,
-    html: shell(
-      "Your PIN was reset",
-      `Hi ${name}, your sign-in PIN was just reset by the office.`,
-      pinBlock("Your new PIN", pin),
-      loginUrl,
-      "Open the collector app",
     ),
   };
 }

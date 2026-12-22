@@ -56,7 +56,8 @@ class Component extends DCLogic {
  spSubmit() {
  const s = this.state;
  if (s.busy) return;
- if (!s.spPassword || s.spPassword.length < 8) { this.setState({ spError: 'Password needs at least 8 characters.' }); return; }
+ const strength = ZD.passwordStrength(s.spPassword);
+ if (strength.missing.length) { this.setState({ spError: 'Needs ' + strength.missing.join(', ') + '.' }); return; }
  if (s.spPassword !== s.spConfirm) { this.setState({ spError: 'Passwords do not match.' }); return; }
  this.setState({ busy: true, spError: '' });
  ZD.post('/api/auth/reset-password', { token: s.resetToken, password: s.spPassword })
@@ -68,6 +69,8 @@ class Component extends DCLogic {
  // This screen is never the collector's door, so "admin" here means "not a collector" —
  // the super admin uses the same email + password form as an office admin.
  const admin = s.role !== 'collector';
+ const strength = ZD.passwordStrength(s.spPassword);
+ const segColor = strength.score <= 1 ? '#E2533B' : strength.score <= 3 ? '#F2B233' : '#1F8A3B';
  const go = (step) => () => this.setState({ step, error: '' });
  const typeDigit = (i) => (e) => {
  const digit = (e.target.value || '').replace(/\D/g, '').slice(-1);
@@ -91,6 +94,10 @@ class Component extends DCLogic {
  spConfirm: s.spConfirm, spOnConfirm: (e) => this.setState({ spConfirm: e.target.value, spError: '' }),
  spHasError: !!s.spError, spError: s.spError, spSubmitLabel: s.busy ? 'Saving…' : 'Set new password',
  spSubmit: () => this.spSubmit(),
+ spHasValue: !!s.spPassword,
+ pwSegs: [0, 1, 2, 3, 4].map((i) => ({ bg: i < strength.score ? segColor : '#E5E9EF' })),
+ pwLabelText: strength.label, pwLabelColor: segColor,
+ pwMissing: strength.missing.length ? 'Needs ' + strength.missing.join(', ') + '.' : 'Strong enough to use.',
  intro: s.role === 'super_admin'
  ? 'The owner\u2019s sign-in. Everything in the co-op, including staff and settings.'
  : 'Sign in to manage savers, collectors and payouts.',
@@ -191,9 +198,12 @@ export default createView(Component, (v) => (
 {"Set a new password"}</span>
 <h2 className="zd-h6fafaff">{"Choose a new "}
 <span className="zd-ink-green">{"password"}</span></h2>
-<p className="zd-he96c39b">{"At least 8 characters."}</p>
+<p className="zd-he96c39b">{"At least 8 characters, with an uppercase letter, a lowercase letter, a number and a special character."}</p>
 <div className="zd-h4fdf40a"><label className="zd-h00f3e4a">{"New password"}
-<input className="zd-h26c6dd8" type="password" placeholder="At least 8 characters" value={V(v.spPassword)} onInput={E(v.spOnPassword)} onChange={NOOP} /></label>
+<input className="zd-h26c6dd8" type="password" placeholder="Choose a strong password" value={V(v.spPassword)} onInput={E(v.spOnPassword)} onChange={NOOP} /></label>
+{T(v.spHasValue) ? (<><div className="zd-pwmeter"><div className="zd-pwmeter-bar">{L(v.pwSegs).map((_seg, $index) => (<Fragment key={$index}><div className="zd-pwmeter-seg" style={css(`background:${S(_seg?.bg)}`)}></div></Fragment>))}</div>
+<span className="zd-pwmeter-label" style={css(`color:${S(v.pwLabelColor)}`)}>{`${S(v.pwLabelText)}`}</span>
+<p className="zd-pwmeter-missing">{`${S(v.pwMissing)}`}</p></div></>) : null}
 {" "}
 <label className="zd-h00f3e4a">{"Confirm password"}
 <input className="zd-h26c6dd8" type="password" placeholder="Type it again" value={V(v.spConfirm)} onInput={E(v.spOnConfirm)} onChange={NOOP} /></label></div>
@@ -240,7 +250,7 @@ export default createView(Component, (v) => (
 {T(v.isSent) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
 <path d="m3 7 9 6 9-6"></path></svg></span>
 <h2 className="zd-hfcc9034">{"Check your inbox"}</h2>
-<p className="zd-h01caccd">{"If that email belongs to an admin account, a reset link is on its way. It expires in 30 minutes."}</p>
+<p className="zd-h01caccd">{"If that email belongs to an account, a reset link is on its way. It expires in 10 minutes."}</p>
 <button className="zd-hdec578e" type="button" onClick={E(v.goLogin)}>{"Back to sign in"}</button></div></>) : null}
 {" "}
 {T(v.isDone) ? (<><div className="zd-h09e0243"><span className="zd-ha3854e5"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>

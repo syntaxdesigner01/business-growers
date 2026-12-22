@@ -48,8 +48,7 @@ export interface Staff {
    */
   monthlySalary: number | null;
   status: StaffStatus;
-  passwordHash: string | null; // admins
-  pinHash: string | null; // collectors
+  passwordHash: string | null; // every role signs in with a password, set by the staff member
   lastLoginAt: string | null;
   createdAt: string;
   deletedAt: string | null;

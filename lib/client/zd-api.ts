@@ -371,6 +371,26 @@ export const ZD = {
     return (whole < 0 ? "\u2212\u20a6" : "\u20a6") + Math.abs(whole).toLocaleString("en-NG");
   },
 
+  /**
+   * Mirrors `assertStrongPassword` in lib/server/auth/password.ts rule for rule, so the meter
+   * shown while typing and the server's final check can never disagree. `score` is 0-4 (one
+   * point per satisfied rule); `missing` lists what's still needed, in the order checked.
+   */
+  passwordStrength(password: unknown): { score: number; missing: string[]; label: string } {
+    const value = String(password ?? "");
+    const rules: [boolean, string][] = [
+      [value.length >= 8, "at least 8 characters"],
+      [/[a-z]/.test(value), "a lowercase letter"],
+      [/[A-Z]/.test(value), "an uppercase letter"],
+      [/[0-9]/.test(value), "a number"],
+      [/[^A-Za-z0-9]/.test(value), "a special character"],
+    ];
+    const missing = rules.filter(([ok]) => !ok).map(([, label]) => label);
+    const score = rules.length - missing.length;
+    const labels = ["Too weak", "Weak", "Weak", "Fair", "Good", "Strong"];
+    return { score, missing, label: value ? labels[score] : "" };
+  },
+
   /** ₦1.2m / ₦94k — for chart labels and tight cards. */
   shortMoney(naira: unknown): string {
     const n = Number(naira) || 0;

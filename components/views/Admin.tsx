@@ -319,74 +319,6 @@ class Component extends DCLogic {
       .then(() => { this.setState({ custBusy: false, custEditing: false }); this.openCustDetails(id); this.reload(); })
       .catch((e) => this.setState({ custBusy: false, custError: e.message }));
   }
-  // "Send code": the toast fires the instant it's clicked (so there's no silent gap before
-  // the modal appears and nothing invites a second click), the request runs, then the modal
-  // opens once it actually succeeds. The countdown (and the toast, briefly) run independently
-  // of whether the modal is open, so closing the modal and reopening it via "Review code"
-  // never restarts the clock.
-  beginSendCode(id, name, email, request) {
-    if (this.state.busy) return;
-    this.clearCodeToastTimer();
-    this.clearResendCooldown();
-    this.setState({ busy: 'code' + id, apiError: '', codeSent: { staffId: id, name, email, sending: true }, codeToastOpen: true, resendCooldown: 0 });
-    request()
-      .then((data) => { this.setState({ busy: '' }); this.startCodeTimer(id, name, email, data.otp, data.expires_in_seconds); this.reload(); })
-      .catch((e) => {
-        this.clearCodeTimer();
-        this.setState({ busy: '', apiError: e.message, codeSent: { staffId: id, name, email, sending: false, error: e.message }, codeSentSecondsLeft: 0 });
-        this._codeToastTimer = setTimeout(() => { this.setState({ codeToastOpen: false }); }, 6000);
-      });
-  }
-  reviewCode(id) {
-    if (this.state.codeSent && this.state.codeSent.staffId === id) this.setState({ codeModalOpen: true });
-  }
-  // Resend: same outstanding OTP and countdown, a fresh PIN/link goes out again. Never
-  // touches the timer or the modal's open state — only the toast reflects it.
-  resendCode(id) {
-    const cs = this.state.codeSent;
-    if (!cs || cs.staffId !== id || this.state.busy || (this.state.resendCooldown || 0) > 0) return;
-    this.clearCodeToastTimer();
-    this.setState({ busy: 'resend' + id, apiError: '', codeSent: { ...cs, action: 'resend', resending: true, error: null } });
-    ZD.post('/api/staff/' + id + '/resend-code')
-      .then(() => {
-        this.setState({ busy: '', codeSent: { ...this.state.codeSent, action: 'resend', resending: false, error: null } });
-        this.startResendCooldown();
-      })
-      .catch((e) => {
-        this.setState({ busy: '', apiError: e.message, codeSent: { ...this.state.codeSent, action: 'resend', resending: false, error: e.message } });
-      });
-  }
-  // Keeps the admin from hammering "Resend" into the mail host's rate limit — 3 minutes
-  // between resends for the same outstanding code.
-  startResendCooldown() {
-    this.clearResendCooldown();
-    this.setState({ resendCooldown: 180 });
-    this._resendCooldownTimer = setInterval(() => {
-      const left = (this.state.resendCooldown || 0) - 1;
-      if (left <= 0) { this.clearResendCooldown(); this.setState({ resendCooldown: 0 }); return; }
-      this.setState({ resendCooldown: left });
-    }, 1000);
-  }
-  clearResendCooldown() {
-    if (this._resendCooldownTimer) { clearInterval(this._resendCooldownTimer); this._resendCooldownTimer = null; }
-  }
-  startCodeTimer(id, name, email, otp, seconds) {
-    this.clearCodeTimer();
-    this.setState({ codeSent: { staffId: id, name, email, otp, sending: false }, codeSentSecondsLeft: seconds, codeModalOpen: true, codeToastOpen: true });
-    this._codeTimer = setInterval(() => {
-      const left = (this.state.codeSentSecondsLeft || 0) - 1;
-      if (left <= 0) { this.clearCodeTimer(); this.setState({ codeSentSecondsLeft: 0 }); return; }
-      this.setState({ codeSentSecondsLeft: left });
-    }, 1000);
-    this.clearCodeToastTimer();
-    this._codeToastTimer = setTimeout(() => { this.setState({ codeToastOpen: false }); }, 6000);
-  }
-  clearCodeToastTimer() {
-    if (this._codeToastTimer) { clearTimeout(this._codeToastTimer); this._codeToastTimer = null; }
-  }
-  clearCodeTimer() {
-    if (this._codeTimer) { clearInterval(this._codeTimer); this._codeTimer = null; }
-  }
   renderVals() {
     const s = this.state;
     const ng = ZD.money; // same formatting as every other screen (public/assets/js/zd-api.js)
@@ -426,10 +358,6 @@ class Component extends DCLogic {
     };
 
     const isSuper = s.role === 'super';
-    // True while THIS collector has an outstanding, unexpired "Send code" — drives the
-    // Send code / Review code toggle on their row. Only one code is tracked client-side at a
-    // time, by design (the OTP is never persisted anywhere once generated).
-    const codeSentFor = (id) => !!s.codeSent && s.codeSent.staffId === id && !s.codeSent.sending && !s.codeSent.error && (s.codeSentSecondsLeft || 0) > 0;
     const secs = {
       dashboard: { title: 'Dashboard', subs: [] },
       people: { title: 'Users', subs: [['overview', 'Overview'], ['customers', 'Customers'], ['team', 'Staff'], ['onboarding', 'Onboarding']] },
@@ -447,7 +375,7 @@ class Component extends DCLogic {
     Object.keys(secs).forEach((k) => secs[k].subs.forEach(([sk, lbl]) => { if (sk !== 'overview') { secOf[sk] = k; titles[sk] = lbl; } }));
     const others = {
       roles: ['Settings', 'Choose what Admins and Agents can see and do, with simple on/off permissions.'],
-      staff: ['Settings', 'Add or deactivate staff accounts, assign markets, and reset passwords or collector PINs.']
+      staff: ['Settings', 'Add or deactivate staff accounts, assign markets, and reset passwords.']
     };
     const sec = (!isSuper && (s.sec === 'settings' || s.sec === 'finance')) ? 'dashboard' : s.sec;
     const view = secs[sec] && secs[sec].subs.length === 0 ? sec : s.sub;
@@ -716,7 +644,7 @@ class Component extends DCLogic {
     const obDailyLow = obDailyNum > 0 && obDailyNum < obMinDaily;
     const pickBox = (on) => ({ bd: on ? '#E3B93C' : '#E5E9EF', bg: on ? '#FAF7EE' : '#FFFFFF', pressed: on ? 'true' : 'false' });
     const obMk = (s.api.markets || []).map((m) => m.name);
-    const obIsCollector = (ob.role || 'agent') !== 'admin';
+    const obIsCollector = (ob.role || 'agent') === 'agent';
     // No markets to pick from. Either none have been set up, or /api/bootstrap failed on
     // this pass — reload() says which in the crumb. Either way the step must not ask for
     // a market it cannot offer, so it explains itself instead of disabling Continue
@@ -724,7 +652,9 @@ class Component extends DCLogic {
     const obMkEmpty = obMk.length === 0;
     // Who we are may itself be the call that failed; state.role survives a bad pass.
     const obMkCanFix = s.api.me ? !!s.api.me.is_super : s.role === 'super';
-    const obIsAdmin = !obIsCust && (ob.role || 'agent') === 'admin';
+    // Every office role (not just "admin") needs its own password, set here at creation.
+    const obIsAdmin = !obIsCust && !obIsCollector;
+    const obRoleMap = { agent: 'collector', admin: 'admin', manager: 'manager', accountant: 'accountant', cashier: 'cashier', secretary: 'secretary' };
     // One combobox factory, used for state-of-origin, LGA-of-origin and state of residence —
     // same pattern as the Markets-setup picker (ZD.geo.states / ZD.geo.lgasByState).
     const geoPicker = (prefix, valueKey, queryKey, openKey, options, clearKeys) => {
@@ -752,14 +682,17 @@ class Component extends DCLogic {
     const obSubmitStaff = () => {
       if (ob.busy) return;
       if (!ob.name || !ob.phone || !ob.email) { setOb({ error: 'Fill in their name, phone and email.' }); return; }
-      if (obIsAdmin && (!ob.password || ob.password.length < 8)) { setOb({ error: 'Set a password of at least 8 characters.' }); return; }
+      if (obIsAdmin) {
+        const strength = ZD.passwordStrength(ob.password);
+        if (strength.missing.length) { setOb({ error: 'Password needs ' + strength.missing.join(', ') + '.' }); return; }
+      }
       const marketName = Object.keys(ob.mk || {}).find((m) => (ob.mk || {})[m]);
       const market = marketName ? (s.api.markets || []).find((x) => x.name === marketName) : null;
       if (obIsCollector && !market) { setOb({ error: 'Pick the market they work.' }); return; }
       setOb({ busy: true, error: '' });
       const fd = new FormData();
       fd.append('full_name', ob.name); fd.append('phone', ob.phone); fd.append('email', ob.email);
-      fd.append('role', obIsAdmin ? 'admin' : 'collector');
+      fd.append('role', obRoleMap[ob.role || 'agent'] || 'collector');
       if (obIsCollector && market) fd.append('market_id', String(market.id));
       if (obIsAdmin) fd.append('password', ob.password);
       if (ob.nin) fd.append('nin', ob.nin);
@@ -1115,7 +1048,7 @@ class Component extends DCLogic {
         ['confirm_remittance', 'Confirm remittance', 'Mark cash or transfers from collectors as received'],
         ['hand_in_cash', 'Hand in cash', 'Close a round and send the cash to the office']]],
       ['Communication', [['send_messages', 'Send SMS and email', 'To one saver, a market or everyone']]],
-      ['Administration', [['manage_staff', 'Manage staff accounts', 'Add, suspend, reset passwords and PINs'],
+      ['Administration', [['manage_staff', 'Manage staff accounts', 'Add, suspend, reset passwords'],
         ['edit_settings', 'Edit settings', 'Cycle length, fees and the package list']]]
     ];
     const permDefs = [];
@@ -1151,15 +1084,13 @@ class Component extends DCLogic {
           // A collector works one market, so picking one moves them to it.
           pick: () => { const market = (s.api.markets || []).find((q) => q.name === m); if (market && x.isCol) {
             this.act('staff' + x.id, () => ZD.patch('/api/staff/' + x.id, { market_id: market.id }), x.name + ' now works ' + m + '.'); } } }; }),
-        resetLabel: x.isCol ? (codeSentFor(x.id) ? 'Review code' : 'Send code') : 'Reset password',
-        resetNote: x.isCol ? 'Sends them a new PIN by email and gives you a one-time code to read back to them by phone.' : 'Type a new password of at least 8 characters.',
-        reset: x.isCol
-          ? (codeSentFor(x.id) ? () => this.reviewCode(x.id) : () => this.beginSendCode(x.id, x.name, x.email, () => ZD.post('/api/staff/' + x.id + '/send-code')))
-          : () => {
-              const secret = window.prompt('New password for ' + x.name + ' (8 characters or more)');
-              if (!secret) return;
-              this.act('staff' + x.id, () => ZD.post('/api/staff/' + x.id + '/credential', { secret: secret }), 'Password reset for ' + x.name + '.');
-            },
+        resetLabel: 'Reset password',
+        resetNote: 'Type a new password: 8+ characters, upper and lower case, a number and a special character.',
+        reset: () => {
+            const secret = window.prompt('New password for ' + x.name);
+            if (!secret) return;
+            this.act('staff' + x.id, () => ZD.post('/api/staff/' + x.id + '/credential', { secret: secret }), 'Password reset for ' + x.name + '.');
+          },
         canDeact: !off && s.smConf !== x.name, confirming: !off && s.smConf === x.name, isOff: off,
         askDeact: () => this.setState({ smConf: x.name }), cancelDeact: () => this.setState({ smConf: null }),
         deact: x.suspendFn, react: x.suspendFn };
@@ -1562,39 +1493,15 @@ class Component extends DCLogic {
         this.act('staff' + stSel.id, () => ZD.patch('/api/staff/' + stSel.id, body), 'Saved changes to ' + stDraft.name + '.');
       },
       staffAskDel: () => this.setState({ stConfirm: true }), staffCancelDel: () => this.setState({ stConfirm: false }),
-      // Two-factor PIN reset: the new PIN goes by email, the OTP is shown here once for the
-      // admin to read back to the collector by phone. See app/Service/ResetService.php.
-      staffSendCode: stSel && codeSentFor(stSel.id)
-        ? () => this.reviewCode(stSel.id)
-        : () => { if (stSel) this.beginSendCode(stSel.id, stSel.name, stSel.email, () => ZD.post('/api/staff/' + stSel.id + '/send-code')); },
-      staffSendCodeLabel: stSel && codeSentFor(stSel.id) ? 'Review code' : 'Send code',
-      codeSentOpen: !!s.codeModalOpen, codeSentName: (s.codeSent || {}).name || '', codeSentOtp: (s.codeSent || {}).otp || '',
-      codeResend: () => { if (s.codeSent) this.resendCode(s.codeSent.staffId); },
-      codeResendLabel: (() => { const cd = s.resendCooldown || 0;
-        if ((s.codeSent || {}).resending) return 'Resending…';
-        if (cd > 0) return 'Resend in ' + Math.floor(cd / 60) + ':' + String(cd % 60).padStart(2, '0');
-        return 'Resend'; })(),
-      codeResendDisabled: !!(s.codeSent || {}).resending || (s.resendCooldown || 0) > 0,
-      codeResendStatusShow: !!((s.codeSent || {}).action === 'resend' && !(s.codeSent || {}).resending),
-      codeResendStatusError: !!(s.codeSent || {}).error,
-      codeResendStatusClass: (s.codeSent || {}).error ? 'zd-otp-status-error' : 'zd-otp-status',
-      codeResendStatus: (s.codeSent || {}).error
-        ? ('Could not resend: ' + (s.codeSent || {}).error)
-        : ('Email resent to ' + ((s.codeSent || {}).email || '') + '.'),
-      codeSentEmail: (s.codeSent || {}).email || '', codeSentToastOpen: !!s.codeToastOpen,
-      codeToastTitle: (() => { const cs = s.codeSent || {}; const resend = cs.action === 'resend';
-        if (cs.sending) return 'Sending code…'; if (cs.resending) return 'Resending code…';
-        if (cs.error) return resend ? 'Could not resend code' : 'Could not send code';
-        return (resend ? 'Code resent to ' : 'Code sent to ') + (cs.name || ''); })(),
-      codeToastSub: (() => { const cs = s.codeSent || {};
-        if (cs.sending || cs.resending) return 'To ' + (cs.email || '');
-        return cs.error || cs.email || ''; })(),
-      codeToastIsError: !!(s.codeSent || {}).error,
-      codeToastIconBg: (s.codeSent || {}).error ? '#FDECEA' : '#FBF3D9', codeToastIconFg: (s.codeSent || {}).error ? '#B42318' : '#9A7410',
-      closeCodeToast: () => { this.clearCodeToastTimer(); this.setState({ codeToastOpen: false }); },
-      codeSentExpired: (s.codeSentSecondsLeft || 0) <= 0, codeSentActive: (s.codeSentSecondsLeft || 0) > 0,
-      codeSentCountdown: (() => { const left = Math.max(0, s.codeSentSecondsLeft || 0); const m = Math.floor(left / 60); const sec = left % 60; return m + ':' + String(sec).padStart(2, '0'); })(),
-      closeCodeSent: () => this.setState({ codeModalOpen: false }),
+      // Every role resets the same way now: the office types a new password for them, or the
+      // person uses the self-service "Forgot password?" link on their own sign-in page.
+      staffSendCode: () => {
+        if (!stSel) return;
+        const secret = window.prompt('New password for ' + stSel.name);
+        if (!secret) return;
+        this.act('staff' + stSel.id, () => ZD.post('/api/staff/' + stSel.id + '/credential', { secret: secret }), 'Password reset for ' + stSel.name + '.');
+      },
+      staffSendCodeLabel: 'Reset password',
       // A staff row is soft-deleted, so their postings keep a name against them.
       staffDoDel: () => {
         if (!stSel) return;
@@ -1619,6 +1526,16 @@ class Component extends DCLogic {
       obCustEmail: ob.custEmail || '', obOnCustEmail: (e) => setOb({ custEmail: e.target.value, error: '' }),
       obEmail: ob.email || '', obOnEmail: (e) => setOb({ email: e.target.value, error: '' }),
       obPassword: ob.password || '', obOnPassword: (e) => setOb({ password: e.target.value, error: '' }),
+      obPasswordHasValue: !!ob.password,
+      ...(() => {
+        const strength = ZD.passwordStrength(ob.password);
+        const color = strength.score <= 1 ? '#E2533B' : strength.score <= 3 ? '#F2B233' : '#1F8A3B';
+        return {
+          obPwSegs: [0, 1, 2, 3, 4].map((i) => ({ bg: i < strength.score ? color : '#E5E9EF' })),
+          obPwLabelText: strength.label, obPwLabelColor: color,
+          obPwMissing: strength.missing.length ? 'Needs ' + strength.missing.join(', ') + '.' : 'Strong enough to use.',
+        };
+      })(),
       obNin: ob.nin || '', obOnNin: (e) => setOb({ nin: e.target.value.replace(/\D/g, '').slice(0, 11) }),
       obAddress: ob.address || '', obOnAddress: (e) => setOb({ address: e.target.value }),
       obOnPhoto: (e) => setOb({ photo: (e.target.files && e.target.files[0]) || null }),
@@ -1643,7 +1560,7 @@ class Component extends DCLogic {
         if (obIsCust && !ob.marketId) miss.push(obMkEmpty ? 'a market to exist \u2014 none are set up yet' : 'the market they trade in');
         if (!obIsCust) {
           if (!ob.email) miss.push('an email');
-          if (obIsAdmin && (!ob.password || ob.password.length < 8)) miss.push('a password of 8 characters or more');
+          if (obIsAdmin && ZD.passwordStrength(ob.password).missing.length) miss.push('a strong password');
           if (obIsCollector) {
             if (obMkEmpty) miss.push('a market to exist \u2014 none are set up yet');
             else if (!Object.keys(ob.mk || {}).some((m) => (ob.mk || {})[m])) miss.push('the market they work');
@@ -2114,7 +2031,7 @@ class Component extends DCLogic {
       saveTabs: [['all', 'All'], ['approved', 'Approved'], ['pending', 'Pending']].map(([k, label]) => ({ label, on: s.saveTab === k, off: s.saveTab !== k, pick: () => this.setState({ saveTab: k }) })),
       collectors, recent,
       remits: (s.api.remittances || []).slice(0, 4).map((r) => ({ name: r.collector, date: ZD.date(r.round_date), amt: ng(r.handed_in) })),
-      alerts: [['New device sign-in', 'Collector NiceZ Brad · 2h ago'], ['New device sign-in', 'Admin account · yesterday'], ['3 failed PIN attempts', 'Agent BG-COL-0107 · yesterday']].map(([title, sub]) => ({ title, sub })),
+      alerts: [['New device sign-in', 'Collector NiceZ Brad · 2h ago'], ['New device sign-in', 'Admin account · yesterday'], ['3 failed sign-in attempts', 'Agent BG-COL-0107 · yesterday']].map(([title, sub]) => ({ title, sub })),
       custTabs: ctabs.map(([k, label]) => ({ label, count: String(k === 'all' ? custs.length : custs.filter((c) => c.key === k).length), on: s.custTab === k, off: s.custTab !== k, pick: () => this.setState({ custTab: k, sel: null }) })),
       customers: shownC.map((c) => ({ ...c, rowBg: s.sel === c.i ? '#FAF7EE' : 'transparent', open: () => this.setState({ sel: c.i }),
         ...rowMenu('cust' + c.id, c.name, [
@@ -2886,7 +2803,7 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.staffSel?.noPosts) ? (<><span className="zd-h19ddd54">{"No postings. Admins approve postings but don’t collect."}</span></>) : null}</div>
 <div className="zd-hb6a1447"><button className="zd-h9bf1a13" type="button" onClick={E(v.go?.ledger)}>{"Open ledger"}</button>
-{T(v.staffSel?.isCol) ? (<><button className="zd-h5545f2c" type="button" onClick={E(v.staffSendCode)}>{`${S(v.staffSendCodeLabel)}`}</button></>) : null}</div>
+<button className="zd-h5545f2c" type="button" onClick={E(v.staffSendCode)}>{`${S(v.staffSendCodeLabel)}`}</button></div>
 <div className="zd-hab98f62"><button className="zd-h6ef0c1a" type="button" onClick={E(v.staffEdit)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"></path></svg>
 {"Edit"}</button>
 {" "}
@@ -2895,31 +2812,6 @@ export default createView(Component, (v) => (
 {" "}
 <button className="zd-h42fb1ee" type="button" onClick={E(v.staffAskDel)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
 {"Delete"}</button></div>
-{T(v.codeSentOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="otpTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"></rect>
-<path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="otpTitle" className="zd-serif zd-h7180e3c">{"One-time code"}</span>
-<span className="zd-he85b53a">{`For ${S(v.codeSentName)}`}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.closeCodeSent)} aria-label="Close">{"×"}</button></div>
-<div className="zd-h0183573"><div className="zd-otp-box"><div className="zd-otp-label">{"One-time code"}</div>
-<div className="zd-otp-code">{`${S(v.codeSentOtp)}`}</div>
-{T(v.codeSentActive) ? (<><div className="zd-otp-countdown">{`Expires in ${S(v.codeSentCountdown)}`}</div></>) : null}
-{" "}
-{T(v.codeSentExpired) ? (<><div className="zd-otp-countdown-expired">{"This code has expired — send a new one."}</div></>) : null}</div>
-<p className="zd-otp-note">{`Give this code to ${S(v.codeSentName)} by phone, after confirming by voice that it's really them. They'll also get an email with their new PIN and a link to confirm it — the PIN only goes live once they enter both together.`}</p>
-{T(v.codeResendStatusShow) ? (<><div className={A(v.codeResendStatusClass)}>{`${S(v.codeResendStatus)}`}</div></>) : null}</div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6"></span>
-{" "}
-<span className="zd-h2be0d8f">{T(v.codeSentActive) ? (<><button className="zd-h9988270" type="button" onClick={E(v.codeResend)} disabled={B(v.codeResendDisabled)}>{`${S(v.codeResendLabel)}`}</button></>) : null}
-<button className="zd-h250eedc" type="button" onClick={E(v.closeCodeSent)}>{"Done"}</button></span></div></div></div></>) : null}
-{" "}
-{T(v.codeSentToastOpen) ? (<><div className="zd-corner-toast" role="status"><span className="zd-corner-toast-icon" style={css(`background: ${S(v.codeToastIconBg)}; color: ${S(v.codeToastIconFg)}`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
-{" "}
-<span className="zd-corner-toast-body"><span className="zd-corner-toast-title">{`${S(v.codeToastTitle)}`}</span>
-<span className="zd-corner-toast-sub">{`${S(v.codeToastSub)}`}</span></span>
-{" "}
-<button className="zd-corner-toast-close" type="button" onClick={E(v.closeCodeToast)} aria-label="Dismiss">{"×"}</button></div></>) : null}
 {" "}
 {T(v.staffConfirming) ? (<><div className="zd-he1c2a79" role="alertdialog" aria-label="Confirm delete"><span className="zd-h195ef1b">{`Delete ${S(v.staffSel?.name)}? This permanently removes their account and sign-in — it cannot be undone, and the phone/email becomes free to use again. If you just need them locked out, suspend the account instead.`}</span>
 <span className="zd-hebb743c"><button className="zd-h804f697" type="button" onClick={E(v.staffCancelDel)}>{"Cancel"}</button>
@@ -2979,13 +2871,20 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.obStaff) ? (<><label className="zd-hd25955b">{"Role"}
 <select className="zd-hb9dd10d" value={V(v.obRole)} onChange={E(v.obOnRole)}><option value="agent">{"Agent (collector)"}</option>
-<option value="admin">{"Admin"}</option></select></label>
+<option value="admin">{"Admin"}</option>
+<option value="manager">{"Manager"}</option>
+<option value="accountant">{"Accountant"}</option>
+<option value="cashier">{"Cashier"}</option>
+<option value="secretary">{"Secretary"}</option></select></label>
 {" "}
 <label className="zd-hd25955b">{"Email"}
 <input className="zd-h064139a" type="email" placeholder="name@businessgrowers.ng" value={V(v.obEmail)} onChange={E(v.obOnEmail)} /></label>
 {" "}
 {T(v.obIsAdmin) ? (<><label className="zd-hd25955b">{"Password"}
-<input className="zd-h064139a" type="password" placeholder="At least 8 characters" value={V(v.obPassword)} onChange={E(v.obOnPassword)} /></label></>) : null}
+<input className="zd-h064139a" type="password" placeholder="Choose a strong password" value={V(v.obPassword)} onChange={E(v.obOnPassword)} /></label>
+{T(v.obPasswordHasValue) ? (<><div className="zd-pwmeter"><div className="zd-pwmeter-bar">{L(v.obPwSegs).map((_seg, $index) => (<Fragment key={$index}><div className="zd-pwmeter-seg" style={css(`background:${S(_seg?.bg)}`)}></div></Fragment>))}</div>
+<span className="zd-pwmeter-label" style={css(`color:${S(v.obPwLabelColor)}`)}>{`${S(v.obPwLabelText)}`}</span>
+<p className="zd-pwmeter-missing">{`${S(v.obPwMissing)}`}</p></div></>) : null}</>) : null}
 {" "}
 <label className="zd-hd25955b">{"NIN"}
 <input className="zd-h064139a" type="text" inputMode="numeric" maxLength="11" placeholder="11-digit National Identification Number" value={V(v.obNin)} onChange={E(v.obOnNin)} /></label></>) : null}</div>
@@ -3864,33 +3763,7 @@ export default createView(Component, (v) => (
 {" "}
 <button className="zd-hde94cd3" type="button" onClick={E(v.smSel?.reset)}>{`${S(v.smSel?.resetLabel)}`}</button>
 {" "}
-<span className="zd-label-sm2">{`${S(v.smSel?.resetNote)}`}</span>
-{" "}
-{T(v.codeSentOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="otpTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"></rect>
-<path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="otpTitle" className="zd-serif zd-h7180e3c">{"One-time code"}</span>
-<span className="zd-he85b53a">{`For ${S(v.codeSentName)}`}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.closeCodeSent)} aria-label="Close">{"×"}</button></div>
-<div className="zd-h0183573"><div className="zd-otp-box"><div className="zd-otp-label">{"One-time code"}</div>
-<div className="zd-otp-code">{`${S(v.codeSentOtp)}`}</div>
-{T(v.codeSentActive) ? (<><div className="zd-otp-countdown">{`Expires in ${S(v.codeSentCountdown)}`}</div></>) : null}
-{" "}
-{T(v.codeSentExpired) ? (<><div className="zd-otp-countdown-expired">{"This code has expired — send a new one."}</div></>) : null}</div>
-<p className="zd-otp-note">{`Give this code to ${S(v.codeSentName)} by phone, after confirming by voice that it's really them. They'll also get an email with their new PIN and a link to confirm it — the PIN only goes live once they enter both together.`}</p>
-{T(v.codeResendStatusShow) ? (<><div className={A(v.codeResendStatusClass)}>{`${S(v.codeResendStatus)}`}</div></>) : null}</div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6"></span>
-{" "}
-<span className="zd-h2be0d8f">{T(v.codeSentActive) ? (<><button className="zd-h9988270" type="button" onClick={E(v.codeResend)} disabled={B(v.codeResendDisabled)}>{`${S(v.codeResendLabel)}`}</button></>) : null}
-<button className="zd-h250eedc" type="button" onClick={E(v.closeCodeSent)}>{"Done"}</button></span></div></div></div></>) : null}
-{" "}
-{T(v.codeSentToastOpen) ? (<><div className="zd-corner-toast" role="status"><span className="zd-corner-toast-icon" style={css(`background: ${S(v.codeToastIconBg)}; color: ${S(v.codeToastIconFg)}`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
-{" "}
-<span className="zd-corner-toast-body"><span className="zd-corner-toast-title">{`${S(v.codeToastTitle)}`}</span>
-<span className="zd-corner-toast-sub">{`${S(v.codeToastSub)}`}</span></span>
-{" "}
-<button className="zd-corner-toast-close" type="button" onClick={E(v.closeCodeToast)} aria-label="Dismiss">{"×"}</button></div></>) : null}</div>
+<span className="zd-label-sm2">{`${S(v.smSel?.resetNote)}`}</span></div>
 <div className="zd-hef1748a">{T(v.smSel?.canDeact) ? (<><button className="zd-h53f36a7" type="button" onClick={E(v.smSel?.askDeact)}>{"Deactivate account"}</button></>) : null}
 {" "}
 {T(v.smSel?.confirming) ? (<><div className="zd-he1c2a79" role="alertdialog" aria-label="Confirm deactivation"><span className="zd-h195ef1b">{`Deactivate ${S(v.smSel?.name)}? They’ll be signed out and can’t post collections. Their customers stay assigned until you move them.`}</span>

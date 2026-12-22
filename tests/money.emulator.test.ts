@@ -22,7 +22,7 @@ beforeAll(async () => {
   await fetch(`${base}/databases/(default)/documents`, { method: "DELETE" });
   await seed(db());
   office = await Browser.signIn("superadmin@businessgrowers.local", "super12345");
-  agent = await Browser.signIn("ifunanya@businessgrowers.local", "1234", true);
+  agent = await Browser.signIn("ifunanya@businessgrowers.local", "Collect0r!", true);
 });
 
 const doc = async (collection: string, id: string | number) =>

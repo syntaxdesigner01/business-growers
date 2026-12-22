@@ -1,4 +1,6 @@
-export const ROLES = ["super_admin", "admin", "collector"] as const;
+export const ROLES = [
+  "super_admin", "admin", "manager", "accountant", "cashier", "secretary", "collector",
+] as const;
 export type Role = (typeof ROLES)[number];
 
 /** The signed-in staff member. Savers never sign in. */

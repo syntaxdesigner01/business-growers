@@ -41,7 +41,7 @@ beforeAll(async () => {
   await db().collection("staff").doc(String(OFFICE)).set({
     id: OFFICE, staffCode: "BG-S-0001", fullName: "Office", phone: "", email: "office@example.com",
     role: "super_admin", marketId: null, dailyTarget: 0, status: "active", passwordHash: null,
-    pinHash: null, lastLoginAt: null, createdAt: stamp, deletedAt: null,
+    lastLoginAt: null, createdAt: stamp, deletedAt: null,
   });
   await db().collection("customers").doc(String(SAVER)).set({
     id: SAVER, code: "BG-C-0001", fullName: "Adaeze", phone: "08030000002", email: "adaeze@example.com",
