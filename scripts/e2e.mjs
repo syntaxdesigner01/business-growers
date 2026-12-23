@@ -254,6 +254,29 @@ journey("a collector sets their own password, with a live strength meter", async
   await context.close();
 });
 
+journey("the collector app is installable", async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const noise = [];
+  page.on("pageerror", (e) => noise.push(e.message));
+  await page.goto(BASE + "/collector/login");
+  await page.waitForTimeout(1500);
+
+  const manifestHref = await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.getAttribute("href") ?? "");
+  ok(manifestHref.length > 0, "the page links a manifest", manifestHref);
+  const manifest = manifestHref ? await (await fetch(BASE + manifestHref)).json() : null;
+  ok(!!manifest && manifest.scope === "/collector" && manifest.start_url === "/collector/login",
+    "scoped to the collector app, starting at its own login", manifest && JSON.stringify({ scope: manifest.scope, start_url: manifest.start_url }));
+  ok(!!manifest && manifest.icons?.length >= 2, "with icons at the sizes installability needs",
+    manifest && manifest.icons.map((i) => i.sizes).join(", "));
+
+  await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready, null, { timeout: 15000 }).catch(() => {});
+  const registered = await page.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length > 0));
+  ok(registered, "the service worker registers");
+  ok(noise.length === 0, "no console errors", noise.join(" | "));
+  await context.close();
+});
+
 journey("only a super admin can hire", async () => {
   const { page, context } = await signIn("admin");
   const tried = await post(page, "/api/staff", {

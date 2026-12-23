@@ -15,7 +15,17 @@ class Component extends DCLogic {
  super(props);
  const resetToken = new URLSearchParams(location.search).get('reset');
  this.state = { step: resetToken ? 'setPassword' : 'login', showPw: false, email: '', password: '', error: '', busy: false,
-   resetToken, fpEmail: '', fpError: '', fpBusy: false, spPassword: '', spConfirm: '', spError: '' };
+   resetToken, fpEmail: '', fpError: '', fpBusy: false, spPassword: '', spConfirm: '', spError: '', canInstall: false };
+ }
+ componentDidMount() {
+ ZD.pwa.registerServiceWorker();
+ // Fires once, well before any render — captured globally in zd-api.ts too, but this listener
+ // is what makes the button actually appear once the browser decides the app is installable.
+ this._onInstallable = () => this.setState({ canInstall: true });
+ window.addEventListener('beforeinstallprompt', this._onInstallable);
+ }
+ componentWillUnmount() {
+ window.removeEventListener('beforeinstallprompt', this._onInstallable);
  }
  submit() {
  const s = this.state;
@@ -51,7 +61,12 @@ class Component extends DCLogic {
  const go = (step) => () => this.setState({ step, error: '' });
  const strength = ZD.passwordStrength(s.spPassword);
  const segColor = strength.score <= 1 ? '#E2533B' : strength.score <= 3 ? '#F2B233' : '#1F8A3B';
+ // iOS gives no install event at all, ever — the only way there is Safari's own Share sheet.
+ const isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
  return {
+ showInstall: s.canInstall || isIOS,
+ installLabel: isIOS ? 'Install: Share → Add to Home Screen' : 'Install app',
+ installApp: isIOS ? null : () => ZD.pwa.promptInstall().then(() => this.setState({ canInstall: false })),
  isLogin: s.step === 'login', isForgot: s.step === 'forgot', isSent: s.step === 'sent', isDone: s.step === 'done',
  isSetPassword: s.step === 'setPassword', isPasswordSet: s.step === 'passwordSet',
  fpEmail: s.fpEmail, setFpEmail: (e) => this.setState({ fpEmail: e.target.value, fpError: '' }),
@@ -90,6 +105,8 @@ export default createView(Component, (v) => (
 {" "}
 <a className="zd-h3a80d4f" href="/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
 {"Website"}</a></header>
+{T(v.showInstall) ? (<><div className="zd-install-banner" role="note"><span>{"Add this to your home screen to open it like an app."}</span>
+{T(v.installApp) ? (<><button type="button" onClick={E(v.installApp)}>{`${S(v.installLabel)}`}</button></>) : (<><span className="zd-install-hint">{`${S(v.installLabel)}`}</span></>)}</div></>) : null}
 <div className="zd-only-narrow zd-h9245659"><img className="zd-h2562547" src="/assets/img/market-woman-stall.jpg" alt="Market woman arranging pepper and tomatoes at her stall" />
 {" "}
 <span className="zd-hb265047">{"500+ savers · 15 markets"}</span></div>

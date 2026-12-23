@@ -313,9 +313,47 @@ function lastDoor(): string {
   }
 }
 
+/**
+ * The collector app's install prompt. The browser fires `beforeinstallprompt` once, well before
+ * the screen that wants to show an "Install app" button has mounted, so the event is captured
+ * eagerly at module load and held until something asks for it. iOS fires nothing at all — that
+ * caller gets `null` back and falls to its own "Share → Add to Home Screen" copy.
+ */
+let deferredInstallPrompt: Event & { prompt(): Promise<void> } | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event as typeof deferredInstallPrompt;
+  });
+}
+
+const pwa = {
+  /** Registered once, only from the collector screens — see app/manifest.ts's scope. */
+  registerServiceWorker(): void {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Installability is a nicety, not a requirement — a failed registration changes nothing
+      // about the app actually working.
+    });
+  },
+
+  /** Whether a real install prompt is ready to show right now. */
+  canInstall: (): boolean => deferredInstallPrompt !== null,
+
+  /** Shows the captured prompt. Resolves once the person has answered, either way. */
+  async promptInstall(): Promise<boolean> {
+    if (!deferredInstallPrompt) return false;
+    const prompt = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    await prompt.prompt();
+    return true;
+  },
+};
+
 export const ZD = {
   /** Where a signed-out visitor goes when a call comes back 401. Each page sets its own. */
   loginPath: "",
+  pwa,
 
   /** Called once a sign-in has actually succeeded, never on a failed attempt. */
   rememberDoor(path: string): void {
