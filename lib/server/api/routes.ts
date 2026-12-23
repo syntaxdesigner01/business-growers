@@ -1,7 +1,7 @@
 import "server-only";
 import type { NextRequest } from "next/server";
 import { can } from "../auth/permissions";
-import type { Actor, Role } from "../auth/types";
+import { ROLES, type Actor, type Role } from "../auth/types";
 import { allSettings, permissionMatrix, STATES } from "../config";
 import * as refs from "../data/refs";
 import { Store } from "../data/store";
@@ -42,6 +42,10 @@ import { photoFrom, readPhoto, removePhoto, type PhotoKind } from "../photos/pho
 const ADMIN: readonly Role[] = ["admin", "super_admin"];
 const SUPER: readonly Role[] = ["super_admin"];
 const COLLECTOR: readonly Role[] = ["collector"];
+// The books are the owner's. Scaffolded provisionally (docs/concerns.md): the call that asked
+// for new roles described the accountant as having the same read/record access to Finance an
+// admin already has, so they join super_admin here rather than a brand-new permission key.
+const FINANCE: readonly Role[] = ["super_admin", "accountant"];
 
 type Handler = ReturnType<typeof staffRoute>;
 
@@ -49,6 +53,7 @@ const signedIn = staffRoute.bind(null, {});
 const admin = staffRoute.bind(null, { roles: ADMIN });
 const superAdmin = staffRoute.bind(null, { roles: SUPER });
 const collector = staffRoute.bind(null, { roles: COLLECTOR });
+const finance_ = staffRoute.bind(null, { roles: FINANCE });
 
 const created = (data: unknown) => ok(data, 201);
 const flag = (value: unknown) => value === true || value === 1 || value === "1" || value === "true";
@@ -142,6 +147,7 @@ const routes = [
     if (actor.role === "collector") await requirePermission(actor, "request_new_saver", "Your role cannot add savers.");
     return created(await customers.createCustomer({
       fullName: input.required("full_name"),
+      nickname: input.string("nickname"),
       phone: input.required("phone"),
       email: input.string("email"),
       marketId: input.optionalInt("market_id"),
@@ -300,7 +306,7 @@ const routes = [
       return created(await staff.createStaff({
         fullName: input.required("full_name"),
         phone: input.required("phone"),
-        role: input.oneOf("role", ["super_admin", "admin", "collector"]),
+        role: input.oneOf("role", ROLES),
         email: input.required("email"),
         marketId: input.optionalInt("market_id"),
         dailyTarget: input.optionalInt("daily_target") ?? 0,
@@ -464,8 +470,9 @@ const routes = [
     return { ...loan, progress: money.kycProgress(loan.kyc) };
   })),
   post("/loans", admin(async ({ input, actor }) => created(await loans.createLoan({
-    // The rate comes from settings, so any interest_rate sent is ignored.
+    // The rate comes from settings by repayment frequency, so any interest_rate sent is ignored.
     kind: input.string("kind") ?? "micro_credit",
+    repaymentFrequency: input.string("repayment_frequency") ?? "monthly",
     customerId: input.requiredInt("customer_id", 1),
     amount: input.requiredInt("amount", 1),
     termMonths: input.requiredInt("term_months", 1),
@@ -499,26 +506,27 @@ const routes = [
     ))),
 
   // ---------- the books ----------
-  // Every one of these is superAdmin: the books are the owner's, and an admin who can run the
-  // day-to-day work still has no reason to see all-time earnings or export the ledger.
-  get("/finance/books", superAdmin(async ({ input }) =>
+  // Every one of these is super_admin or accountant: the books are the owner's, and an admin
+  // who can run the day-to-day work still has no reason to see all-time earnings or export the
+  // ledger. The accountant role is provisional — see the FINANCE role list above.
+  get("/finance/books", finance_(async ({ input }) =>
     finance.books(new Store(), readRange(input)))),
-  get("/finance/stream", superAdmin(async ({ input }) =>
+  get("/finance/stream", finance_(async ({ input }) =>
     finance.stream(new Store(), readRange(input), input.queryInt("page") ?? 1, input.queryInt("per_page") ?? 100))),
-  get("/finance/cash-book", superAdmin(async ({ input }) =>
+  get("/finance/cash-book", finance_(async ({ input }) =>
     finance.cashBook(new Store(), readRange(input)))),
-  get("/finance/reconciliation", superAdmin(async ({ input }) => ({
+  get("/finance/reconciliation", finance_(async ({ input }) => ({
     range: readRange(input),
     rounds: await finance.reconciliation(new Store(), readRange(input)),
   }))),
-  get("/finance/periods", superAdmin(() => ({ presets: presets(), max_days: MAX_RANGE_DAYS }))),
+  get("/finance/periods", finance_(() => ({ presets: presets(), max_days: MAX_RANGE_DAYS }))),
 
   /**
    * The period as a file. Returns a Response rather than JSON, the way /photos/:kind/:id does.
    * A plain link carries the session cookie and a GET needs no CSRF token, so the browser can
    * download it without the client having to assemble a blob.
    */
-  get("/finance/export", superAdmin(async ({ input }) => {
+  get("/finance/export", finance_(async ({ input }) => {
     const store = new Store();
     const range = readRange(input);
     const rows = await finance.entriesFor(store, range);
@@ -532,12 +540,12 @@ const routes = [
     });
   })),
 
-  get("/finance/expenses", superAdmin(async ({ input }) => {
+  get("/finance/expenses", finance_(async ({ input }) => {
     const store = new Store();
     const range = readRange(input);
     return { range, expenses: await expenseReads.listExpenses(store, range, input.query("category")) };
   })),
-  post("/finance/expenses", superAdmin(async ({ input, actor }) => created(await expenses.recordExpense({
+  post("/finance/expenses", finance_(async ({ input, actor }) => created(await expenses.recordExpense({
     category: input.string("category"),
     amount: input.requiredInt("amount", 1),
     spentAt: input.string("spent_at"),
@@ -547,7 +555,7 @@ const routes = [
     marketId: input.optionalInt("market_id"),
     staffId: input.optionalInt("staff_id"),
   }, actor.id)))),
-  post("/finance/expenses/:id/void", superAdmin(async ({ params, input, actor }) => {
+  post("/finance/expenses/:id/void", finance_(async ({ params, input, actor }) => {
     await expenses.voidExpense(Number(params.id), actor.id, input.string("reason"));
     return { voided: true };
   })),
@@ -555,17 +563,17 @@ const routes = [
   // Who is paid what, and who has been paid this month. Pay-with-override is deliberately a
   // single staff member at a time; paying several at once never takes a figure other than the
   // one already on each record, which is why there is no "amount" on the all-at-once route.
-  get("/finance/payroll", superAdmin(async ({ input }) => {
+  get("/finance/payroll", finance_(async ({ input }) => {
     const month = input.query("month") ?? today().slice(0, 7);
     return payrollReads.payrollFor(new Store(), month);
   })),
-  post("/finance/payroll/:id/pay", superAdmin(async ({ params, input, actor }) => {
+  post("/finance/payroll/:id/pay", finance_(async ({ params, input, actor }) => {
     const month = input.string("month") ?? today().slice(0, 7);
     return created(await salaries.paySalary(
       Number(params.id), month, input.optionalInt("amount"), input.string("note"), actor.id,
     ));
   })),
-  post("/finance/payroll/pay-all", superAdmin(async ({ input, actor }) => {
+  post("/finance/payroll/pay-all", finance_(async ({ input, actor }) => {
     const month = input.string("month") ?? today().slice(0, 7);
     return created(await salaries.payAllDue(month, actor.id));
   })),

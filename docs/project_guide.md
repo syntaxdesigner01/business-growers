@@ -7,7 +7,9 @@ How to run, change, check and deploy this project. Read `context.md` for the bus
 - **Next.js 16** (App Router, Turbopack), **React 19**, strict **TypeScript**.
 - **Firestore** through `firebase-admin`, server side only — the browser never talks to Firebase. Rules refuse all browser access.
 - **Cloudinary** for saver and staff photos (private, served through the API).
-- **Custom sign-in** (no Firebase Auth): office by email + password, collectors by phone + PIN; sessions, CSRF, role permissions.
+- **Custom sign-in** (no Firebase Auth): every role by email + password (8+ characters, upper and
+  lower case, a number and a symbol — `assertStrongPassword` in `lib/server/auth/password.ts`);
+  sessions, CSRF, role permissions.
 - **Vercel** for hosting. **Docker** only for the local Firestore emulator.
 - vitest, eslint, zod, nodemailer (mail is queued until SMTP is set), playwright-core for the browser smoke check.
 
@@ -53,6 +55,14 @@ npm run dev                       # http://localhost:3000
 demo data. That includes the staff collection, so the super admin `npm run bootstrap:admin`
 made from your `ADMIN_EMAIL` goes with it — the seed puts that account straight back
 afterwards whenever those settings are still in `.env.local`. Sign-ins are in `README.md`.
+
+**Reading the emails the app sends, without a real mail provider.** `npm run emulator` also
+starts [Mailpit](https://mailpit.axllent.org) — a fake SMTP server that keeps everything on this
+machine. Uncomment the four `MAIL_*` lines under "Local development: a fake mail server" in
+`.env.local` (copied from `.env.example`), restart `npm run dev`, and every password reset,
+collector welcome and saver notice lands at http://localhost:8025 instead of a real inbox. Swap
+to a real provider later (Zoho, Google Workspace, your own SMTP) by changing only those `MAIL_*`
+values — the app code never knows the difference.
 
 ## Routes
 

@@ -1,7 +1,7 @@
 import "server-only";
 import type { CollectionReference, DocumentReference } from "firebase-admin/firestore";
 import { HttpError } from "../api/errors";
-import { hashSecret } from "../auth/password";
+import { assertStrongPassword, hashSecret } from "../auth/password";
 import { endAllSessions } from "../auth/session";
 import { clearAttempts } from "../auth/throttle";
 import { ROLES, type Role } from "../auth/types";
@@ -9,12 +9,13 @@ import { normalisePhone, STATES } from "../config";
 import * as refs from "../data/refs";
 import type { Staff, StaffStatus } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
-import { code, pin as newPin } from "../ids";
+import { code } from "../ids";
 import { queueEmail } from "../mail/queue";
-import { pinReset, staffWelcomeAdmin, staffWelcomeCollector } from "../mail/templates";
+import { staffWelcomeAdmin } from "../mail/templates";
 import { now } from "../time";
 import { isId, mustExist, requiredText, text, whole } from "../validate";
-import { signInKey } from "./sign-in";
+import { doorFor, signInKey } from "./sign-in";
+import { sendPasswordSetupLink } from "./reset";
 
 // Staff management. Super admin only — admins run the day-to-day work instead.
 
@@ -75,8 +76,8 @@ export interface NewStaff {
 }
 
 /**
- * Creates the record as `pending`. A collector gets no PIN yet (activation makes one); an
- * admin's password is stored, but they cannot sign in until activated.
+ * Creates the record as `pending`. A collector chooses their own password at activation, via an
+ * emailed link; every other role's password is set here and goes live once activated.
  */
 export async function createStaff(data: NewStaff, actorId: number) {
   const { role } = data;
@@ -87,8 +88,9 @@ export async function createStaff(data: NewStaff, actorId: number) {
   if (role === "collector") {
     if (!data.marketId) throw HttpError.badRequest("A collector works one market. Pick the market.");
   } else if (!data.password) {
-    throw HttpError.badRequest("An admin needs a password.");
+    throw HttpError.badRequest("This role needs a password.");
   }
+  if (data.password) assertStrongPassword(data.password);
   const kyc = Object.fromEntries(Object.entries(data.kyc).map(([key, value]) => [key, text(value)]));
   if ((kyc.nin?.length ?? 0) > 11) throw HttpError.badRequest("A NIN is 11 digits.");
   const passwordHash = data.password ? await hashSecret(data.password) : null;
@@ -112,7 +114,6 @@ export async function createStaff(data: NewStaff, actorId: number) {
       monthlySalary: salaryOf(data.monthlySalary),
       status: "pending",
       passwordHash,
-      pinHash: null,
       lastLoginAt: null,
       createdAt: now(),
       deletedAt: null,
@@ -124,28 +125,27 @@ export async function createStaff(data: NewStaff, actorId: number) {
 }
 
 /**
- * A collector gets a fresh system PIN, an admin's password goes live. Either way a welcome
- * email is queued — nobody ever types a collector's PIN in by hand.
+ * A collector chooses their own first password, by an emailed link sent once activation is
+ * confirmed; everyone else's password was already set at creation and simply goes live.
  */
 export async function activateStaff(id: number, actorId: number): Promise<void> {
-  const pin = newPin();
-  const pinHash = await hashSecret(pin);
-
-  await transaction(async (tx) => {
-    const staff = await lock(tx, id);
-    if (staff.status !== "pending") throw HttpError.conflict(`${staff.fullName} is already active.`);
-    const collector = staff.role === "collector";
-    if (!collector && !staff.passwordHash) {
-      throw HttpError.conflict("Set a password for this admin before activating.");
+  const staff = await transaction(async (tx) => {
+    const found = await lock(tx, id);
+    if (found.status !== "pending") throw HttpError.conflict(`${found.fullName} is already active.`);
+    const collector = found.role === "collector";
+    if (!collector && !found.passwordHash) {
+      throw HttpError.conflict("Set a password for this staff member before activating.");
     }
-    tx.update(byId(refs.staff, id), collector ? { pinHash, status: "active" } : { status: "active" });
-    queueEmail(tx, { audience: `staff:${id}`, to: staff.email, actorId }, (secret) =>
-      collector
-        ? staffWelcomeCollector(staff.fullName, staff.email, secret(pin))
-        : staffWelcomeAdmin(staff.fullName, staff.email),
-    );
-    tx.audit(actorId, "staff.activate", `staff:${id}`, { role: staff.role });
+    tx.update(byId(refs.staff, id), { status: "active" });
+    if (!collector) {
+      queueEmail(tx, { audience: `staff:${id}`, to: found.email, actorId }, () =>
+        staffWelcomeAdmin(found.fullName, found.email),
+      );
+    }
+    tx.audit(actorId, "staff.activate", `staff:${id}`, { role: found.role });
+    return found;
   });
+  if (staff.role === "collector") await sendPasswordSetupLink({ ...staff, status: "active" }, actorId);
 }
 
 export async function updateStaff(id: number, input: Readonly<Record<string, unknown>>, actorId: number): Promise<void> {
@@ -233,32 +233,21 @@ export async function deleteStaff(id: number, actorId: number): Promise<void> {
   await endAllSessions(id);
 }
 
-/**
- * Admin password reset (the super admin types it) or collector PIN reset (the system makes
- * one and emails it). Either way every session of that person ends.
- */
+/** The office sets a new password for a staff member of any role. Every session of theirs ends. */
 export async function resetCredential(id: number, secret: string | null, actorId: number): Promise<void> {
   const current = isId(id) ? (await byId(refs.staff, id).get()).data() : undefined;
   if (!current || current.deletedAt) throw HttpError.notFound("That staff member does not exist.");
-  const collector = current.role === "collector";
-  if (!collector && (secret === null || secret.length < 8)) {
-    throw HttpError.badRequest("A password needs at least 8 characters.");
-  }
-  const pin = newPin();
-  const hash = await hashSecret(collector ? pin : secret!);
+  if (!secret) throw HttpError.badRequest("Give them a password.");
+  assertStrongPassword(secret);
+  const passwordHash = await hashSecret(secret);
 
   await transaction(async (tx) => {
-    const staff = await lock(tx, id);
-    tx.update(byId(refs.staff, id), collector ? { pinHash: hash } : { passwordHash: hash });
-    if (collector) {
-      queueEmail(tx, { audience: `staff:${id}`, to: staff.email, actorId }, (hide) =>
-        pinReset(staff.fullName, hide(pin)),
-      );
-    }
-    tx.audit(actorId, collector ? "staff.reset_pin" : "staff.reset_password", `staff:${id}`);
+    await lock(tx, id);
+    tx.update(byId(refs.staff, id), { passwordHash });
+    tx.audit(actorId, "staff.reset_password", `staff:${id}`);
   });
   await endAllSessions(id);
-  await clearAttempts(signInKey(collector ? "collector" : "admin", current.email));
+  await clearAttempts(signInKey(doorFor(current.role), current.email));
 }
 
 /** A market is just where collectors and savers are grouped. */

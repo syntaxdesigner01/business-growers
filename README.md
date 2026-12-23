@@ -47,7 +47,7 @@ and told where to go.
 |---|---|---|
 | Super admin | `/admin/login` | `superadmin@businessgrowers.local` / `super12345` |
 | Admin | `/staff/login` | `admin@businessgrowers.local` / `admin12345` |
-| Collector | `/collector/login` | `ifunanya@businessgrowers.local` / PIN `1234` |
+| Collector | `/collector/login` | `ifunanya@businessgrowers.local` / `Collect0r!` |
 
 Savers never sign in. The public site exists to win them over; the office reaches them by SMS and email.
 

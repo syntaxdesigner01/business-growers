@@ -31,6 +31,7 @@ async function shapeAll(store: Store, list: Customer[]) {
         id: customer.id,
         code: customer.code,
         name: customer.fullName,
+        nickname: customer.nickname,
         phone: customer.phone,
         email: customer.email,
         market: markets.get(customer.marketId)?.name ?? null,
