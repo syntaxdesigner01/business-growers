@@ -56,6 +56,14 @@ demo data. That includes the staff collection, so the super admin `npm run boots
 made from your `ADMIN_EMAIL` goes with it — the seed puts that account straight back
 afterwards whenever those settings are still in `.env.local`. Sign-ins are in `README.md`.
 
+**Reading the emails the app sends, without a real mail provider.** `npm run emulator` also
+starts [Mailpit](https://mailpit.axllent.org) — a fake SMTP server that keeps everything on this
+machine. Uncomment the four `MAIL_*` lines under "Local development: a fake mail server" in
+`.env.local` (copied from `.env.example`), restart `npm run dev`, and every password reset,
+collector welcome and saver notice lands at http://localhost:8025 instead of a real inbox. Swap
+to a real provider later (Zoho, Google Workspace, your own SMTP) by changing only those `MAIL_*`
+values — the app code never knows the difference.
+
 ## Routes
 
 | URL | Screen |
