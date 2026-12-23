@@ -13,10 +13,10 @@ describe("checkSettings", () => {
   });
 
   it("keeps a loan rate inside what a rate can be", () => {
-    expect(checkSettings({ micro_credit_rate: 4.5 })).toEqual([["micro_credit_rate", "4.5"]]);
-    expect(() => checkSettings({ micro_credit_rate: -1 })).toThrow(/0 to 1000/);
-    expect(() => checkSettings({ business_goal_rate: 5000 })).toThrow(/0 to 1000/);
-    expect(() => checkSettings({ micro_credit_rate: "soon" })).toThrow(/must be a number/);
+    expect(checkSettings({ weekly_rate: 6.5 })).toEqual([["weekly_rate", "6.5"]]);
+    expect(() => checkSettings({ weekly_rate: -1 })).toThrow(/0 to 1000/);
+    expect(() => checkSettings({ monthly_rate: 5000 })).toThrow(/0 to 1000/);
+    expect(() => checkSettings({ weekly_rate: "soon" })).toThrow(/must be a number/);
   });
 
   it("refuses a card too short to have a card's meaning", () => {

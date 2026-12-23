@@ -242,35 +242,35 @@ describe("withdrawals", () => {
 });
 
 describe("loans", () => {
-  it("take their rate from settings and keep it", async () => {
+  it("take their rate from settings, by repayment frequency, and keep it", async () => {
     const raised = await office.post("/loans", {
-      kind: "micro_credit", customer_id: SAVER, amount: 100_000, term_months: 6,
+      kind: "micro_credit", repayment_frequency: "weekly", customer_id: SAVER, amount: 100_000, term_months: 6,
       interest_rate: 0, // ignored: the rate is not the form's to set
       consent_given: 1,
     });
     expect(raised.status).toBe(201);
-    expect(raised.data.interest_rate).toBe(4);
+    expect(raised.data.interest_rate).toBe(6);
 
-    expect((await office.api("PATCH", "/settings", { settings: { micro_credit_rate: 25 } })).status).toBe(200);
+    expect((await office.api("PATCH", "/settings", { settings: { weekly_rate: 25 } })).status).toBe(200);
     try {
-      expect((await doc("loans", raised.data.id)).interestRate).toBe(4);
+      expect((await doc("loans", raised.data.id)).interestRate).toBe(6);
       const next = await office.post("/loans", {
-        kind: "micro_credit", customer_id: SAVER, amount: 50_000, term_months: 3, consent_given: 1,
+        kind: "micro_credit", repayment_frequency: "weekly", customer_id: SAVER, amount: 50_000, term_months: 3, consent_given: 1,
       });
       expect(next.data.interest_rate).toBe(25);
     } finally {
-      await office.api("PATCH", "/settings", { settings: { micro_credit_rate: 4 } });
+      await office.api("PATCH", "/settings", { settings: { weekly_rate: 6 } });
     }
   });
 
   it("refuse a rate outside what a rate can be", async () => {
     const save = (settings: Record<string, unknown>) => office.api("PATCH", "/settings", { settings });
-    expect((await save({ micro_credit_rate: 5000 })).error).toContain("0 to 1000");
+    expect((await save({ weekly_rate: 5000 })).error).toContain("0 to 1000");
     expect((await save({ cycle_days: 1 })).error).toContain("at least 2 boxes");
     expect((await save({ commission_days_per_cycle: 2 })).error).toContain("exactly one day");
     expect((await save({ withdrawal_notice_hours: 48 })).error).toContain("withdrawal_notice_days");
     // The rate the loans above rely on is untouched by any of that.
-    expect((await office.get("/settings")).data.settings.micro_credit_rate).toBe("4");
+    expect((await office.get("/settings")).data.settings.weekly_rate).toBe("6");
   });
 });
 

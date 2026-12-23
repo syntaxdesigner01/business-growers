@@ -18,8 +18,8 @@ const BOUNDED: Record<string, { min: number; max: number; whole?: boolean; note:
   min_daily_amount: { min: 1, max: 1_000_000, whole: true, note: "A daily amount must be at least \u20a61." },
   commission_days_per_cycle: { min: 1, max: 1, whole: true, note: "The co-op keeps exactly one day a card." },
   withdrawal_notice_days: { min: 0, max: 30, whole: true, note: "Notice runs from 0 to 30 days." },
-  micro_credit_rate: { min: 0, max: 1000, note: "A rate runs from 0 to 1000 percent." },
-  business_goal_rate: { min: 0, max: 1000, note: "A rate runs from 0 to 1000 percent." },
+  weekly_rate: { min: 0, max: 1000, note: "A rate runs from 0 to 1000 percent." },
+  monthly_rate: { min: 0, max: 1000, note: "A rate runs from 0 to 1000 percent." },
   sms_unit_cost: { min: 0, max: 10_000, note: "A unit cost cannot be negative." },
 };
 

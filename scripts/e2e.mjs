@@ -633,14 +633,14 @@ journey("only an authorised role decides a payout", async () => {
 journey("a loan goes from KYC to disbursed to repaid", async () => {
   const { page, noise, context } = await signIn("super");
   const made = await post(page, "/api/loans", {
-    kind: "micro_credit", customer_id: 7, amount: 100000, term_months: 6,
+    kind: "micro_credit", repayment_frequency: "weekly", customer_id: 7, amount: 100000, term_months: 6,
     purpose: "Restock fish for the December market", status: "pending",
   });
   if (!ok(made.ok, "an application is created", made.ok ? made.d.reference : made.e)) { await context.close(); return; }
   const id = made.d.id;
 
   const loan = (await get(page, `/api/loans/${id}`)).d;
-  ok(loan.interest_rate === 4, "the rate comes from settings, not the form", `${loan.interest_rate}%`);
+  ok(loan.interest_rate === 6, "the rate comes from settings by repayment frequency, not the form", `${loan.interest_rate}%`);
   ok(loan.progress.done < loan.progress.total, "the KYC starts incomplete",
     `${loan.progress.done}/${loan.progress.total}`);
 
@@ -659,9 +659,9 @@ journey("a loan goes from KYC to disbursed to repaid", async () => {
   ok(approved.ok && approved.d.status === "approved", "a super admin approves it", approved.e || approved.d.status);
   const out = await post(page, `/api/loans/${id}/disburse`);
   ok(out.ok && out.d.status === "active", "disbursing makes it active", out.e || out.d.status);
-  ok(out.ok && out.d.balance === 104000, "owing principal plus 4% flat", naira(out.d?.balance));
+  ok(out.ok && out.d.balance === 106000, "owing principal plus 6% flat", naira(out.d?.balance));
 
-  const part = await post(page, `/api/loans/${id}/repayment`, { amount: 4000 });
+  const part = await post(page, `/api/loans/${id}/repayment`, { amount: 6000 });
   ok(part.ok, "a repayment is recorded", part.e || "");
   ok((await get(page, `/api/loans/${id}`)).d.balance === 100000, "and comes off the balance");
   const rest = await post(page, `/api/loans/${id}/repayment`, { amount: 100000 });
@@ -673,15 +673,15 @@ journey("a loan goes from KYC to disbursed to repaid", async () => {
   await context.close();
 });
 
-journey("a business goal loan is priced at its own rate, and one can be declined", async () => {
+journey("a business goal loan is priced by its repayment frequency, and one can be declined", async () => {
   const { page, context } = await signIn("super");
   const goal = await post(page, "/api/loans", {
-    kind: "business_goal", customer_id: 8, amount: 200000, term_months: 12,
+    kind: "business_goal", repayment_frequency: "monthly", customer_id: 8, amount: 200000, term_months: 12,
     item_description: "Industrial sewing machine", item_cost: 200000, status: "pending",
   });
   ok(goal.ok && goal.d, "a business goal application is created", goal.ok ? goal.d.reference : goal.e);
   const row = (await get(page, `/api/loans/${goal.d.id}`)).d;
-  ok(row.interest_rate === 50, "at 50%, from settings", `${row.interest_rate}%`);
+  ok(row.interest_rate === 8, "priced by its monthly repayment, not its kind", `${row.interest_rate}%`);
 
   const no = await post(page, `/api/loans/${goal.d.id}/decline`, { reason: "Guarantor not reachable" });
   ok(no.ok && no.d.status === "declined", "and can be declined with a reason", no.e || no.d.status);

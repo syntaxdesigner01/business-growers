@@ -314,7 +314,10 @@ class Component extends DCLogic {
     if (d.residence) { fd.append('state_of_residence', d.residence); hasKyc = true; }
     if (d.address) { fd.append('home_address', d.address); hasKyc = true; }
     if (d.photo) { fd.append('photo', d.photo); hasKyc = true; }
-    Promise.resolve(d.email !== undefined ? ZD.patch('/api/customers/' + id, { email: d.email }) : null)
+    const patch = {};
+    if (d.email !== undefined) patch.email = d.email;
+    if (d.nickname !== undefined) patch.nickname = d.nickname;
+    Promise.resolve(Object.keys(patch).length ? ZD.patch('/api/customers/' + id, patch) : null)
       .then(() => (hasKyc ? ZD.postForm('/api/customers/' + id + '/kyc', fd) : null))
       .then(() => { this.setState({ custBusy: false, custEditing: false }); this.openCustDetails(id); this.reload(); })
       .catch((e) => this.setState({ custBusy: false, custError: e.message }));
@@ -714,6 +717,7 @@ class Component extends DCLogic {
       if (!ob.marketId) { setOb({ error: 'Pick the market they trade in.' }); return; }
       setOb({ busy: true, error: '' });
       const body = { full_name: ob.name, phone: ob.phone };
+      if (ob.nickname) body.nickname = ob.nickname;
       if (ob.custEmail) body.email = ob.custEmail;
       if (ob.marketId) body.market_id = Number(ob.marketId);
       if (ob.collectorId) body.collector_id = Number(ob.collectorId);
@@ -1166,7 +1170,7 @@ class Component extends DCLogic {
     const digits = (k, n) => filled(k) && new RegExp('^\\d{' + n + '}$').test(String(K[k]));
     const months = +(K.months || 6); const amt = +(K.amount || 0);
     const secDone = { who: !!kCust, personal: ['dob', 'gender', 'address', 'state', 'nokName', 'nokPhone'].every(filled), identity: digits('bvn', 11) && digits('nin', 11) && filled('idType') && filled('idFile') && filled('photo'),
-      business: ['bizType', 'stall', 'years', 'income'].every(filled), guarantor: ['gName', 'gPhone', 'gRel', 'gAddress', 'gId'].every(filled), loan: amt > 0 && filled('purpose') && filled('payout') && (K.payout !== 'Bank transfer' || (filled('bank') && digits('acct', 10))) };
+      business: ['bizType', 'stall', 'years', 'income'].every(filled), guarantor: ['gName', 'gPhone', 'gRel', 'gAddress', 'gId'].every(filled), loan: amt > 0 && filled('purpose') && filled('payout') && filled('frequency') && (K.payout !== 'Bank transfer' || (filled('bank') && digits('acct', 10))) };
     const secNames = [['who', 'Applicant'], ['personal', 'Personal details'], ['identity', 'Identity check'], ['business', 'Business'], ['guarantor', 'Guarantor'], ['loan', 'Loan request']];
     const kycS = {}; secNames.forEach(([k], i) => { const d = secDone[k]; kycS[k] = { mark: d ? '✓' : String(i + 1), bg: d ? '#E3B93C' : '#FFFFFF', fg: d ? '#1A1205' : '#64748B', bd: d ? '#E3B93C' : '#DDE3EA' }; });
     const doneN = secNames.filter(([k]) => secDone[k]).length + (K.consent ? 1 : 0);
@@ -1300,7 +1304,7 @@ class Component extends DCLogic {
       lgTabs: [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Reversed']].map(([k, label]) => ({ label, count: String(lgByCol.filter((r) => k === 'all' || r.status === k).length), on: s.lgStat === k, off: s.lgStat !== k, pick: () => this.setState({ lgStat: k, lgMenu: null }) })),
       banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', completingCount: String((s.api.completing || []).length),
       loanReqCount: String(lnReqs.filter((q) => q.pending).length),
-      kyc: { ...['cust', 'dob', 'gender', 'address', 'state', 'nokName', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gName', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', ...K }, kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
+      kyc: { ...['cust', 'howHeard', 'dob', 'gender', 'address', 'state', 'nokName', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gName', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', frequency: 'weekly', ...K }, kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
       kycConsent: !!K.consent, kycToggleConsent: () => this.setState({ kyc: { ...s.kyc, consent: !K.consent } }), kycReset: () => this.setState({ kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false }),
       kycS, kycF: fileF, kycBank: K.payout === 'Bank transfer', kycMonthly: amt > 0 ? ng(amt / months) : '₦0',
       kycQ: s.kycQ, kycListOpen: s.kycOpen, kycListExp: s.kycOpen ? 'true' : 'false', kycChevron: s.kycOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6', kycQBd: kCust ? '#E3B93C' : '#DDE3EA',
@@ -1317,18 +1321,18 @@ class Component extends DCLogic {
       kycIdNote: idBad ? 'BVN and NIN must be exactly 11 digits.' : 'We check BVN and NIN with the bank and NIMC before approval.', kycIdNoteFg: idBad ? '#B42318' : '#64748B',
       kycPct: Math.round((doneN / (secNames.length + 1)) * 100) + '%',
       kycList: secNames.map(([k, label]) => ({ label, mark: secDone[k] ? '✓' : '', bg: secDone[k] ? '#F0C94D' : 'rgba(255,255,255,0.18)', op: secDone[k] ? '1' : '0.75', note: secDone[k] ? 'Done' : 'To do' })).concat([{ label: 'Saver’s consent', mark: K.consent ? '✓' : '', bg: K.consent ? '#F0C94D' : 'rgba(255,255,255,0.18)', op: K.consent ? '1' : '0.75', note: K.consent ? 'Done' : 'To do' }]),
-      kycSummary: [['Saver', kCust ? kCust.name : 'Not chosen'], ['Amount', amt > 0 ? ng(amt) : '—'], ['Repay over', months + ' months'], ['Monthly', amt > 0 ? ng(amt / months) : '—'], ['Pay out by', K.payout || '—']].map(([l, v]) => ({ l, v })),
+      kycSummary: [['Saver', kCust ? kCust.name : 'Not chosen'], ['Amount', amt > 0 ? ng(amt) : '—'], ['Repay over', months + ' months'], ['Monthly', amt > 0 ? ng(amt / months) : '—'], ['Repayment', K.frequency === 'monthly' ? 'Monthly' : 'Weekly'], ['Pay out by', K.payout || '—']].map(([l, v]) => ({ l, v })),
       kycReady, kycNotReady: !kycReady, kycWaitText: 'Finish ' + (secNames.length + 1 - doneN) + ' more ' + (secNames.length + 1 - doneN === 1 ? 'step' : 'steps') + ' to send',
       kycSubmit: () => {
         if (!kycReady || !kCust) return;
-        const kycBody = { date_of_birth: K.dob, gender: String(K.gender || '').toLowerCase(), home_address: K.address,
+        const kycBody = { how_heard: K.howHeard, date_of_birth: K.dob, gender: String(K.gender || '').toLowerCase(), home_address: K.address,
           state_of_residence: K.state, next_of_kin_name: K.nokName, next_of_kin_phone: K.nokPhone,
           id_type: { NIN: 'nin', 'Voter\u2019s card': 'voters_card', 'Driver\u2019s licence': 'drivers_licence', Passport: 'passport' }[K.idType] || 'nin',
           id_number: K.nin, bvn: K.bvn, business_name: K.bizType, business_address: K.stall,
           monthly_income: +(K.income || 0), guarantor_name: K.gName, guarantor_phone: K.gPhone,
           guarantor_address: K.gAddress, guarantor_relation: K.gRel, consent_given: !!K.consent };
         this.act('loan', () => ZD.post('/api/loans', { customer_id: kCust.cid, amount: amt, term_months: months,
-          purpose: K.purpose, status: 'pending', kyc: kycBody }),
+          repayment_frequency: K.frequency || 'weekly', purpose: K.purpose, status: 'pending', kyc: kycBody }),
           kCust.name + '\u2019s application for ' + ng(amt) + ' was sent for approval.');
         this.setState({ kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, sec: 'credit', sub: 'loans', lnTab: 'req' });
       },
@@ -1522,6 +1526,7 @@ class Component extends DCLogic {
       obTypeLabel: obIsCust ? 'Customer' : 'Staff member',
       obRole: ob.role || 'agent', obOnRole: (e) => setOb({ role: e.target.value, mk: {} }),
       obName: ob.name || '', obOnName: (e) => setOb({ name: e.target.value, error: '' }),
+      obNickname: ob.nickname || '', obOnNickname: (e) => setOb({ nickname: e.target.value }),
       obPhone: ob.phone || '', obOnPhone: (e) => setOb({ phone: e.target.value, error: '' }),
       obCustEmail: ob.custEmail || '', obOnCustEmail: (e) => setOb({ custEmail: e.target.value, error: '' }),
       obEmail: ob.email || '', obOnEmail: (e) => setOb({ email: e.target.value, error: '' }),
@@ -2055,12 +2060,14 @@ class Component extends DCLogic {
           custEmailView: (cd || {}).email || 'Not on file', custBvnView: kyc.bvn || 'Not on file', custNinView: kyc.nin || 'Not on file',
           custOriginView: kyc.state_of_origin || 'Not on file', custLgaView: kyc.lga_of_origin || 'Not on file',
           custResidenceView: kyc.state_of_residence || 'Not on file', custAddressView: kyc.home_address || 'Not on file',
+          custNicknameView: (cd || {}).nickname || 'Not on file',
           custStartEdit: () => this.setState({ custEditing: true, custError: '', custDraft: {
-            email: (cd || {}).email || '', bvn: kyc.bvn || '', nin: kyc.nin || '', origin: kyc.state_of_origin || '',
+            email: (cd || {}).email || '', nickname: (cd || {}).nickname || '', bvn: kyc.bvn || '', nin: kyc.nin || '', origin: kyc.state_of_origin || '',
             lga: kyc.lga_of_origin || '', residence: kyc.state_of_residence || '', address: kyc.home_address || '', photo: null,
           } }),
           custCancelEdit: () => this.setState({ custEditing: false, custError: '' }),
           custDraftEmail: draft.email || '', custOnEmail: (e) => this.setState({ custDraft: { ...draft, email: e.target.value } }),
+          custDraftNickname: draft.nickname || '', custOnNickname: (e) => this.setState({ custDraft: { ...draft, nickname: e.target.value } }),
           custDraftBvn: draft.bvn || '', custOnBvn: (e) => this.setState({ custDraft: { ...draft, bvn: e.target.value.replace(/\D/g, '').slice(0, 11) } }),
           custDraftNin: draft.nin || '', custOnNin: (e) => this.setState({ custDraft: { ...draft, nin: e.target.value.replace(/\D/g, '').slice(0, 11) } }),
           custDraftOrigin: draft.origin || '', custOnOrigin: (e) => this.setState({ custDraft: { ...draft, origin: e.target.value } }),
@@ -2504,6 +2511,8 @@ export default createView(Component, (v) => (
 <span className="zd-fw-600">{`${S(v.sel?.status)}`}</span></div>
 <div className="zd-h38d71a4"><span className="zd-ink-muted">{"Joined"}</span>
 <span className="zd-fw-600">{`${S(v.sel?.joined)}`}</span></div>
+<div className="zd-h38d71a4"><span className="zd-ink-muted">{"What people call them"}</span>
+<span className="zd-fw-600">{`${S(v.custNicknameView)}`}</span></div>
 <div className="zd-h38d71a4"><span className="zd-ink-muted">{"BVN"}</span>
 <span className="zd-fw-600">{`${S(v.custBvnView)}`}</span></div>
 <div className="zd-h38d71a4"><span className="zd-ink-muted">{"NIN"}</span>
@@ -2519,6 +2528,9 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.custEditing) ? (<><div className="zd-hd923648"><label className="zd-hd25955b">{"Email"}
 <input className="zd-h064139a" type="email" value={V(v.custDraftEmail)} onChange={E(v.custOnEmail)} /></label>
+{" "}
+<label className="zd-hd25955b">{"What people call them"}
+<input className="zd-h064139a" type="text" value={V(v.custDraftNickname)} onChange={E(v.custOnNickname)} /></label>
 {" "}
 <label className="zd-hd25955b">{"BVN"}
 <input className="zd-h064139a" type="text" inputMode="numeric" maxLength="11" value={V(v.custDraftBvn)} onChange={E(v.custOnBvn)} /></label>
@@ -2852,6 +2864,10 @@ export default createView(Component, (v) => (
 <div className="zd-hd923648"><label className="zd-hd25955b">{"Full name"}
 <input className="zd-h064139a" type="text" placeholder="e.g. Ngozi Eze" value={V(v.obName)} onChange={E(v.obOnName)} /></label>
 {" "}
+{T(v.obCust) ? (<><label className="zd-hd25955b">{"What do people call them?"}
+<span className="zd-hc29afbe">{" · optional"}</span>
+<input className="zd-h064139a" type="text" placeholder="e.g. Mama Nkechi" value={V(v.obNickname)} onChange={E(v.obOnNickname)} /></label>
+{" "}</>) : null}
 <label className="zd-hd25955b">{"Phone number"}
 <input className="zd-h064139a" type="tel" placeholder="0803 000 0000" value={V(v.obPhone)} onChange={E(v.obOnPhone)} /></label>
 {" "}
@@ -3348,7 +3364,10 @@ export default createView(Component, (v) => (
 {T(v.kycNoMatch) ? (<><span className="zd-h96cd897">{`No saver matches “${S(v.kycQ)}”. Check the spelling or search by ID.`}</span></>) : null}</div>
 <span className="zd-h1f36c77">{`${S(v.kycCountText)}`}</span></div></>) : null}</div>
 {T(v.kycHasCust) ? (<><div className="zd-ha0ad942">{L(v.kycCustFacts).map((_f, $index) => (<Fragment key={$index}><span className="zd-h8a3fbfa"><span className="zd-label-bold">{`${S(_f?.v)}`}</span>
-<span className="zd-hbe93f99">{`${S(_f?.l)}`}</span></span></Fragment>))}</div></>) : null}</div></fieldset>
+<span className="zd-hbe93f99">{`${S(_f?.l)}`}</span></span></Fragment>))}</div></>) : null}
+<label className="zd-hd25955b">{"How did they hear about us?"}
+<span className="zd-hc29afbe">{" · optional"}</span>
+<input className="zd-h7d79876" type="text" name="howHeard" value={V(v.kyc?.howHeard)} onChange={E(v.kycOn)} placeholder="e.g. Referred by another saver" /></label></div></fieldset>
 {" "}
 <fieldset className="zd-ha6c8763"><legend className="zd-hab03a96"><span style={css(`width: 30px; height: 30px; border-radius: 50%; background: ${S(v.kycS?.personal?.bg)}; color: ${S(v.kycS?.personal?.fg)}; border: 1.5px solid ${S(v.kycS?.personal?.bd)}; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto`)}>{`${S(v.kycS?.personal?.mark)}`}</span>
 <span className="zd-col"><span className="zd-h7eddbe6">{"Personal details"}</span>
@@ -3454,6 +3473,9 @@ export default createView(Component, (v) => (
 <select className="zd-h7d79876" name="months" value={V(v.kyc?.months)} onChange={E(v.kycOn)}><option value="3">{"3"}</option>
 <option value="6">{"6"}</option>
 <option value="9">{"9"}</option></select></label>
+<label className="zd-hd25955b">{"Repayment"}
+<select className="zd-h7d79876" name="frequency" value={V(v.kyc?.frequency)} onChange={E(v.kycOn)}><option value="weekly">{"Weekly"}</option>
+<option value="monthly">{"Monthly"}</option></select></label>
 <label className="zd-hd25955b">{"How should we pay it out?"}
 <select className="zd-h7d79876" name="payout" value={V(v.kyc?.payout)} onChange={E(v.kycOn)}><option value="">{"Choose…"}</option>
 <option value="Cash at office">{"Cash at office"}</option>

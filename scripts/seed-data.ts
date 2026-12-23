@@ -405,8 +405,8 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   // ---- loans ----
   const REPAID = 26_000; // the one repayment recorded against the running loan below
   const loans = [
-    { id: 1, kind: "micro_credit", customer: 2, amount: 150_000, rate: 4, term: 6, status: "active" },
-    { id: 2, kind: "business_goal", customer: 8, amount: 400_000, rate: 50, term: 12, status: "pending" },
+    { id: 1, kind: "micro_credit", freq: "weekly", customer: 2, amount: 150_000, rate: 6, term: 6, status: "active" },
+    { id: 2, kind: "business_goal", freq: "monthly", customer: 8, amount: 400_000, rate: 8, term: 12, status: "pending" },
   ];
   for (const l of loans) {
     put("loans", l.id, {
@@ -415,6 +415,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       kind: l.kind,
       customerId: l.customer,
       amount: l.amount,
+      repaymentFrequency: l.freq,
       interestRate: l.rate,
       termMonths: l.term,
       purpose: l.kind === "micro_credit" ? "More stock before the festive season" : null,
@@ -550,8 +551,8 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   put("settings", "min_daily_amount", { value: String(MIN_DAILY) });
   put("settings", "commission_days_per_cycle", { value: "1" });
   put("settings", "withdrawal_notice_days", { value: "2" });
-  put("settings", "micro_credit_rate", { value: "4" });
-  put("settings", "business_goal_rate", { value: "50" });
+  put("settings", "weekly_rate", { value: "6" });
+  put("settings", "monthly_rate", { value: "8" });
   put("settings", "sms_unit_cost", { value: "4" });
   put("settings", "office_address", { value: "[Office address]" });
   put("settings", "office_email", { value: "[email address]" });

@@ -147,6 +147,7 @@ const routes = [
     if (actor.role === "collector") await requirePermission(actor, "request_new_saver", "Your role cannot add savers.");
     return created(await customers.createCustomer({
       fullName: input.required("full_name"),
+      nickname: input.string("nickname"),
       phone: input.required("phone"),
       email: input.string("email"),
       marketId: input.optionalInt("market_id"),
@@ -469,8 +470,9 @@ const routes = [
     return { ...loan, progress: money.kycProgress(loan.kyc) };
   })),
   post("/loans", admin(async ({ input, actor }) => created(await loans.createLoan({
-    // The rate comes from settings, so any interest_rate sent is ignored.
+    // The rate comes from settings by repayment frequency, so any interest_rate sent is ignored.
     kind: input.string("kind") ?? "micro_credit",
+    repaymentFrequency: input.string("repayment_frequency") ?? "monthly",
     customerId: input.requiredInt("customer_id", 1),
     amount: input.requiredInt("amount", 1),
     termMonths: input.requiredInt("term_months", 1),
