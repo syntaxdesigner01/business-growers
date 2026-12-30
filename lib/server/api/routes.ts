@@ -161,8 +161,10 @@ const routes = [
     await customers.updateCustomer(Number(params.id), input.all(), actor.id);
     return customerReads.findCustomer(new Store(), Number(params.id));
   })),
-  post("/customers/:id/verify", admin(async ({ params, actor }) => {
-    await customers.verifyCustomer(Number(params.id), actor.id);
+  // Verifying may carry the details the office filled in while looking at the request, and the
+  // first card's daily amount, so the record and its first product open together.
+  post("/customers/:id/verify", admin(async ({ params, input, actor }) => {
+    await customers.verifyCustomer(Number(params.id), actor.id, input.all(), input.optionalInt("daily_amount"));
     return customerReads.findCustomer(new Store(), Number(params.id));
   })),
   post("/customers/:id/decline", admin(async ({ params, actor }) => {

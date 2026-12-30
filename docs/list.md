@@ -74,6 +74,10 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
   Every Finance read in the console was refetching on each render.
 - ⬜ Scheduling a message still refuses ("needs the SMS provider to be set up first"). The time
   control is bound and the preview honest, but nothing sends later yet.
+- ✅ The "Needs verification" queue's Verify button calls the API. It used to flip a local flag
+  keyed by the saver's NAME, paint the word "Verified" and stop — reload and the request was
+  pending again, and the same fake flag fed the hub-card count. Every request anyone had ever
+  sent in was sitting there untouched while the endpoint behind it had worked the whole time.
 - ⬜ Side-by-side visual comparison with the PHP pages (they are only in git history now).
 - ⬜ Admin view is one 367 KB file (about 4 min to compile); split into smaller typed components later.
 - ⬜ Generated views still use `// @ts-nocheck`; type them properly later.

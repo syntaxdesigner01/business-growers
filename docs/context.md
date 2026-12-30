@@ -129,8 +129,13 @@ cash, so changing a past day's figure would move a balance already reconciled to
 ### New savers from collectors
 A collector cannot activate a saver. *Add saver* in the collector app sends a **request**.
 The saver shows as `pending` until an admin verifies it in *Users → Onboarding / Needs
-verification*. Opening a card is a separate step — a collector cannot do it; only the office
-can, from *Users → Onboarding* or *Users → Cards*, where the daily amount is set.
+verification*. Verifying opens a **Finish onboarding** dialog: whatever the collector captured
+arrives pre-filled, the office adds what is missing, and the first card can be opened in the
+same breath — one transaction, so nobody is ever left active with their details half-saved or a
+card half-opened. A field left blank on that form is **left alone, never written**: the office
+edits what it has in front of it, and a detail the collector took down must not be wiped by a
+form that simply did not repeat it. What is still blank is named on screen, along with the fact
+that it does not block anything.
 
 ### Collector app
 - Must work **offline**: postings queue on the device and sync later (`postings.synced_at`). The design shows an offline banner and a queued count.
