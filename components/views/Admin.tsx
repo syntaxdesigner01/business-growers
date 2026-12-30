@@ -27,7 +27,7 @@ class Component extends DCLogic {
       payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
-      am: null, cnt: null, pb: null, rmOpenCol: null,
+      am: null, cnt: null, pb: null, rmOpenCol: null, finKyc: null,
       // The day a round is looked at, and the ledger's range. Read server-side, so each is a
       // real filter and not a label: see componentDidUpdate.
       rmDate: ZD.today(), day: null, dayBusy: false,
@@ -583,11 +583,22 @@ class Component extends DCLogic {
         plan: nCards ? nCards + (nCards === 1 ? ' card' : ' cards') : 'No card yet',
         joined: ZD.date(c.joined), joinedRaw: String(c.joined).slice(0, 10), pays,
         isPending: c.status === 'pending', isDeclined: c.status === 'declined',
-        finish: () => this.setState({ rowMenu: null, fin: {
-          id: c.id, name: c.name, sentBy: c.collector || null, market: c.market || '',
+        hasKyc: !!c.has_kyc, capturedBy: c.captured_by || null,
+        finish: () => {
+          this.setState({ rowMenu: null, finKyc: null, fin: {
+            id: c.id, name: c.name, sentBy: c.collector || null, market: c.market || '',
+            capturedBy: c.captured_by || null,
           full_name: c.name, phone: c.phone || '', email: c.email || '',
           code: c.code,
-          stall: c.stall || '', trade: c.trade || '', daily: '' } }),
+            stall: c.stall || '', trade: c.trade || '', daily: '' } });
+          // The identity fields are not on the bulk list — a BVN has no business travelling to
+          // a screen that only wanted a name — so they are fetched when a record is opened.
+          if (c.has_kyc) {
+            ZD.get('/api/customers/' + c.id)
+              .then((full) => this.setState({ finKyc: full.kyc || null }))
+              .catch(() => this.setState({ finKyc: null }));
+          }
+        },
         verify: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/verify'), c.name + ' is verified and can start saving. They’ll get an email if one is on file.'),
         decline: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/decline'), c.name + '’s request was declined.'),
         pause: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/status', { status: 'paused' }), c.name + ' is paused.'),
@@ -838,7 +849,11 @@ class Component extends DCLogic {
         .catch((e) => setOb({ busy: false, error: e.message }));
     };
     // Savers a collector requested. They stay pending until an admin verifies them.
-    const vqRaw = custs.filter((c) => c.isPending).map((c) => [c.ini, c.name, 'Customer \u00b7 ' + c.market.replace(' Market', ''), 'Sent in by ' + c.col, c.id]);
+    const vqRaw = custs.filter((c) => c.isPending).map((c) => [c.ini, c.name,
+      'Customer \u00b7 ' + c.market.replace(' Market', ''),
+      // Says at a glance whether the collector took the full record down or just a name.
+      'Sent in by ' + c.col + (c.hasKyc ? ' \u00b7 full KYC attached' : ' \u00b7 name and phone only'),
+      c.id]);
 
     // ---- cards (GET /api/cards). A card is 31 boxes at one daily amount; a saver may hold
     // several at once. Rolling is automatic at the last box, so there is no button for it,
@@ -1485,6 +1500,19 @@ class Component extends DCLogic {
       finOpen: !!F,
       finName: F ? F.name : '', finCode: F ? F.code : '',
       finSentBy: F && F.sentBy ? 'Sent in by ' + F.sentBy : 'Added at the office',
+      // Where the record came from, said in the byline rather than left to be guessed.
+      finByline: F && F.capturedBy ? 'Taken down by ' + F.capturedBy + ' in the market' : 'Filled in at the office',
+      finHasKyc: !!(F && F.capturedBy),
+      finKycLoading: !!(F && F.capturedBy) && s.finKyc === null,
+      finKycRows: (() => {
+        const k = s.finKyc;
+        if (!k) return [];
+        return [['BVN', k.bvn], ['NIN', k.nin], ['State of origin', k.state_of_origin],
+          ['LGA of origin', k.lga_of_origin], ['State of residence', k.state_of_residence],
+          ['Home address', k.home_address]]
+          .map(([label, value]) => ({ label, value: String(value || '').trim() || 'Not given',
+            fg: String(value || '').trim() ? '#1A1205' : '#94A3B8' }));
+      })(),
       finMarket: F ? F.market : '',
       finFull: F ? F.full_name : '', onFinFull: (e) => setFin({ full_name: e.target.value }),
       finPhone: F ? F.phone : '', onFinPhone: (e) => setFin({ phone: e.target.value }),
@@ -3079,7 +3107,11 @@ export default createView(Component, (v) => (
 <span className="zd-he85b53a">{`${S(v.finSentBy)} \u00b7 ${S(v.finMarket)}`}</span></span>
 {" "}
 <button className="zd-h6eb3be1" type="button" onClick={E(v.finClose)} aria-label="Close">{"\u00d7"}</button></div>
-<div className="zd-h0183573"><label className="zd-hd25955b">{"Full name"}
+<div className="zd-h0183573">{T(v.finHasKyc) ? (<><div className="zd-kyc-block"><span className="zd-kyc-byline">{`${S(v.finByline)}`}</span>
+{T(v.finKycLoading) ? (<><span className="zd-label-sm">{"Loading what they took down\u2026"}</span></>) : null}
+{L(v.finKycRows).map((_k, $index) => (<Fragment key={$index}><div className="zd-kyc-row"><span className="zd-label-sm">{`${S(_k?.label)}`}</span>
+<span style={css(`font-weight: 600; text-align: right; color: ${S(_k?.fg)}`)}>{`${S(_k?.value)}`}</span></div></Fragment>))}</div></>) : null}
+<label className="zd-hd25955b">{"Full name"}
 <input className="zd-h064139a" type="text" value={V(v.finFull)} onChange={E(v.onFinFull)} /></label>
 <label className="zd-hd25955b">{"Phone number"}
 <input className="zd-h064139a" type="tel" value={V(v.finPhone)} onChange={E(v.onFinPhone)} /></label>

@@ -218,6 +218,8 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       collectorId: saver.collector,
       status: saver.pending ? "pending" : "active",
       requestedBy: saver.pending ? saver.collector : null,
+      // The device's idempotency key. Only a request sent from the market carries one.
+      requestRef: saver.pending ? `SVR-${asOf.replaceAll("-", "").slice(2)}-SEED${String(id).padStart(4, "0")}` : null,
       approvedBy: saver.pending ? null : 2,
       approvedAt: saver.pending ? null : stamp,
       createdAt: stamp,

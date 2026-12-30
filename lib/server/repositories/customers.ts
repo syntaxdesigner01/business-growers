@@ -1,4 +1,5 @@
 import "server-only";
+import * as refs from "../data/refs";
 import { postings } from "../data/refs";
 import { compareText, countBy, matches, sum, type Store } from "../data/store";
 import { stands, type Customer } from "../data/types";
@@ -22,6 +23,14 @@ async function shapeAll(store: Store, list: Customer[]) {
   const held = await openByCustomer(store);
   const markets = await store.marketsById();
   const staff = await store.staffById();
+  // Whether a record came with KYC attached, and who took it down. One read for the page
+  // rather than one per row — and the KYC FIELDS themselves stay off the bulk list, because
+  // a BVN has no business travelling to a screen that only wanted a name.
+  const captured = new Map<number, number | null>();
+  for (const doc of (await refs.customerKyc().select("customer_id", "captured_by").get()).docs) {
+    const row = doc.data() as { customer_id?: number; captured_by?: number | null };
+    if (row.customer_id) captured.set(row.customer_id, row.captured_by ?? null);
+  }
 
   return [...list]
     .sort((a, b) => compareText(a.fullName, b.fullName) || a.id - b.id)
@@ -48,6 +57,12 @@ async function shapeAll(store: Store, list: Customer[]) {
         // When a box was last marked on any card they hold.
         last_paid: cards.map((card) => card.lastPaidAt ?? "").sort().at(-1) || null,
         joined: customer.createdAt,
+        has_kyc: captured.has(customer.id),
+        /** Named only when a person took it down in the market; null when the office did. */
+        captured_by: (() => {
+          const who = captured.get(customer.id);
+          return who ? (staff.get(who)?.fullName ?? null) : null;
+        })(),
       };
     });
 }

@@ -6278,3 +6278,31 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   font-weight: 600;
   color: #9A7410;
 }
+
+/* What a collector took down in the market, shown read-only above the editable fields —
+   with a byline, so the office knows whether it came from the field or from here. */
+.zd-kyc-block {
+  background: #FAF7EE;
+  border: 1px solid #EBD99A;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.zd-kyc-byline {
+  font-size: 13px;
+  font-weight: 700;
+  color: #9A7410;
+  margin-bottom: 6px;
+}
+.zd-kyc-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 14px;
+  border-bottom: 1px solid #F0E6CC;
+}
+.zd-kyc-row:last-child { border-bottom: 0; }

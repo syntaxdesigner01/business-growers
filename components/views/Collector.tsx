@@ -10,7 +10,8 @@ import "@/lib/client/zd-charts";
 class Component extends DCLogic {
  constructor(props) {
  super(props);
- this.state = { viewing: null, tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, wdr: { sid: null, aid: null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
+ this.state = { viewing: null, tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { step: 0, name: '', phone: '', stall: '', trade: '', bvn: '', nin: '',
+ origin: '', lga: '', residence: '', address: '', sent: false, offline: false, ref: '' }, wdr: { sid: null, aid: null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
  api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [] } },
  queued: [], error: '', busy: false };
  }
@@ -233,9 +234,27 @@ class Component extends DCLogic {
  const wOver = wAmt> wAvail;
  const wOk = !!wAcct && wAmt>= 1 && !wOver && wBankOk;
 
- // ---- add saver
+ // ---- add saver: four short steps, taken while standing in front of the person.
+ // The office used to re-type all of this from a phone call; now it just checks it.
  const A = s.add; const setAdd = (o) => set({ add: { ...s.add, ...o } });
- const addOk = A.name.trim().length> 2 && A.phone.replace(/\D/g, '').length>= 10;
+ const STEPS = ['who', 'id', 'where', 'check'];
+ const step = STEPS[A.step] || 'who';
+ const digits = (v) => String(v || '').replace(/\D/g, '');
+ const aPhone = digits(A.phone);
+ // Every KYC field is optional: a trader with no BVN to hand must still be sendable, and the
+ // office is shown exactly what is missing. A required field here is a saver nobody can onboard.
+ const elevenBad = (v) => v !== '' && digits(v).length !== 11;
+ const aBvnBad = elevenBad(A.bvn), aNinBad = elevenBad(A.nin);
+ const whoOk = A.name.trim().length> 2 && aPhone.length>= 10;
+ const idOk = !aBvnBad && !aNinBad;
+ const stepOk = step === 'who' ? whoOk : step === 'id' ? idOk : true;
+ // A disabled button whose label never changes reads as broken, not as unfinished. Name the
+ // problem, and quote the number the validator actually uses.
+ const whoLabel = A.name.trim().length <= 2 ? (A.name.trim() ? 'Add their full name' : 'Add their name and phone')
+   : aPhone.length === 0 ? 'Add their phone number'
+   : aPhone.length < 10 ? 'That phone number is too short'
+   : 'Continue';
+ const addOk = whoOk && idOk;
 
  // ---- savers list filter
  const sq = s.sq.trim().toLowerCase();
@@ -373,15 +392,55 @@ class Component extends DCLogic {
  .catch((e) => this.setState({ busy: false, error: e.message }));
  },
  // add saver
- addOpen: s.ov === 'add', openAdd: () => set({ ov: 'add', add: { name: '', phone: '', stall: '', sent: false } }),
- A, onAName: (e) => setAdd({ name: e.target.value }), onAPhone: (e) => setAdd({ phone: e.target.value }), onAStall: (e) => setAdd({ stall: e.target.value }),
+ addOpen: s.ov === 'add',
+ openAdd: () => set({ ov: 'add', add: { step: 0, name: '', phone: '', stall: '', trade: '', bvn: '', nin: '',
+ origin: '', lga: '', residence: '', address: '', sent: false, offline: false, ref: '' } }),
+ A, onAName: (e) => setAdd({ name: e.target.value }), onAPhone: (e) => setAdd({ phone: e.target.value }),
+ onAStall: (e) => setAdd({ stall: e.target.value }), onATrade: (e) => setAdd({ trade: e.target.value }),
+ onABvn: (e) => setAdd({ bvn: digits(e.target.value).slice(0, 11) }),
+ onANin: (e) => setAdd({ nin: digits(e.target.value).slice(0, 11) }),
+ // Changing the state of origin clears the LGA under it, which no longer belongs to it.
+ onAOrigin: (e) => setAdd({ origin: e.target.value, lga: '' }),
+ onALga: (e) => setAdd({ lga: e.target.value }),
+ onAResidence: (e) => setAdd({ residence: e.target.value }),
+ onAAddress: (e) => setAdd({ address: e.target.value }),
+ aStep: step, aStepNo: 'Step ' + (A.step + 1) + ' of 4',
+ aWho: step === 'who', aId: step === 'id', aWhere: step === 'where', aCheck: step === 'check',
+ aBack: A.step> 0 ? () => setAdd({ step: A.step - 1 }) : null, aHasBack: A.step> 0,
+ aNext: () => { if (stepOk && A.step < 3) setAdd({ step: A.step + 1 }); },
+ aStepOk: stepOk, aStepNotOk: !stepOk,
+ aNextLabel: step === 'who' ? whoLabel
+ : step === 'id' ? (aBvnBad || aNinBad ? 'Check the 11 digits above' : 'Continue')
+ : 'Continue',
+ aBvnBad, aNinBad, aElevenNote: (v) => digits(v).length + ' digits. A BVN or NIN is 11.',
+ aBvnNote: digits(A.bvn).length + ' digits so far. A BVN is 11.',
+ aNinNote: digits(A.nin).length + ' digits so far. A NIN is 11.',
+ aStates: ZD.geo.states.map((x) => ({ v: x.name, label: x.name })),
+ aLgas: (ZD.geo.lgasByState[A.origin] || []).map((x) => ({ v: x, label: x })),
+ aHasOrigin: !!A.origin, aNoOrigin: !A.origin,
+ // Read back every field, with the blanks said out loud rather than simply absent.
+ aReview: [['Full name', A.name], ['Phone', A.phone], ['Stall or shop', A.stall], ['What they sell', A.trade],
+ ['BVN', A.bvn], ['NIN', A.nin], ['State of origin', A.origin], ['LGA of origin', A.lga],
+ ['State of residence', A.residence], ['Home address', A.address]]
+ .map(([label, value]) => ({ label, value: String(value || '').trim() || 'Not given',
+ muted: !String(value || '').trim() })),
  aOk: addOk, aNotOk: !addOk, aForm: !A.sent, aSent: A.sent,
+ aSendLabel: s.offline || !navigator.onLine ? 'Save on this phone' : 'Send to the office',
+ // The confirmation tells the truth about which of the two actually happened.
+ aSentTitle: A.offline ? 'Saved on this phone' : 'Sent to the office',
+ aSentNote: A.offline
+ ? A.name + " is saved here and goes to the office by itself once you have signal. Nothing is lost."
+ : A.name + ' is waiting for the office to check their phone and ID. You can start collecting once they are approved.',
  aSubmit: () => {
  if (!addOk) return;
- if (!navigator.onLine) { set({ error: 'You need network to send a new saver to the office.' }); return; }
- this.act(() => ZD.post('/api/customers', { full_name: A.name, phone: A.phone, stall: A.stall }),
- A.name + ' was sent to the office to be verified.');
- set({ add: { ...A, sent: true } });
+ const kyc = { bvn: A.bvn || null, nin: A.nin || null, state_of_origin: A.origin || null,
+ lga_of_origin: A.lga || null, state_of_residence: A.residence || null, home_address: A.address || null };
+ const body = { full_name: A.name, phone: A.phone, stall: A.stall, trade: A.trade, kyc };
+ // The market is exactly where there is no signal, so this queues rather than failing.
+ ZD.queue.addSaver(body)
+ .then((row) => { set({ add: { ...A, sent: true, offline: !navigator.onLine, ref: row.request_ref } });
+ return this.flush(); })
+ .catch((e) => set({ error: e.message }));
  },
  // offline + language + toast
  offline: s.offline, online: !s.offline, offSaved: String(offSaved), hasOffSaved: offSaved> 0,
@@ -789,25 +848,62 @@ export default createView(Component, (v) => (
 <span className="zd-h912ebb2">{`${S(v.wSentNote)}`}</span>
 <button className="zd-hb43911e" type="button" onClick={E(v.closeOv)}>{"Done"}</button></div></>) : null}</div></>) : null}
 {" "}
-{T(v.addOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Add a new saver" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"×"}</button>
-<span className="zd-serif zd-h2531787">{"Add a new saver"}</span></div>
-{T(v.aForm) ? (<><div className="zd-hcb8eee2"><span className="zd-hdfcc5dd">{"The office checks their phone and ID before they can start saving."}</span>
+{T(v.addOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Add a new saver" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"\u00d7"}</button>
+<span className="zd-serif zd-h2531787">{"Add a new saver"}</span>
+{T(v.aForm) ? (<><span className="zd-wiz-step">{`${S(v.aStepNo)}`}</span></>) : null}</div>
+{T(v.aForm) ? (<><div className="zd-hcb8eee2">{T(v.aWho) ? (<><span className="zd-hdfcc5dd">{"Take their details down here while you are with them. The office checks it and approves."}</span>
 {" "}
 <label className="zd-h05ef46d">{"Full name"}
 <input className="zd-h01a4431" type="text" value={V(v.A?.name)} onChange={E(v.onAName)} placeholder="e.g. Ngozi Eze" /></label>
 {" "}
 <label className="zd-h05ef46d">{"Phone number"}
-<input className="zd-h01a4431" type="tel" value={V(v.A?.phone)} onChange={E(v.onAPhone)} placeholder="0803 000 0000" /></label>
+<input className="zd-h01a4431" type="tel" inputMode="numeric" value={V(v.A?.phone)} onChange={E(v.onAPhone)} placeholder="0803 000 0000" /></label>
 {" "}
 <label className="zd-h05ef46d">{"Stall or shop"}
 <input className="zd-h01a4431" type="text" value={V(v.A?.stall)} onChange={E(v.onAStall)} placeholder="e.g. Block C, Stall 14" /></label>
-<p className="zd-label-sm2">{"There is no daily amount to agree. The office opens an account for them once they are verified."}</p></div>
-<div className="zd-h4d5e817">{T(v.aOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.aSubmit)}>{"Send to the office"}</button></>) : null}
-{T(v.aNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{"Add their name and phone"}</button></>) : null}</div></>) : null}
+{" "}
+<label className="zd-h05ef46d">{"What do they sell?"}
+<input className="zd-h01a4431" type="text" value={V(v.A?.trade)} onChange={E(v.onATrade)} placeholder="e.g. Tomatoes" /></label></>) : null}
+{" "}
+{T(v.aId) ? (<><span className="zd-hdfcc5dd">{"Both are optional \u2014 send them without if they do not have them on them."}</span>
+{" "}
+<label className="zd-h05ef46d">{"BVN"}
+<input className="zd-h01a4431" type="text" inputMode="numeric" value={V(v.A?.bvn)} onChange={E(v.onABvn)} placeholder="11 digits" /></label>
+{T(v.aBvnBad) ? (<><span className="zd-days-bad">{`${S(v.aBvnNote)}`}</span></>) : null}
+{" "}
+<label className="zd-h05ef46d">{"NIN"}
+<input className="zd-h01a4431" type="text" inputMode="numeric" value={V(v.A?.nin)} onChange={E(v.onANin)} placeholder="11 digits" /></label>
+{T(v.aNinBad) ? (<><span className="zd-days-bad">{`${S(v.aNinNote)}`}</span></>) : null}
+{" "}
+<p className="zd-label-sm2">{"Their photograph is taken at the office, or here once you have signal \u2014 a picture is too big to keep on the phone."}</p></>) : null}
+{" "}
+{T(v.aWhere) ? (<><label className="zd-h05ef46d">{"State of origin"}
+<select className="zd-h01a4431" value={V(v.A?.origin)} onChange={E(v.onAOrigin)}><option value="">{"Not given"}</option>
+{L(v.aStates).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+{" "}
+<label className="zd-h05ef46d">{"Local government of origin"}
+<select className="zd-h01a4431" disabled={B(v.aNoOrigin)} value={V(v.A?.lga)} onChange={E(v.onALga)}><option value="">{"Not given"}</option>
+{L(v.aLgas).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+{" "}
+<label className="zd-h05ef46d">{"State of residence"}
+<select className="zd-h01a4431" value={V(v.A?.residence)} onChange={E(v.onAResidence)}><option value="">{"Not given"}</option>
+{L(v.aStates).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+{" "}
+<label className="zd-h05ef46d">{"Home address"}
+<input className="zd-h01a4431" type="text" value={V(v.A?.address)} onChange={E(v.onAAddress)} placeholder="Where they sleep, not the stall" /></label></>) : null}
+{" "}
+{T(v.aCheck) ? (<><span className="zd-hdfcc5dd">{"Read it back to them before you send it."}</span>
+<div className="zd-wiz-review">{L(v.aReview).map((_r, $index) => (<Fragment key={$index}><div className="zd-wiz-row"><span className="zd-label-sm">{`${S(_r?.label)}`}</span>
+<span style={css(`font-weight: 600; text-align: right; color: ${S(_r?.muted ? '#94A3B8' : '#1A1205')}`)}>{`${S(_r?.value)}`}</span></div></Fragment>))}</div></>) : null}</div>
+<div className="zd-h4d5e817">{T(v.hasError) ? (<><span className="zd-days-bad" role="alert">{`${S(v.error)}`}</span></>) : null}
+<div className="zd-wiz-foot">{T(v.aHasBack) ? (<><button className="zd-h5bd6008" type="button" onClick={E(v.aBack)}>{"Back"}</button></>) : null}
+{T(v.aCheck) ? (<>{T(v.aOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.aSubmit)}>{`${S(v.aSendLabel)}`}</button></>) : null}
+{T(v.aNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{"Check their name and phone"}</button></>) : null}</>) : (<>{T(v.aStepOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.aNext)}>{`${S(v.aNextLabel)}`}</button></>) : null}
+{T(v.aStepNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{`${S(v.aNextLabel)}`}</button></>) : null}</>)}</div></div></>) : null}
 {" "}
 {T(v.aSent) ? (<><div className="zd-hc3bc6f3"><span className="zd-h1f2d9df"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
-<span className="zd-serif zd-h7180e3c">{"Sent to the office"}</span>
-<span className="zd-h912ebb2">{`${S(v.A?.name)} is waiting for the office to check their phone and ID. You can start collecting once they’re approved.`}</span>
+<span className="zd-serif zd-h7180e3c">{`${S(v.aSentTitle)}`}</span>
+<span className="zd-h912ebb2">{`${S(v.aSentNote)}`}</span>
 <button className="zd-hb43911e" type="button" onClick={E(v.closeOv)}>{"Done"}</button></div></>) : null}</div></>) : null}
 {" "}
 {T(v.toastOn) ? (<><div className="zd-ha9f1256 zd-toast" role="status"><span className="zd-hd2dc0a7">{`${S(v.toast)}`}</span>

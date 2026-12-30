@@ -26,7 +26,7 @@ import * as remittances from "../services/remittances";
 import * as savings from "../services/savings";
 import * as settings from "../services/settings";
 import * as staff from "../services/staff";
-import { snapshot, syncPostings, takenAt } from "../services/sync";
+import { snapshot, syncPostings, syncSavers, takenAt } from "../services/sync";
 import * as withdrawals from "../services/withdrawals";
 import { findStaff, publicStaff } from "../staff/staff";
 import { isDate, parseWhen, today } from "../time";
@@ -138,13 +138,17 @@ const routes = [
     return {
       ...customer,
       postings: await postingReads.listPostings(store, { customerId: id, limit: 20 }),
-      // Identity documents are for the office only.
+      // Identity documents are for the office only — including from the collector who took
+      // them down. Deliberate, and checked: the LIST endpoint scopes collectors to their own
+      // round, and this one applies the same scope rather than treating the id as permission
+      // in itself. Whenever a list is scoped, check the detail endpoint beside it.
       kyc: own ? null : shapeKyc("customer", id, (await refs.byId(refs.customerKyc, id).get()).data()),
     };
   })),
   post("/customers", staffRoute({ roles: ["admin", "super_admin", "collector"] }, async (context) => {
     const { input, actor } = context;
     if (actor.role === "collector") await requirePermission(actor, "request_new_saver", "Your role cannot add savers.");
+    const kyc = object(input.value("kyc"));
     return created(await customers.createCustomer({
       fullName: input.required("full_name"),
       nickname: input.string("nickname"),
@@ -155,6 +159,9 @@ const routes = [
       trade: input.string("trade"),
       collectorId: input.optionalInt("collector_id"),
       card: openingCard(input),
+      // Made on the device before sending, so a re-send is safe.
+      requestRef: input.string("request_ref"),
+      kyc: kyc as Parameters<typeof customers.createCustomer>[0]["kyc"],
     }, actor));
   })),
   patch("/customers/:id", admin(async ({ params, input, actor }) => {
@@ -718,11 +725,16 @@ const routes = [
   })),
   post("/sync", collector(async ({ input, actor }) => {
     const queued = input.value("postings") ?? [];
+    const queuedSavers = input.value("savers") ?? [];
     if (!Array.isArray(queued)) throw HttpError.badRequest("Send the queued postings as a list.");
+    if (!Array.isArray(queuedSavers)) throw HttpError.badRequest("Send the queued savers as a list.");
     if (queued.length > 200) throw HttpError.badRequest("Send at most 200 postings in one batch.");
+    if (queuedSavers.length > 200) throw HttpError.badRequest("Send at most 200 savers in one batch.");
     const entries = queued.map(object).filter((entry) => entry !== null);
     const result = await syncPostings(entries, actor.id);
-    return { ...result, round: (await snapshot(new Store(), actor.id, today())).round };
+    // Both kinds in one call, answered per kind: accepted / duplicates / failed for each.
+    const savers = await syncSavers(queuedSavers.map(object).filter((entry) => entry !== null), actor);
+    return { ...result, savers, round: (await snapshot(new Store(), actor.id, today())).round };
   })),
 ];
 
