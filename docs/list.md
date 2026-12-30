@@ -78,6 +78,13 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
   keyed by the saver's NAME, paint the word "Verified" and stop — reload and the request was
   pending again, and the same fake flag fed the hub-card count. Every request anyone had ever
   sent in was sitting there untouched while the endpoint behind it had worked the whole time.
+- ✅ All nine features of `feature.md` are in: posting state machine, date-scoped views, the
+  office's cash count and paybacks, the day ledger's breakdown, the onboarding queue,
+  impersonation, offboarding, the field-captured record, and the staff dialog. Each has its
+  own emulator test file where the rule is non-trivial.
+- ⬜ `window.prompt` is gone from the staff drawer, but the reset still sets a password the
+  office types rather than sending the person a link. A self-service reset flow exists for
+  sign-in; reusing it here would be better.
 - ⬜ Side-by-side visual comparison with the PHP pages (they are only in git history now).
 - ⬜ Admin view is one 367 KB file (about 4 min to compile); split into smaller typed components later.
 - ⬜ Generated views still use `// @ts-nocheck`; type them properly later.

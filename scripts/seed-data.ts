@@ -195,9 +195,16 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     });
     put("uniques", uniqueKey("staff-email", email), { staffId: person.id });
     put("uniques", uniqueKey("staff-phone", person.phone), { staffId: person.id });
+    // Filled in, not blank: a section that always reads empty looks broken rather than empty.
+    const origin = ["Lagos", "Anambra", "Oyo", "Kano", "Enugu"][person.id % 5];
     put("staff_kyc", person.id, {
-      staff_id: person.id, nin: null, state_of_origin: "Lagos", lga_of_origin: null,
-      state_of_residence: "Lagos", home_address: null, photo_path: null,
+      staff_id: person.id,
+      nin: String(10_000_000_000 + person.id * 37).slice(0, 11),
+      state_of_origin: origin,
+      lga_of_origin: { Lagos: "Ikeja", Anambra: "Awka North", Oyo: "Ibadan North", Kano: "Nassarawa", Enugu: "Enugu East" }[origin],
+      state_of_residence: "Lagos",
+      home_address: `${person.id * 7} Market Road, Lagos`,
+      photo_path: null,
     });
   }
 
