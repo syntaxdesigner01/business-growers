@@ -63,7 +63,7 @@ const PERMISSIONS: Record<string, Record<string, boolean>> = {
     approve_loans: false, approve_postings: true, approve_withdrawals: true, confirm_remittance: true,
     edit_settings: false, manage_staff: false, open_cards: true, send_messages: true, verify_savers: true,
   },
-  collector: { hand_in_cash: true, open_cards: false, post_collections: true, request_new_saver: true },
+  collector: { hand_in_cash: true, open_cards: false, post_collections: true, request_new_saver: true, request_withdrawals: true },
 };
 
 const SAVERS = [

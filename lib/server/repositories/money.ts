@@ -21,6 +21,7 @@ async function shapeWithdrawal(store: Store, w: Withdrawal) {
   const customer = (await store.customersById()).get(w.customerId);
   const card = (await store.cardsById()).get(w.cardId);
   const market = customer ? (await store.marketsById()).get(customer.marketId) : undefined;
+  const asker = w.requestedBy === null ? undefined : (await store.staffById()).get(w.requestedBy);
   const decider = w.decidedBy === null ? undefined : (await store.staffById()).get(w.decidedBy);
   const waiver = w.noticeWaivedBy === null ? undefined : (await store.staffById()).get(w.noticeWaivedBy);
   return {
@@ -43,6 +44,9 @@ async function shapeWithdrawal(store: Store, w: Withdrawal) {
     bank_name: w.bankName,
     bank_account_no: w.bankAccountNo,
     status: w.status,
+    /** Who asked. A collector means the saver asked at the stall; the office still decides. */
+    requested_by: asker?.fullName ?? null,
+    requested_in_market: asker?.role === "collector",
     notice_at: w.noticeAt,
     payable_from: w.payableFrom,
     // Approving is allowed straight away; paying waits for the notice unless it was waived.

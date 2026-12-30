@@ -55,6 +55,17 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ✅ Two bugs found and fixed while testing: a literal "\\u00b7" in the collect sheet, and (on desktop) the offline notice and toasts covering the sheet's confirm button.
 - ✅ `npm run test:emulator`: 5 files, 55 tests pass.
 - ⬜ Still not checked: a 3-dot action on every table (only the ledger was run); phone-width (390) visual check of each admin tab beyond "fits and console clean"; hover/tap markers on every other chart; tap (touch) markers.
+- ✅ Raising a withdrawal: the office's *New request* form and the collector's *Ask for a payout*
+  both post to `POST /api/withdrawals`. Until this was added the endpoint existed but no screen
+  ever called it, so a request could only be decided, never made. Covered by
+  `tests/withdrawals.emulator.test.ts` ("a collector raising a request") and checked by hand
+  against the running app.
+- ⬜ A collector-raised payout request is not visible in the collector app after sending — only
+  the confirmation screen and, later, *To deliver* once the office approves it. A "waiting on
+  the office" list would close the loop.
+- ⬜ The collector app's error banner sits under the full-screen overlays (`zd-h9d03002` is
+  `position: absolute; inset: 0`), so a failure inside Collect / Hand in / Add saver is silent.
+  The payout overlay says its own errors; the other three still do not.
 - ⬜ Side-by-side visual comparison with the PHP pages (they are only in git history now).
 - ⬜ Admin view is one 367 KB file (about 4 min to compile); split into smaller typed components later.
 - ⬜ Generated views still use `// @ts-nocheck`; type them properly later.

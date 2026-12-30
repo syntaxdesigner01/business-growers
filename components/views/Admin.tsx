@@ -549,6 +549,9 @@ class Component extends DCLogic {
         partial: w.kind === 'partial',
         waived: w.notice_waived, waivedBy: w.notice_waived_by || '',
         tBg: w.kind === 'partial' ? '#FFF4E5' : '#FBF3D9', tFg: w.kind === 'partial' ? '#C2410C' : '#9A7410',
+        // Where it came from: the office typed it in, or a collector raised it in the market.
+        askedBy: w.requested_by ? (w.requested_in_market ? 'Asked at the stall \u00b7 ' + w.requested_by : 'Raised by ' + w.requested_by) : '',
+        hasAskedBy: !!w.requested_by,
         payableNow, waiting: !payableNow,
         payableFrom: payableAt ? ZD.date(w.payable_from) + ', ' + String(w.payable_from).slice(11, 16) : 'Now',
         noticeLabel: w.notice_waived ? 'Notice waived' : payableNow ? 'Notice served' : 'Payable in ' + hoursLeft + (hoursLeft === 1 ? ' hour' : ' hours'),
@@ -582,6 +585,23 @@ class Component extends DCLogic {
               ? [['Declined \u2014 the saver has to ask again', {}, 'n', 'x', null]]
               : [['Already paid out', {}, 'n', 'check', null]]) };
     });
+    // A request has to be raised somewhere: the office types one in here, and a collector
+    // raises one from the market (POST /api/withdrawals). Both land pending for approval.
+    const WN = s.wNew || {};
+    const setWN = (o) => this.setState({ wNew: { ...WN, ...o } });
+    // Only a card that still holds money can be drawn against.
+    const wnCards = (s.api.cards || []).filter((c) => c.available > 0 && (c.status === 'active' || c.status === 'completed'));
+    const wnq = (WN.q || '').trim().toLowerCase();
+    const wnMatches = wnCards
+      .filter((c) => !wnq || ((c.holder || '') + ' ' + c.card_no + ' ' + (c.holder_code || '')).toLowerCase().includes(wnq))
+      .slice(0, 40);
+    const wnCard = wnCards.find((c) => c.id === WN.cid) || null;
+    const wnAvail = wnCard ? wnCard.available : 0;
+    const wnAmt = WN.amount === '' || WN.amount == null ? 0 : +WN.amount;
+    const wnTransfer = WN.method === 'Transfer';
+    const wnBankOk = !wnTransfer || ((WN.bank || '').trim().length > 1 && (WN.acct || '').replace(/\D/g, '').length >= 10);
+    const wnOk = !!wnCard && wnAmt >= 1 && wnAmt <= wnAvail && wnBankOk;
+
     const pend = ws.filter((w) => w.st === 'pending');
     const appr = ws.filter((w) => w.st === 'approved');
     const wtabs = [['pending', 'Pending', pend.length], ['approved', 'Approved', appr.length], ['declined', 'Declined', ws.filter((w) => w.st === 'declined').length]];
@@ -751,7 +771,11 @@ class Component extends DCLogic {
       const [sBg, sFg] = pill(c.status === 'completed' ? 'approved' : c.status === 'active' ? 'active' : 'dormant');
       const acts = [];
       if (c.status === 'active' || c.status === 'completed') {
-        acts.push(['Request a payout', { sec: 'tx', sub: 'withdrawals' }, 'n', 'coin']);
+        // Opens the request form on this very card, rather than just showing the list.
+        if (c.available > 0) {
+          acts.push(['Request a payout', { sec: 'tx', sub: 'withdrawals' }, 'n', 'coin',
+            () => this.setState({ wNew: { open: true, q: c.card_no, cid: c.id, amount: '', method: 'Cash', bank: '', acct: '' } })]);
+        }
         acts.push(['See the 31 boxes', {}, 'n', 'check', () => this.openCard(c.id)]);
         if (c.days_paid === 0) {
           acts.push(['Remove (nothing marked yet)', {}, 'r', 'x',
@@ -1047,6 +1071,7 @@ class Component extends DCLogic {
         ['request_new_saver', 'Request a new saver', 'Send a saver to the office for verification']]],
       ['Money', [['post_collections', 'Post collections', 'Record a daily contribution from the market'],
         ['approve_postings', 'Approve postings', 'Approve, decline or reverse what collectors posted'],
+        ['request_withdrawals', 'Request a withdrawal', 'Raise a payout request for a saver, for the office to approve'],
         ['approve_withdrawals', 'Approve withdrawals', 'Month-end payouts and early requests'],
         ['approve_loans', 'Approve loans', 'Set the rate and pay the loan out'],
         ['confirm_remittance', 'Confirm remittance', 'Mark cash or transfers from collectors as received'],
@@ -2083,6 +2108,42 @@ class Component extends DCLogic {
       pendingCount: String(pend.length), pendingTotal: ng(pend.reduce((a, w) => a + w.raw, 0)), approvedTotal: ng(appr.reduce((a, w) => a + w.raw, 0)),
       wTabs: wtabs.map(([k, label, c]) => ({ label, count: String(c), on: s.wTab === k, off: s.wTab !== k, pick: () => this.setState({ wTab: k }) })),
       wList, wEmpty: wList.length === 0,
+      // raising a request from the office
+      wnOpen: !!WN.open,
+      wnOpenModal: () => this.setState({ wNew: { open: true, q: '', cid: null, amount: '', method: 'Cash', bank: '', acct: '' } }),
+      wnClose: () => this.setState({ wNew: { open: false } }),
+      wnQ: WN.q || '', onWnQ: (e) => setWN({ q: e.target.value, cid: null }),
+      wnMatches: wnMatches.map((c) => ({
+        name: c.holder || '—', card: c.card_no, avail: ng(c.available),
+        sel: wnCard && c.id === wnCard.id ? 'true' : 'false',
+        bg: wnCard && c.id === wnCard.id ? '#FBF3D9' : '#FFFFFF',
+        fw: wnCard && c.id === wnCard.id ? '700' : '500',
+        pick: () => setWN({ cid: c.id, amount: '' }) })),
+      wnNone: wnMatches.length === 0,
+      wnPicked: !!wnCard, wnCardName: wnCard ? wnCard.card_no : '', wnHolder: wnCard ? (wnCard.holder || '—') : '',
+      wnAvail: ng(wnAvail),
+      wnAmount: WN.amount || '', onWnAmount: (e) => setWN({ amount: e.target.value.replace(/\D/g, '') }),
+      wnAll: () => setWN({ amount: String(wnAvail) }),
+      wnOver: wnAmt > wnAvail, wnOverNote: 'That card has ' + ng(wnAvail) + ' on it to take.',
+      wnMethods: ['Cash', 'Transfer'].map((m) => ({ label: m,
+        bg: (WN.method || 'Cash') === m ? '#FFFFFF' : 'transparent',
+        fg: (WN.method || 'Cash') === m ? '#9A7410' : '#475569',
+        sh: (WN.method || 'Cash') === m ? '0 1px 3px rgba(13,13,13,0.12)' : 'none',
+        pressed: (WN.method || 'Cash') === m ? 'true' : 'false',
+        pick: () => setWN({ method: m }) })),
+      wnTransfer, wnBank: WN.bank || '', onWnBank: (e) => setWN({ bank: e.target.value }),
+      wnAcctNo: WN.acct || '', onWnAcctNo: (e) => setWN({ acct: e.target.value.replace(/\D/g, '').slice(0, 10) }),
+      wnSummary: wnCard
+        ? (wnAmt >= 1 ? ng(wnAmt) + ' off ' + wnCard.card_no + (wnAmt === wnAvail ? ' — closes the card' : ' — the card keeps running') : 'Say how much ' + (wnCard.holder || 'the saver') + ' wants.')
+        : 'Pick the card the money comes off.',
+      wnOk, wnNotOk: !wnOk,
+      wnSubmit: () => {
+        if (!wnOk) return;
+        this.setState({ wNew: { open: false } });
+        this.act('wnew', () => ZD.post('/api/withdrawals', { card_id: wnCard.id, amount: wnAmt,
+          method: wnTransfer ? 'transfer' : 'cash', bank_name: wnTransfer ? WN.bank : '', account_no: wnTransfer ? WN.acct : '' }),
+          'Request raised for ' + (wnCard.holder || 'the saver') + '. Approve it when you are ready.');
+      },
       lTabs: [['all', 'All collectors']].concat(colNames.map((x) => [x, x])).map(([k, label]) => ({ label, on: s.lTab === k, off: s.lTab !== k, pick: () => this.setState({ lTab: k }) })),
       ledger, ledgerCount: ledger.length + ' postings', ledgerTotal: ng(ledger.reduce((a, r) => a + r.raw, 0))
     };
@@ -2566,7 +2627,8 @@ export default createView(Component, (v) => (
 {T(v.v?.withdrawals) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Transactions"}</span>
 <h1 className="zd-hc2d679a">{"Withdrawals"}</h1>
 <span className="zd-ha5e900e">{"Payouts at maturity and at will. Notice is 48 hours, and nothing is deducted — the saver collects the balance plus any interest."}</span></div>
-<div className="zd-hcf1604d"><div className="zd-h44b5530"><span className="zd-label-sm">{"Waiting"}</span>
+<div className="zd-hcf1604d"><button className="zd-h250eedc" type="button" onClick={E(v.wnOpenModal)}>{"New request"}</button>
+<div className="zd-h44b5530"><span className="zd-label-sm">{"Waiting"}</span>
 <span className="zd-h1c7b083">{`${S(v.pendingTotal)}`}</span></div>
 <div className="zd-h44b5530"><span className="zd-label-sm">{"Approved today"}</span>
 <span className="zd-hf09df1c">{`${S(v.approvedTotal)}`}</span></div></div></div>
@@ -2588,7 +2650,8 @@ export default createView(Component, (v) => (
 <th className="zd-h42cc44c"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
 <tbody>{L(v.wList).map((_w, $index) => (<Fragment key={$index}><tr><td data-l="CUSTOMER" className="zd-td"><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_w?.ini)}`}</span>
 <span className="zd-col"><span className="zd-fw-600">{`${S(_w?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_w?.market)}`}</span></span></span></td>
+<span className="zd-label-sm">{`${S(_w?.market)}`}</span>
+{T(_w?.hasAskedBy) ? (<><span className="zd-label-sm">{`${S(_w?.askedBy)}`}</span></>) : null}</span></span></td>
 <td className="zd-td" data-l="CARD"><span className="zd-col"><span className="zd-mono-sm">{`${S(_w?.account)}`}</span>
 <span className="zd-label-sm">{`${S(_w?.product)} · ${S(_w?.term)}`}</span></span></td>
 <td className="zd-td" data-l="TYPE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; background: ${S(_w?.tBg)}; color: ${S(_w?.tFg)}`)}>{`${S(_w?.type)}`}</span></td>
@@ -3806,6 +3869,39 @@ export default createView(Component, (v) => (
 <ol className="zd-h9f216d5">{L(v.mktList).map((_mk, $index) => (<Fragment key={$index}><li className="zd-hbf945a3"><span className="zd-hd5803ef"><span className="zd-label-bold">{`${S(_mk?.name)}`}</span>
 <span className="zd-label-sm">{`${S(_mk?.sub)}`}</span></span>
 <button className="zd-hc5bcd55" type="button" onClick={E(_mk?.remove)} aria-label={A(_mk?.removeLabel)}>{"×"}</button></li></Fragment>))}</ol></div></div></div>
+{T(v.wnOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="wnTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1.5 12h-11zM9 8V6a3 3 0 0 1 6 0v2"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="wnTitle" className="zd-serif zd-h7180e3c">{"Raise a payout request"}</span>
+<span className="zd-he85b53a">{"Find the card, say how much, and it joins the pending list for approval."}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.wnClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><label className="zd-hd25955b">{"Whose card?"}
+<input className="zd-h064139a" type="search" value={V(v.wnQ)} onChange={E(v.onWnQ)} placeholder="Name, saver ID or card number" /></label>
+<div className="zd-h382aec3" role="listbox" aria-label="Cards holding money">{L(v.wnMatches).map((_c, $index) => (<Fragment key={$index}><button type="button" role="option" aria-selected={A(_c?.sel)} onClick={E(_c?.pick)} style={css(`border: 0; background: ${S(_c?.bg)}; cursor: pointer; font: inherit; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; min-height: 42px; border-radius: 10px; font-size: 14px; font-weight: ${S(_c?.fw)}; color: #1A1205`)}><span className="zd-col"><span className="zd-fw-600">{`${S(_c?.name)}`}</span>
+<span className="zd-label-sm">{`${S(_c?.card)}`}</span></span>
+<span className="zd-fw-600">{`${S(_c?.avail)}`}</span></button></Fragment>))}
+{" "}
+{T(v.wnNone) ? (<><span className="zd-hd254da6">{"No card with money on it matches that."}</span></>) : null}</div>
+{T(v.wnPicked) ? (<><label className="zd-hd25955b">{"How much?"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.wnAmount)} onChange={E(v.onWnAmount)} placeholder="0" /></label>
+<span className="zd-label-sm">{`${S(v.wnCardName)} has ${S(v.wnAvail)} on it`}</span>
+<button className="zd-h9988270" type="button" onClick={E(v.wnAll)}>{`Take all \u2014 ${S(v.wnAvail)}`}</button>
+{T(v.wnOver) ? (<><span className="zd-days-bad">{`${S(v.wnOverNote)}`}</span></>) : null}
+<div className="zd-hd25955b">{"How do they want it?"}
+<div className="zd-h87afb81" role="group" aria-label="Payout method">{L(v.wnMethods).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div>
+{T(v.wnTransfer) ? (<><label className="zd-hd25955b">{"Bank"}
+<input className="zd-h064139a" type="text" value={V(v.wnBank)} onChange={E(v.onWnBank)} placeholder="e.g. First Bank" /></label>
+{" "}
+<label className="zd-hd25955b">{"Account number"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.wnAcctNo)} onChange={E(v.onWnAcctNo)} placeholder="10 digits" /></label></>) : null}</>) : null}</div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.wnSummary)}`}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.wnClose)}>{"Cancel"}</button>
+{" "}
+{T(v.wnOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.wnSubmit)}>{"Raise request"}</button></>) : null}
+{" "}
+{T(v.wnNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Raise request"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
 {T(v.mktModalOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="mktTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"></path>
 <circle cx="12" cy="10" r="2.5"></circle></svg></span>
 {" "}

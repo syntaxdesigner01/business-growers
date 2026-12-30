@@ -2105,7 +2105,6 @@ input:focus,select:focus{outline:2px solid #F0C94D;outline-offset:1px} a{color:#
 .zd-days-btn:active { background: #FAF7EE; }
 .zd-days-input { flex: 1; text-align: center; font-size: 20px; font-weight: 700; }
 .zd-days-total { font-size: 15px; font-weight: 600; color: #9A7410; }
-.zd-days-bad { font-size: 13px; font-weight: 600; color: #B42318; }
 
 /* Anything that went wrong, said where the collector will see it. Every failure already set
    this message; until now nothing rendered it, so a failed collection looked like nothing. */
