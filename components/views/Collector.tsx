@@ -10,13 +10,16 @@ import "@/lib/client/zd-charts";
 class Component extends DCLogic {
  constructor(props) {
  super(props);
- this.state = { tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, wdr: { sid: null, aid: null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
+ this.state = { viewing: null, tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, wdr: { sid: null, aid: null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
  api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [] } },
  queued: [], error: '', busy: false };
  }
 
  componentDidMount() {
  ZD.pwa.registerServiceWorker();
+ // Whether the office is looking over this app's shoulder. The server is what makes the view
+ // read-only; this only tells the screen, so the write affordances can be hidden too.
+ ZD.whoami().then((me) => this.setState({ viewing: (me && me.viewing_as) || null })).catch(() => {});
  this.reload();
  // The round carries on with no network: postings queue on the device and sync later.
  this.onOnline = () => { this.setState({ offline: false }); this.flush(); };
@@ -265,6 +268,12 @@ class Component extends DCLogic {
  meFirst: (((s.api.collector || {}).name || '').split(' ')[0]) || '',
  meCode: (s.api.collector || {}).code || '',
  meMarket: (s.api.collector || {}).market || '',
+ // Viewing as somebody: a banner that cannot be missed, and nothing that invites a click
+ // the server would refuse anyway.
+ viewing: !!s.viewing,
+ viewingLabel: s.viewing ? 'Viewing as ' + s.viewing.viewed + ' \u00b7 read only' : '',
+ canWrite: !s.viewing,
+ leaveView: () => { ZD.leaveView().catch((e) => set({ error: e.message })); },
  hasError: !!s.error, error: s.error, clearError: () => set({ error: '' }),
  greet: pcm ? 'How far' : (new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'), greetHand: pcm ? 'Today go better!' : 'Small small, e go gather', todayDate: new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'short' })
  + ((s.api.collector && s.api.collector.market) ? ' \u00b7 ' + s.api.collector.market : ''),
@@ -396,11 +405,16 @@ class Component extends DCLogic {
 
 export default createView(Component, (v) => (
 <>
+{T(v.viewing) ? (<><div className="zd-view-bar" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+<circle cx="12" cy="12" r="3"></circle></svg>
+<span className="zd-view-bar-text">{`${S(v.viewingLabel)}`}</span>
+<button className="zd-view-bar-out" type="button" onClick={E(v.leaveView)}>{"Leave"}</button></div></>) : null}
+{" "}
 <div className="zd-shell zd-h3ac6f1f"><aside className="zd-only-wide zd-sidenav zd-heb44b0b"><div className="zd-h358cda1"><img className="zd-h2351638" src="/assets/img/site/logo.png" alt="Business Growers logo" />
 <span className="zd-col"><span className="zd-h2ddde6b">{"Business Growers"}</span>
 <span className="zd-ha7449c0">{"Collector"}</span></span></div>
-<button className="zd-h6541bea" type="button" onClick={E(v.openCollect)}>{"Collect money"}
-<span className="zd-hf2854b4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span></button>
+{T(v.canWrite) ? (<><button className="zd-h6541bea" type="button" onClick={E(v.openCollect)}>{"Collect money"}
+<span className="zd-hf2854b4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span></button></>) : null}
 <nav className="zd-he799f88" aria-label="Collector">{L(v.deskNav).map((_n, $index) => (<Fragment key={$index}><button type="button" onClick={E(_n?.go)} aria-current={A(_n?.cur)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(_n?.bg)}; box-shadow: ${S(_n?.sh)}; color: ${S(_n?.fg)}; font-weight: ${S(_n?.fw)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_n?.icon)}></path></svg>
 {`${S(_n?.label)}`}
 {T(_n?.hasBadge) ? (<><span className="zd-he6a5439">{`${S(_n?.badge)}`}</span></>) : null}</button></Fragment>))}</nav>
@@ -642,7 +656,7 @@ export default createView(Component, (v) => (
 {"Savers"}
 <span style={css(`width: 5px; height: 5px; border-radius: 50%; background: ${S(v.nv?.savers?.dot)}`)}></span></button>
 {" "}
-<span className="zd-h716ddb9"><button className="zd-h1ced5be" type="button" onClick={E(v.openCollect)} aria-label="Collect money"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></span>
+<span className="zd-h716ddb9">{T(v.canWrite) ? (<><button className="zd-h1ced5be" type="button" onClick={E(v.openCollect)} aria-label="Collect money"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></>) : null}</span>
 {" "}
 <button type="button" onClick={E(v.nv?.history?.go)} aria-current={A(v.nv?.history?.cur)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; justify-content: center; color: ${S(v.nv?.history?.fg)}; font-weight: ${S(v.nv?.history?.fw)}; font-size: 11.5px`)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"></path></svg>
 {"History"}

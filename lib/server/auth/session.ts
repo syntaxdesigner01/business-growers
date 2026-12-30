@@ -14,6 +14,13 @@ const TOUCH_MS = 5 * 60 * 1000;
 
 interface Session {
   staffId: number;
+  /**
+   * Set only while a super admin is viewing someone else's app. `staffId` is then genuinely the
+   * person being viewed — every guard, every own-round filter and every repository scope already
+   * behaves correctly for them, because the system really is them. This is the only trace of who
+   * is actually driving, and it is what the read-only rule and the way back are built on.
+   */
+  impersonatorId?: number;
   createdAt: Timestamp;
   lastSeenAt: Timestamp;
   expiresAt: Timestamp;
@@ -22,11 +29,12 @@ interface Session {
 // The database holds only a hash, so reading it does not hand anyone a working cookie.
 const sessionRef = (token: string) => db().collection("sessions").doc(sha256(token));
 
-export async function createSession(staffId: number): Promise<string> {
+export async function createSession(staffId: number, impersonatorId?: number): Promise<string> {
   const token = randomToken();
   const now = Date.now();
   await sessionRef(token).create({
     staffId,
+    ...(impersonatorId === undefined ? {} : { impersonatorId }),
     createdAt: Timestamp.fromMillis(now),
     lastSeenAt: Timestamp.fromMillis(now),
     expiresAt: Timestamp.fromMillis(now + IDLE_MS),
@@ -79,7 +87,15 @@ async function actorForToken(token: string | undefined): Promise<Actor | null> {
       expiresAt: Timestamp.fromMillis(now + IDLE_MS),
     });
   }
-  return { id: staff.id, role: staff.role, name: staff.fullName };
+  const actor: Actor = { id: staff.id, role: staff.role, name: staff.fullName };
+  if (session.impersonatorId !== undefined) {
+    const real = await findStaff(session.impersonatorId);
+    // If the admin's own account has gone, the view goes with it rather than carrying on
+    // as somebody nobody is accountable for.
+    if (!real) { await ref.delete(); return null; }
+    actor.impersonator = { id: real.id, role: real.role, name: real.fullName };
+  }
+  return actor;
 }
 
 const cookie = {

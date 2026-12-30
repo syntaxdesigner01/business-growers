@@ -9,7 +9,14 @@ export const GET = publicRoute(async ({ request }) => {
   const actor = await getActor(request);
   const staff = actor ? await findStaff(actor.id) : null;
   const csrf = currentToken(request);
-  const response = ok({ signed_in: staff !== null, csrf, staff: staff ? await publicStaff(staff) : null });
+  const response = ok({
+    signed_in: staff !== null,
+    csrf,
+    staff: staff ? await publicStaff(staff) : null,
+    // Present only while a super admin is viewing someone else's app, so the banner can say so.
+    // The server is what makes the view read-only; this is only what tells the screen.
+    viewing_as: actor?.impersonator ? { admin: actor.impersonator.name, viewed: actor.name } : null,
+  });
   setTokenCookie(response, csrf);
   return response;
 });

@@ -2118,3 +2118,37 @@ input:focus,select:focus{outline:2px solid #F0C94D;outline-offset:1px} a{color:#
   flex: none; border: 0; background: transparent; color: inherit;
   font: inherit; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px;
 }
+
+/* "Viewing as …", while the office is looking at a collector's own app.
+
+   Fixed, not a flex child of .zd-shell: the shell becomes a row at 900px, so a child would
+   land BESIDE the sidebar instead of above everything. The shell gets the matching top inset
+   from :has(), so nothing in the markup has to be state-driven. */
+.zd-view-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #1A1205;
+  color: #FBF3D9;
+  font-size: 14px;
+  font-weight: 600;
+}
+.zd-view-bar svg { flex: none; color: #E3B93C; }
+.zd-view-bar-text { flex: 1; }
+.zd-view-bar-out {
+  flex: none;
+  border: 1.5px solid #E3B93C;
+  background: transparent;
+  color: #E3B93C;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 16px;
+  min-height: 36px;
+  border-radius: 999px;
+}
+body:has(.zd-view-bar) .zd-shell { height: calc(100dvh - 56px); margin-top: 56px; }
