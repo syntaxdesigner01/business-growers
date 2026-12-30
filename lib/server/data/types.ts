@@ -239,6 +239,8 @@ export interface Remittance {
   confirmedBy: number | null;
   confirmedAt: string | null;
   note: string | null;
+  /** When the collector handed in. `confirmedAt` is when the office acted, which is not the same. */
+  createdAt: string;
 }
 
 /** messages/{id} */

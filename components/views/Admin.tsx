@@ -12,7 +12,7 @@ class Component extends DCLogic {
     super(props);
     this.state = { sec: 'dashboard', sub: 'overview', role: 'super', chart: 'month', saveTab: 'all', custTab: 'all', sel: null, wTab: 'pending', wStatus: {}, lTab: 'all',
       rp: null, rpSaved: null, rpMsg: '', smSel: null, smSt: {}, smConf: null, smMk: {}, smToast: '', mktName: '', mktToast: '',
-      cmAud: 'one', cmTpl: { sms: 'received', email: 'statement' }, cmLang: 'en', cmEdit: {}, cmWhen: 'now', cmMarket: '', cmSent: { sms: [], email: [] }, cmToast: '',
+      cmAud: 'one', cmTpl: { sms: 'received', email: 'statement' }, cmLang: 'en', cmEdit: {}, cmWhen: 'now', cmAt: '', cmMarket: '', cmSent: { sms: [], email: [] }, cmToast: '',
       kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {},
       custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
       staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, vq: {},
@@ -28,6 +28,10 @@ class Component extends DCLogic {
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
       am: null,
+      // The day a round is looked at, and the ledger's range. Read server-side, so each is a
+      // real filter and not a label: see componentDidUpdate.
+      rmDate: ZD.today(), day: null, dayBusy: false,
+      lgFrom: '', lgTo: '', lgRange: null, lgBusy: false,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -42,7 +46,28 @@ class Component extends DCLogic {
   }
 
   componentDidMount() {
+    // Seed the guards below before the first update, so arriving on a screen is not read as
+    // having just moved to it.
+    this.was = this.watched();
     this.reload();
+  }
+
+  /**
+   * The values componentDidUpdate compares against, copied as they were last seen.
+   *
+   * dc.tsx's DCLogic keeps its own state and bypasses React's (`get state()` returns
+   * `this.__state`), so the prevState React hands componentDidUpdate is the object built in the
+   * constructor and it never advances. A guard written as `prevState.x !== this.state.x` is
+   * therefore not comparing with the previous value, it is comparing with the *first* one — and
+   * that does not mean "never fires", it means "fires forever once you move off the initial
+   * value". Every Finance read here was refetching on each render. Keep the previous values on
+   * the instance instead, and never trust the argument.
+   */
+  watched() {
+    const s = this.state;
+    return { chart: s.chart, sec: s.sec, sub: s.sub, payMonth: s.payMonth,
+      period: s.fin.period, from: s.fin.from, to: s.fin.to,
+      rmDate: s.rmDate, lgFrom: s.lgFrom, lgTo: s.lgTo };
   }
 
   /** The sidebar is an off-canvas drawer below 900px. Above it the media block makes
@@ -55,31 +80,37 @@ class Component extends DCLogic {
     if (this.state.navOpen) this.setState({ navOpen: false });
   }
 
-  componentDidUpdate(prevProps, prevState) {
+  // No arguments: what React would pass is not the previous state. See watched().
+  componentDidUpdate() {
+    const was = this.was;
+    if (!was) return;
+    this.was = this.watched();
+    const now = this.state;
     // The dashboard chart range is read server-side, so changing it refetches.
-    if (prevState && prevState.chart !== this.state.chart) this.loadDashboard();
-    if (!prevState) return;
+    if (was.chart !== now.chart) this.loadDashboard();
     // The books are read for a period, and only when you are looking at them — they are the
     // heaviest read in the console and most sessions never open Finance at all.
-    const was = prevState.fin, now = this.state.fin;
-    const entered = prevState.sec !== 'finance' && this.state.sec === 'finance';
-    const moved = was.period !== now.period || was.from !== now.from || was.to !== now.to;
-    if (this.state.sec === 'finance' && (entered || moved || this.state.finData === null)) this.loadFinance();
-    const onStream = this.state.sec === 'finance' && this.state.sub === 'stream';
-    const arrived = onStream && (prevState.sub !== 'stream' || prevState.sec !== 'finance');
-    if (onStream && (arrived || moved || this.state.stream === null)) this.loadStream(moved ? 1 : this.state.streamPage);
+    const entered = was.sec !== 'finance' && now.sec === 'finance';
+    const moved = was.period !== now.fin.period || was.from !== now.fin.from || was.to !== now.fin.to;
+    if (now.sec === 'finance' && (entered || moved || now.finData === null)) this.loadFinance();
+    const onStream = now.sec === 'finance' && now.sub === 'stream';
+    const arrived = onStream && (was.sub !== 'stream' || was.sec !== 'finance');
+    if (onStream && (arrived || moved || now.stream === null)) this.loadStream(moved ? 1 : now.streamPage);
     // Salaries is its own read: payroll is tracked by calendar month, not the shared period.
-    const onPayroll = this.state.sec === 'finance' && this.state.sub === 'payroll';
-    const arrivedPayroll = onPayroll && (prevState.sub !== 'payroll' || prevState.sec !== 'finance');
-    const monthMoved = prevState.payMonth !== this.state.payMonth;
-    if (onPayroll && (arrivedPayroll || monthMoved || this.state.payroll === null)) this.loadPayroll();
+    const onPayroll = now.sec === 'finance' && now.sub === 'payroll';
+    const arrivedPayroll = onPayroll && (was.sub !== 'payroll' || was.sec !== 'finance');
+    const monthMoved = was.payMonth !== now.payMonth;
+    if (onPayroll && (arrivedPayroll || monthMoved || now.payroll === null)) this.loadPayroll();
     // Cash book and Reconciliation share the same period filter as the rest of Finance.
-    const onCashBook = this.state.sec === 'finance' && this.state.sub === 'cashbook';
-    const arrivedCashBook = onCashBook && (prevState.sub !== 'cashbook' || prevState.sec !== 'finance');
-    if (onCashBook && (arrivedCashBook || moved || this.state.cashBook === null)) this.loadCashBook();
-    const onRecon = this.state.sec === 'finance' && this.state.sub === 'recon';
-    const arrivedRecon = onRecon && (prevState.sub !== 'recon' || prevState.sec !== 'finance');
-    if (onRecon && (arrivedRecon || moved || this.state.recon === null)) this.loadReconciliation();
+    const onCashBook = now.sec === 'finance' && now.sub === 'cashbook';
+    const arrivedCashBook = onCashBook && (was.sub !== 'cashbook' || was.sec !== 'finance');
+    if (onCashBook && (arrivedCashBook || moved || now.cashBook === null)) this.loadCashBook();
+    const onRecon = now.sec === 'finance' && now.sub === 'recon';
+    const arrivedRecon = onRecon && (was.sub !== 'recon' || was.sec !== 'finance');
+    if (onRecon && (arrivedRecon || moved || now.recon === null)) this.loadReconciliation();
+    // The day a round is looked at, and the ledger's range. Both are read server-side.
+    if (was.rmDate !== now.rmDate) this.loadDay();
+    if (was.lgFrom !== now.lgFrom || was.lgTo !== now.lgTo) this.loadLedger();
   }
 
   /** The query string every Finance screen is read with. */
@@ -218,6 +249,29 @@ class Component extends DCLogic {
   loadDashboard() {
     return ZD.get('/api/dashboard', { range: this.state.chart })
       .then((dash) => this.patchApi(this.dashPatch(dash)));
+  }
+
+  /**
+   * One day of hand-ins, read for the date on screen. Never totalled in the browser from the
+   * bulk list: that list is capped and newest-first, so an older day would quietly come out
+   * short — and come out short rather than fail, which is the dangerous kind of wrong.
+   */
+  loadDay() {
+    const date = this.state.rmDate;
+    this.setState({ dayBusy: true });
+    return ZD.get('/api/remittances/day', { date })
+      .then((day) => this.setState({ day, dayBusy: false }))
+      .catch((e) => this.setState({ dayBusy: false, apiError: e.message }));
+  }
+
+  /** The ledger for a range of days, when one is asked for. */
+  loadLedger() {
+    const { lgFrom, lgTo } = this.state;
+    if (!lgFrom && !lgTo) { this.setState({ lgRange: null }); return Promise.resolve(); }
+    this.setState({ lgBusy: true });
+    return ZD.get('/api/postings', { from: lgFrom, to: lgTo, limit: 500 })
+      .then((r) => this.setState({ lgRange: r.postings, lgBusy: false }))
+      .catch((e) => this.setState({ lgBusy: false, apiError: e.message }));
   }
 
   /**
@@ -502,7 +556,9 @@ class Component extends DCLogic {
                  ['Correct the days and approve', {}, 'n', 'coin', () => this.setState({ rowMenu: null, am: { id: p.id, ref: p.reference, cust: p.customer, days: String(p.days ?? ''), was: p.days ?? 0, daily: p.daily_amount || 0, note: '' } })]]
               : [['Restore — puts the money back', {}, 'g', 'undo', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/restore'), 'Put back on the card.')]]) };
     };
-    const lAll = (s.api.postings || []).map(row);
+    // A range asked for on the ledger is read server-side; the bulk list is capped and
+    // newest-first, so filtering it in the browser would quietly under-report an older week.
+    const lAll = (s.lgRange || s.api.postings || []).map(row);
     const recent = lAll.filter((r) => s.saveTab === 'all' || r.status === s.saveTab).slice(0, 6);
     const colNames = (s.api.staff || []).filter((x) => x.role === 'collector').map((x) => x.name);
     const ledger = s.lTab === 'all' ? lAll : lAll.filter((r) => r.col === s.lTab);
@@ -946,16 +1002,22 @@ class Component extends DCLogic {
       date: ZD.date(l.decided_at || l.created_at),
       note: l.status === 'repaid' ? 'Fully repaid' : 'Declined' }));
 
-    // ---- remittance (GET /api/remittances). Today's round per collector, against what arrived.
+    // ---- remittance. One day per collector, against what arrived.
+    // The day comes from GET /api/remittances/day, which totals it server-side for the date on
+    // screen. The bulk list is the fallback until that first read lands, and it only ever holds
+    // today — which is why the Day control used to be unable to show anything else.
     const today = ZD.today();
+    const onDay = s.day && s.day.date === s.rmDate ? s.day : null;
+    const dayRems = onDay ? onDay.remittances : (s.api.remittances || []).filter((r) => r.round_date === today);
+    const dayCols = onDay ? onDay.collectors : (s.api.collectors || []);
     const remByCollector = {};
-    (s.api.remittances || []).forEach((r) => {
-      if (r.round_date === today && !remByCollector[r.collector_id]) remByCollector[r.collector_id] = r;
-    });
-    const rmBase = (s.api.collectors || []).map((c) => {
+    dayRems.forEach((r) => { if (!remByCollector[r.collector_id]) remByCollector[r.collector_id] = r; });
+    const submittedAt = (onDay && onDay.submissions) || {};
+    const rmBase = dayCols.map((c) => {
       const r = remByCollector[c.id] || null;
       return { id: c.id, name: c.name, market: c.market || '', got: c.collected,
         handed: r ? r.handed_in : 0, method: r ? (r.method === 'transfer' ? 'Bank transfer' : 'Cash at office') : '',
+        sentAt: submittedAt[c.id] ? ZD.date(submittedAt[c.id]) : '',
         rem: r };
     });
     const rmRows = rmBase.map((x) => {
@@ -1373,6 +1435,10 @@ class Component extends DCLogic {
       lgCols: [{ v: 'all', label: 'All collectors (' + allCols.length + ')' }].concat(allCols.map((n) => ({ v: n, label: n }))), lgPickCol: (e) => this.setState({ lgCol: e.target.value, lgMenu: null }),
       // One tab per real state. The 'declined' tab used to be labelled "Reversed", so two
       // different events shared one filter and neither could be looked at on its own.
+      lgFrom: s.lgFrom, onLgFrom: (e) => this.setState({ lgFrom: e.target.value, lgMenu: null }),
+      lgTo: s.lgTo, onLgTo: (e) => this.setState({ lgTo: e.target.value, lgMenu: null }),
+      lgRanged: !!(s.lgFrom || s.lgTo), lgBusy: !!s.lgBusy,
+      lgClearRange: () => this.setState({ lgFrom: '', lgTo: '', lgMenu: null }),
       lgTabs: [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Declined'], ['reversed', 'Reversed']].map(([k, label]) => ({ label, count: String(lgByCol.filter((r) => k === 'all' || r.status === k).length), on: s.lgStat === k, off: s.lgStat !== k, pick: () => this.setState({ lgStat: k, lgMenu: null }) })),
       banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', completingCount: String((s.api.completing || []).length),
       loanReqCount: String(lnReqs.filter((q) => q.pending).length),
@@ -1430,6 +1496,8 @@ class Component extends DCLogic {
       pcTooMany, pcTooManyNote: pcCard ? 'A saver can pay up to ' + pcCard.cycle_days + ' days at a time.' : '',
       pcMethods: ['Cash', 'Bank transfer', 'At office'].map((m) => ({ label: m, ...segBtn(pcMethod === m), pick: () => setPc({ method: m }) })),
       pcCol: pcColName, pcCols: collectors.map((c) => ({ v: c.name })).concat([{ v: 'Rasheed Afolabi' }]), pcOnCol: (e) => setPc({ col: e.target.value }),
+      // The day the money was taken, which is not always the day it is keyed in.
+      pcDate: P.date || ZD.today(), pcOnDate: (e) => setPc({ date: e.target.value }),
       pcReady: !!pcCard && pcDays > 0 && !pcTooMany, pcNotReady: !(pcCard && pcDays > 0 && !pcTooMany),
       pcSummary: pcC
         ? (pcCard
@@ -1444,6 +1512,7 @@ class Component extends DCLogic {
           method: pcMethod === 'Bank transfer' ? 'transfer' : 'cash',
           channel: pcMethod === 'Bank transfer' ? 'transfer' : pcMethod === 'At office' ? 'office' : 'collector',
           collector_id: collector ? collector.id : null,
+          posted_at: P.date && P.date !== ZD.today() ? P.date + ' 12:00:00' : null,
           note: pcMethod === 'At office' ? 'Paid at the office' : null };
         this.setState({ pcOpenS: false, pcList: false, pc: {}, pcQ: '' });
         this.act('pc', () => ZD.post('/api/postings', body),
@@ -1534,7 +1603,12 @@ class Component extends DCLogic {
       cmChars: String(chars), cmParts: parts === 1 ? '1 SMS per person' : parts + ' SMS per person', cmCountFg: parts > 1 ? '#C2410C' : '#64748B',
       cmWhens: [['now', 'Send now'], ['later', 'Schedule']].map(([k, label]) => ({ label, ...seg(s.cmWhen === k), pick: () => this.setState({ cmWhen: k }) })), cmLater: s.cmWhen === 'later',
       cmSendLabel: (s.cmWhen === 'later' ? 'Schedule for ' : 'Send to ') + audN + (audN === 1 ? ' person' : ' people'),
-      cmPreview: fill(cmText), cmPreviewSubj: fill(cmSubject), cmPreviewWhen: s.cmWhen === 'later' ? 'Scheduled · 30 Oct, 8:00am' : 'Now',
+      // The control said 30 Oct whatever you picked. It says what you picked now — though
+      // scheduling itself still waits on the SMS provider, which cmSend says plainly.
+      cmAt: s.cmAt, onCmAt: (e) => this.setState({ cmAt: e.target.value }),
+      cmPreview: fill(cmText), cmPreviewSubj: fill(cmSubject),
+      cmPreviewWhen: s.cmWhen !== 'later' ? 'Now'
+        : (s.cmAt ? 'Scheduled \u00b7 ' + ZD.date(s.cmAt.slice(0, 10)) + ', ' + s.cmAt.slice(11) : 'Pick a day and time'),
       cmSend: () => {
         const audience = cmAudience();
         if (!audience) { this.setState({ apiError: 'Pick who the message is going to.' }); return; }
@@ -1552,6 +1626,11 @@ class Component extends DCLogic {
       // transactions: remittance
       rmShown: rmRows.filter((r) => s.rmCol === 'all' || r.name === s.rmCol), rmChart, rmCol: s.rmCol, rmCols: [{ v: 'all', label: 'All collectors (' + rmBase.length + ')' }].concat(rmBase.map((r) => ({ v: r.name, label: r.name }))), rmPickCol: (e) => this.setState({ rmCol: e.target.value, rowMenu: null }),
       wFoot: 'Showing ' + wList.length + ' of ' + wList.length + ' requests', lnFoot: 'Showing ' + lnReqs.length + ' of ' + lnReqs.length + ' requests',
+      // the Day control, bound to a real refetch
+      rmDate: s.rmDate,
+      onRmDate: (e) => this.setState({ rmDate: e.target.value || ZD.today(), rowMenu: null }),
+      rmIsToday: s.rmDate === today, rmDayLabel: s.rmDate === today ? 'Today' : ZD.date(s.rmDate),
+      rmBusy: !!s.dayBusy,
       rmRows, rmCollected: ng(rmBase.reduce((a, r) => a + r.got, 0)), rmHanded: ng(rmBase.reduce((a, r) => a + r.handed, 0)), rmGap: ng(rmBase.reduce((a, r) => a + r.got - r.handed, 0)), rmOpen: String(rmRows.filter((r) => r.open).length),
       // users: staff
       staffTabs: [['all', 'All'], ['col', 'Collectors'], ['admin', 'Admins'], ['leave', 'On leave'], ['susp', 'Suspended']].map(([k, label]) => ({ label, count: String(staffAll.filter(staffF[k]).length), on: s.staffTab === k, off: s.staffTab !== k, pick: () => this.setState({ staffTab: k, staffSel: null }) })),
@@ -2758,9 +2837,10 @@ export default createView(Component, (v) => (
 <select className="zd-h08a3314" value={V(v.lgCol)} onChange={E(v.lgPickCol)}>{L(v.lgCols).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
 {" "}
 <span className="zd-h051f95e"><label className="zd-h0c1bd22">{"From"}
-<input className="zd-h23e40ee" type="date" defaultValue="2026-10-01" /></label>
+<input className="zd-h23e40ee" type="date" value={V(v.lgFrom)} onChange={E(v.onLgFrom)} /></label>
 <label className="zd-h0c1bd22">{"To"}
-<input className="zd-h23e40ee" type="date" defaultValue="2026-10-29" /></label></span></div>
+<input className="zd-h23e40ee" type="date" value={V(v.lgTo)} onChange={E(v.onLgTo)} /></label>
+{T(v.lgRanged) ? (<><button className="zd-h9988270" type="button" onClick={E(v.lgClearRange)}>{"Clear"}</button></>) : null}</span></div>
 <div className="zd-h215af94"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"REFERENCE"}</th>
 <th className="zd-th">{"CUSTOMER"}</th>
 <th className="zd-th">{"COLLECTOR"}</th>
@@ -2864,7 +2944,7 @@ export default createView(Component, (v) => (
 <select className="zd-hb4ff84c" value={V(v.pcCol)} onChange={E(v.pcOnCol)}>{L(v.pcCols).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.v)}`}</option></Fragment>))}</select></label>
 {" "}
 <label className="zd-hd25955b">{"Date"}
-<input className="zd-hb4ff84c" type="date" defaultValue="2026-10-29" /></label></div>
+<input className="zd-hb4ff84c" type="date" value={V(v.pcDate)} onChange={E(v.pcOnDate)} /></label></div>
 <label className="zd-hd25955b">{"Note "}
 <span className="zd-ha184580">{"(optional)"}</span>
 <input className="zd-hb4ff84c" type="text" placeholder="e.g. Paid for Friday and Saturday" /></label></div></>) : null}</div>
@@ -3747,7 +3827,7 @@ export default createView(Component, (v) => (
 <h1 className="zd-hc2d679a">{"Marketer remittance"}</h1>
 <span className="zd-ha5e900e">{"What each collector collected today versus what they handed in"}</span></div>
 <label className="zd-h0c1bd22">{"Day"}
-<input className="zd-h23e40ee" type="date" defaultValue="2026-10-29" /></label></div>
+<input className="zd-h23e40ee" type="date" value={V(v.rmDate)} onChange={E(v.onRmDate)} /></label></div>
 <div className="zd-hc0417a7"><div className="zd-h8cfa1bd"><span className="zd-h80ebd54"><span className="zd-he4c3d41">{`${S(v.rmChart?.title)}`}</span>
 <span className="zd-hbe2acbf">{"Total collected per working day, October"}</span></span>
 {" "}
@@ -3840,7 +3920,7 @@ export default createView(Component, (v) => (
 {T(v.cmIsSms) ? (<><span style={css(`font-weight: 600; color: ${S(v.cmCountFg)}`)}>{`${S(v.cmChars)} characters · ${S(v.cmParts)}`}</span></>) : null}</div>
 <div className="zd-hdb91d0b"><span className="zd-label-bold">{"When"}</span>
 <div className="zd-hfdb9ceb" role="group" aria-label="When to send">{L(v.cmWhens).map((_w, $index) => (<Fragment key={$index}><button type="button" onClick={E(_w?.pick)} aria-pressed={A(_w?.pressed)} style={css(`border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; min-height: 34px; border-radius: 8px; background: ${S(_w?.bg)}; color: ${S(_w?.fg)}`)}>{`${S(_w?.label)}`}</button></Fragment>))}</div>
-{T(v.cmLater) ? (<><input className="zd-h8296a70" type="datetime-local" aria-label="Send at" defaultValue="2026-10-30T08:00" /></>) : null}</div>
+{T(v.cmLater) ? (<><input className="zd-h8296a70" type="datetime-local" aria-label="Send at" value={V(v.cmAt)} onChange={E(v.onCmAt)} /></>) : null}</div>
 <button className="zd-h9bdc879" type="button" onClick={E(v.cmSend)}>{`${S(v.cmSendLabel)}`}</button></div>
 <aside className="zd-haaa91e6" aria-label="Preview"><span className="zd-label-bold">{"Preview "}
 <span className="zd-hc29afbe">{"· as Grace Nwankwo will see it"}</span></span>

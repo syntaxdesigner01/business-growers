@@ -106,13 +106,22 @@ async function shapeRemittance(store: Store, r: Remittance) {
     status: r.status,
     confirmed_by: r.confirmedBy === null ? null : (staff.get(r.confirmedBy)?.fullName ?? null),
     confirmed_at: r.confirmedAt,
+    /** When the collector handed in, which is not when the office looked at it. */
+    created_at: r.createdAt ?? null,
     note: r.note,
   };
 }
 
-export async function listRemittances(store: Store, status: string | null = null, collectorId: number | null = null) {
+export async function listRemittances(
+  store: Store,
+  status: string | null = null,
+  collectorId: number | null = null,
+  date: string | null = null,
+) {
   const found = (await store.remittances()).filter(
-    (r) => (status === null || r.status === status) && (collectorId === null || r.collectorId === collectorId),
+    (r) => (status === null || r.status === status)
+      && (collectorId === null || r.collectorId === collectorId)
+      && (date === null || r.roundDate === date),
   );
   const ordered = [...found].sort((a, b) => b.roundDate.localeCompare(a.roundDate) || b.id - a.id);
   return Promise.all(ordered.map((r) => shapeRemittance(store, r)));
@@ -125,6 +134,15 @@ export async function findRemittance(store: Store, match: (r: Remittance) => boo
 
 export const pendingRemittances = async (store: Store) =>
   (await store.remittances()).filter((r) => r.status === "pending").length;
+
+/** Who had handed in on a given day, and when. Keyed by collector, for the day screen. */
+export async function submissionsOn(store: Store, date: string): Promise<Record<number, string | null>> {
+  const map: Record<number, string | null> = {};
+  for (const r of await store.remittances()) {
+    if (r.roundDate === date) map[r.collectorId] = r.createdAt ?? null;
+  }
+  return map;
+}
 
 // ---------- loans ----------
 

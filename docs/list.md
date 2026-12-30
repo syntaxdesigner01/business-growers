@@ -66,6 +66,14 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ⬜ The collector app's error banner sits under the full-screen overlays (`zd-h9d03002` is
   `position: absolute; inset: 0`), so a failure inside Collect / Hand in / Add saver is silent.
   The payout overlay says its own errors; the other three still do not.
+- ✅ Date controls are bound to real refetches: the remittance Day (which also now reads a
+  server-totalled day, `GET /api/remittances/day`), the ledger From/To (a server-side range on
+  `GET /api/postings`), the Post-a-collection Date, and the schedule-a-message time. All four were
+  `defaultValue="2026-10-29"` with no handler — controls that were really labels.
+- ✅ `componentDidUpdate` no longer trusts the `prevState` React passes; see design_architecture.md.
+  Every Finance read in the console was refetching on each render.
+- ⬜ Scheduling a message still refuses ("needs the SMS provider to be set up first"). The time
+  control is bound and the preview honest, but nothing sends later yet.
 - ⬜ Side-by-side visual comparison with the PHP pages (they are only in git history now).
 - ⬜ Admin view is one 367 KB file (about 4 min to compile); split into smaller typed components later.
 - ⬜ Generated views still use `// @ts-nocheck`; type them properly later.
