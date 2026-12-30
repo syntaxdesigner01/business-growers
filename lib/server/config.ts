@@ -24,9 +24,13 @@ export const minDailyAmount = () => intSetting("min_daily_amount", 200);
 /** How long a saver waits between asking for their money and being paid. */
 export const withdrawalNoticeDays = () => intSetting("withdrawal_notice_days", 2);
 
-/** Loan rates, flat for the whole term. Snapshotted onto a loan when it is created. */
-export const microCreditRate = () => numberSetting("micro_credit_rate", 4);
-export const businessGoalRate = () => numberSetting("business_goal_rate", 50);
+/**
+ * Loan rates, flat for the whole term, priced by repayment frequency rather than loan kind —
+ * the owner's own rule: weekly repayment is 6%, monthly is 8%. Snapshotted onto a loan when it
+ * is created.
+ */
+export const weeklyRate = () => numberSetting("weekly_rate", 6);
+export const monthlyRate = () => numberSetting("monthly_rate", 8);
 
 /** What one SMS unit costs. Nothing is actually sent yet — see smsEstimate() in finance.ts. */
 export const smsUnitCost = () => intSetting("sms_unit_cost", 4);

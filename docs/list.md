@@ -17,7 +17,9 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ✅ `.env.example` and `.env.local` (git-ignored).
 
 ## Phase 2 — Custom staff login
-- ✅ Email + password for the office, phone + PIN for collectors, sessions, CSRF, roles and permissions, reset flows. No Firebase Auth.
+- ✅ Email + password for every role (collectors included, as of phase after M10 of the Finance
+  work — they used to sign in with a 4-character PIN), sessions, CSRF, roles and permissions,
+  self-service reset flows. No Firebase Auth.
 - ✅ Covered by `tests/auth.emulator.test.ts`.
 
 ## Phase 3 — Data and business rules

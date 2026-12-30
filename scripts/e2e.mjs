@@ -17,7 +17,7 @@ const LIVE = !BASE.includes("localhost");
 const DOORS = {
   super: { page: "/admin/login", email: "superadmin@businessgrowers.local", secret: "super12345" },
   admin: { page: "/staff/login", email: "admin@businessgrowers.local", secret: "admin12345" },
-  agent: { page: "/collector/login", email: "ifunanya@businessgrowers.local", secret: "1234", pin: true },
+  agent: { page: "/collector/login", email: "ifunanya@businessgrowers.local", secret: "Collect0r!" },
 };
 const naira = (n) => "₦" + Number(n).toLocaleString("en-US");
 
@@ -67,18 +67,12 @@ async function signIn(as, { expect = "landed" } = {}) {
   await page.goto(BASE + door.page, { timeout: 120000 });
   await page.waitForSelector('input[type="email"]', { timeout: 60000 });
   await page.fill('input[type="email"]', door.email);
-  if (door.pin) {
-    const boxes = page.locator('input[aria-label="PIN character"]');
-    for (let i = 0; i < 4; i += 1) await boxes.nth(i).fill(door.secret[i]);
-  } else {
-    await page.fill('input[type="password"]', door.secret);
-  }
+  await page.fill('input[type="password"]', door.secret);
   const lands = as === "agent" ? "/collector" : "/admin";
   const arrived = await page
     .waitForURL((u) => u.pathname === lands, { timeout: 15000 })
     .then(() => true)
     .catch(async () => {
-      // The PIN boxes submit themselves on the last character; the office forms need the button.
       await page.getByRole("button", { name: /sign in/i }).first().click().catch(() => {});
       return page.waitForURL((u) => u.pathname === lands, { timeout: 90000 }).then(() => true).catch(() => false);
     });
@@ -129,12 +123,7 @@ journey("each role is let in at its own door and turned away at the others", asy
     await page.goto(BASE + door);
     await page.waitForSelector('input[type="email"]');
     await page.fill('input[type="email"]', email);
-    if (door === "/collector/login") {
-      const boxes = page.locator('input[aria-label="PIN character"]');
-      for (let i = 0; i < 4; i += 1) await boxes.nth(i).fill((secret + "0000")[i]);
-    } else {
-      await page.fill('input[type="password"]', secret);
-    }
+    await page.fill('input[type="password"]', secret);
     await page.getByRole("button", { name: /sign in/i }).first().click().catch(() => {});
     await page.waitForTimeout(2500);
     const shown = await page.evaluate(() => window.__dc?.renderVals().error ?? "");
@@ -149,8 +138,11 @@ journey("each role is let in at its own door and turned away at the others", asy
   ok(!adminAtSuper.moved && /\/staff\/login/.test(adminAtSuper.shown),
     "an admin at the super admin door is refused and sent to /staff/login", adminAtSuper.shown);
 
-  const agentAtStaff = await attempt("/staff/login", DOORS.agent.email, "1234");
-  ok(!agentAtStaff.moved, "a collector's PIN is not accepted as a password at the office door", agentAtStaff.shown);
+  // Everyone shares one password field now, so a collector's right password at the office door
+  // proves the account and is told its real door too — not accepted, but not a blind 401 either.
+  const agentAtStaff = await attempt("/staff/login", DOORS.agent.email, DOORS.agent.secret);
+  ok(!agentAtStaff.moved && /\/collector\/login/.test(agentAtStaff.shown),
+    "a collector's right password at the office door is sent to /collector/login", agentAtStaff.shown);
 
   // The disclosure check: a wrong password must read exactly like an email nobody holds.
   const wrongPassword = await attempt("/admin/login", DOORS.super.email, "not-the-password");
@@ -186,24 +178,23 @@ journey("the office takes on a collector and an admin", async () => {
 
   if (agent.ok) {
     const live = await post(page, `/api/staff/${agent.d.id}/activate`);
-    ok(live.ok, "activating them issues a PIN", live.ok ? `status ${live.d.status}` : live.e);
+    ok(live.ok, "activating them sends a password-setup link", live.ok ? `status ${live.d.status}` : live.e);
     const row = await get(page, `/api/staff/${agent.d.id}`);
     ok(row.ok && row.d.role === "collector" && row.d.market === "Balogun Market",
       "and they read back on their market", row.ok ? `${row.d.name} · ${row.d.market}` : row.e);
-    // A PIN is four characters; a password is not a PIN.
-    const reset = await post(page, `/api/staff/${agent.d.id}/credential`, { secret: "4321" });
-    ok(reset.ok, "their PIN can be reset from the console", reset.ok ? "" : reset.e);
+    const reset = await post(page, `/api/staff/${agent.d.id}/credential`, { secret: "New-Pass1!" });
+    ok(reset.ok, "their password can be reset from the console", reset.ok ? "" : reset.e);
   }
 
   const admin = await post(page, "/api/staff", {
     full_name: "E2E Admin", phone: "0808" + stamp, email: `e2e-a${stamp}@businessgrowers.local`,
-    role: "admin", password: "a-long-enough-password",
+    role: "admin", password: "A-Long-Enough-9!",
   });
   ok(admin.ok, "an admin is created", admin.ok ? admin.d.code : admin.e);
 
   const clash = await post(page, "/api/staff", {
     full_name: "Clash", phone: "0808" + stamp, email: `e2e-z${stamp}@businessgrowers.local`,
-    role: "admin", password: "another-long-password",
+    role: "admin", password: "Another-Long-9!",
   });
   ok(!clash.ok && /phone/i.test(clash.e), "a second staff member cannot take the same phone", clash.e);
 
@@ -228,11 +219,69 @@ journey("the office takes on a collector and an admin", async () => {
   await context.close();
 });
 
+journey("a collector sets their own password, with a live strength meter", async () => {
+  // The reset token itself can't be read here — it's emailed, and the mail queue redacts it in
+  // the stored copy admins can read, by design (docs/concerns.md). So this exercises the real
+  // screen and the strength meter against a fake token: the UI work is what's under test, not
+  // the token's own correctness, which tests/auth.emulator.test.ts already covers with a mocked
+  // mailer that can see the real token.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const noise = [];
+  page.on("pageerror", (e) => noise.push(e.message));
+  await page.goto(BASE + "/collector/login?reset=" + "0".repeat(64));
+  await page.waitForSelector('input[type="password"]');
+
+  const pwField = page.locator('input[type="password"]').first();
+  await pwField.fill("weak");
+  await page.waitForTimeout(300);
+  let shown = await page.evaluate(() => document.querySelector(".zd-pwmeter-missing")?.textContent ?? "");
+  ok(/Needs/.test(shown), "a weak password shows what's still missing", shown);
+
+  await pwField.fill("Strong-Pass9!");
+  await page.waitForTimeout(300);
+  shown = await page.evaluate(() => document.querySelector(".zd-pwmeter-label")?.textContent ?? "");
+  ok(shown === "Strong", "a password meeting every rule reads as Strong", shown);
+
+  await page.locator('input[type="password"]').nth(1).fill("Strong-Pass9!");
+  await page.getByRole("button", { name: /set password/i }).click().catch(() => {});
+  await page.waitForTimeout(1500);
+  const error = await page.evaluate(() => window.__dc?.renderVals().spError ?? "");
+  ok(/invalid/i.test(error), "a fake token is refused, not silently accepted", error);
+  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  ok(fits, "the set-password screen fits a phone without scrolling sideways");
+  ok(noise.length === 0, "no console errors", noise.join(" | "));
+  await context.close();
+});
+
+journey("the collector app is installable", async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const noise = [];
+  page.on("pageerror", (e) => noise.push(e.message));
+  await page.goto(BASE + "/collector/login");
+  await page.waitForTimeout(1500);
+
+  const manifestHref = await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.getAttribute("href") ?? "");
+  ok(manifestHref.length > 0, "the page links a manifest", manifestHref);
+  const manifest = manifestHref ? await (await fetch(BASE + manifestHref)).json() : null;
+  ok(!!manifest && manifest.scope === "/collector" && manifest.start_url === "/collector/login",
+    "scoped to the collector app, starting at its own login", manifest && JSON.stringify({ scope: manifest.scope, start_url: manifest.start_url }));
+  ok(!!manifest && manifest.icons?.length >= 2, "with icons at the sizes installability needs",
+    manifest && manifest.icons.map((i) => i.sizes).join(", "));
+
+  await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready, null, { timeout: 15000 }).catch(() => {});
+  const registered = await page.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length > 0));
+  ok(registered, "the service worker registers");
+  ok(noise.length === 0, "no console errors", noise.join(" | "));
+  await context.close();
+});
+
 journey("only a super admin can hire", async () => {
   const { page, context } = await signIn("admin");
   const tried = await post(page, "/api/staff", {
     full_name: "Should Not Exist", phone: "0801" + String(Date.now()).slice(-7),
-    email: `nope${Date.now()}@businessgrowers.local`, role: "admin", password: "a-long-enough-password",
+    email: `nope${Date.now()}@businessgrowers.local`, role: "admin", password: "A-Long-Enough-9!",
   });
   ok(!tried.ok, "an admin creating staff is refused", tried.e);
   const settings = await page.evaluate(() => window.ZD.patch("/api/settings", { withdrawal_notice_days: 9 })
@@ -607,14 +656,14 @@ journey("only an authorised role decides a payout", async () => {
 journey("a loan goes from KYC to disbursed to repaid", async () => {
   const { page, noise, context } = await signIn("super");
   const made = await post(page, "/api/loans", {
-    kind: "micro_credit", customer_id: 7, amount: 100000, term_months: 6,
+    kind: "micro_credit", repayment_frequency: "weekly", customer_id: 7, amount: 100000, term_months: 6,
     purpose: "Restock fish for the December market", status: "pending",
   });
   if (!ok(made.ok, "an application is created", made.ok ? made.d.reference : made.e)) { await context.close(); return; }
   const id = made.d.id;
 
   const loan = (await get(page, `/api/loans/${id}`)).d;
-  ok(loan.interest_rate === 4, "the rate comes from settings, not the form", `${loan.interest_rate}%`);
+  ok(loan.interest_rate === 6, "the rate comes from settings by repayment frequency, not the form", `${loan.interest_rate}%`);
   ok(loan.progress.done < loan.progress.total, "the KYC starts incomplete",
     `${loan.progress.done}/${loan.progress.total}`);
 
@@ -633,9 +682,9 @@ journey("a loan goes from KYC to disbursed to repaid", async () => {
   ok(approved.ok && approved.d.status === "approved", "a super admin approves it", approved.e || approved.d.status);
   const out = await post(page, `/api/loans/${id}/disburse`);
   ok(out.ok && out.d.status === "active", "disbursing makes it active", out.e || out.d.status);
-  ok(out.ok && out.d.balance === 104000, "owing principal plus 4% flat", naira(out.d?.balance));
+  ok(out.ok && out.d.balance === 106000, "owing principal plus 6% flat", naira(out.d?.balance));
 
-  const part = await post(page, `/api/loans/${id}/repayment`, { amount: 4000 });
+  const part = await post(page, `/api/loans/${id}/repayment`, { amount: 6000 });
   ok(part.ok, "a repayment is recorded", part.e || "");
   ok((await get(page, `/api/loans/${id}`)).d.balance === 100000, "and comes off the balance");
   const rest = await post(page, `/api/loans/${id}/repayment`, { amount: 100000 });
@@ -647,15 +696,15 @@ journey("a loan goes from KYC to disbursed to repaid", async () => {
   await context.close();
 });
 
-journey("a business goal loan is priced at its own rate, and one can be declined", async () => {
+journey("a business goal loan is priced by its repayment frequency, and one can be declined", async () => {
   const { page, context } = await signIn("super");
   const goal = await post(page, "/api/loans", {
-    kind: "business_goal", customer_id: 8, amount: 200000, term_months: 12,
+    kind: "business_goal", repayment_frequency: "monthly", customer_id: 8, amount: 200000, term_months: 12,
     item_description: "Industrial sewing machine", item_cost: 200000, status: "pending",
   });
   ok(goal.ok && goal.d, "a business goal application is created", goal.ok ? goal.d.reference : goal.e);
   const row = (await get(page, `/api/loans/${goal.d.id}`)).d;
-  ok(row.interest_rate === 50, "at 50%, from settings", `${row.interest_rate}%`);
+  ok(row.interest_rate === 8, "priced by its monthly repayment, not its kind", `${row.interest_rate}%`);
 
   const no = await post(page, `/api/loans/${goal.d.id}/decline`, { reason: "Guarantor not reachable" });
   ok(no.ok && no.d.status === "declined", "and can be declined with a reason", no.e || no.d.status);

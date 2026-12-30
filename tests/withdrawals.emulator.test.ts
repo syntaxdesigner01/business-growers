@@ -28,12 +28,12 @@ async function people() {
   await db().collection("staff").doc(String(OFFICE)).set({
     id: OFFICE, staffCode: "BG-S-0001", fullName: "Office", phone: "", email: "office@example.com",
     role: "super_admin", marketId: null, dailyTarget: 0, status: "active", passwordHash: null,
-    pinHash: null, lastLoginAt: null, createdAt: stamp, deletedAt: null,
+    lastLoginAt: null, createdAt: stamp, deletedAt: null,
   });
   await db().collection("staff").doc(String(COLLECTOR)).set({
     id: COLLECTOR, staffCode: "BG-S-0002", fullName: "Ifunanya", phone: "08030000001",
     email: "ify@example.com", role: "collector", marketId: 1, dailyTarget: 50_000, status: "active",
-    passwordHash: null, pinHash: null, lastLoginAt: null, createdAt: stamp, deletedAt: null,
+    passwordHash: null, lastLoginAt: null, createdAt: stamp, deletedAt: null,
   });
   await db().collection("customers").doc(String(SAVER)).set({
     id: SAVER, code: "BG-C-0001", fullName: "Adaeze", phone: "08030000002", email: "adaeze@example.com",

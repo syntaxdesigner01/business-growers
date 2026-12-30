@@ -1,7 +1,6 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as confirmReset } from "@/app/api/auth/confirm-collector-reset/route";
 import { POST as forgot } from "@/app/api/auth/forgot-password/route";
 import { POST as resetPassword } from "@/app/api/auth/reset-password/route";
 import { POST as loginAdmin } from "@/app/api/login/admin/route";
@@ -9,8 +8,6 @@ import { POST as loginSuperAdmin } from "@/app/api/login/super-admin/route";
 import { POST as loginCollector } from "@/app/api/login/collector/route";
 import { POST as logout } from "@/app/api/logout/route";
 import { GET as session } from "@/app/api/session/route";
-import { POST as resendCode } from "@/app/api/staff/[id]/resend-code/route";
-import { POST as sendCode } from "@/app/api/staff/[id]/send-code/route";
 import { sha256 } from "@/lib/server/auth/hash";
 import { signInKey } from "@/lib/server/services/sign-in";
 import { throttleRef } from "@/lib/server/auth/throttle";
@@ -26,7 +23,7 @@ vi.mock("@/lib/server/mail/defer", () => ({ defer: (task: () => Promise<void>) =
 const SUPER = "superadmin@businessgrowers.local";
 const ADMIN = "admin@businessgrowers.local";
 const COLLECTOR = "ifunanya@businessgrowers.local";
-const COLLECTOR_ID = 3;
+const COLLECTOR_PASSWORD = "Collect0r!";
 
 type Handler = (request: NextRequest, segment?: { params: Promise<Record<string, string>> }) => Promise<Response>;
 
@@ -82,7 +79,6 @@ const lastMail = () => {
   return { to: call[0], text: call[2] };
 };
 const linkToken = (text: string) => /reset=([0-9a-f]{64})/.exec(text)![1];
-const mailedPin = (text: string) => /PIN is: ([A-Z0-9]{4})/.exec(text)![1];
 const storedBodies = async () => (await db().collection("messages").get()).docs.map((d) => d.get("body") as string);
 
 beforeEach(async () => {
@@ -110,20 +106,38 @@ describe("sign in", () => {
     expect((await db().collection("sessions").doc(token).get()).exists).toBe(false);
   });
 
-  it("signs a collector in with a PIN, including one on leave", async () => {
+  it("signs a collector in with a password, including one on leave", async () => {
     const browser = await Browser.open();
-    const result = await browser.call(loginCollector, { email: "musa@businessgrowers.local", pin: "1234" });
+    const result = await browser.call(loginCollector, { email: "musa@businessgrowers.local", password: COLLECTOR_PASSWORD });
     expect(result.data.redirect).toBe("/collector");
   });
 
   it.each([
-    ["wrong password", loginAdmin, { email: ADMIN, password: "nope" }, "That email and password do not match."],
-    ["unknown email", loginAdmin, { email: "x@y.z", password: "nope" }, "That email and password do not match."],
-    ["collector at the office door", loginAdmin, { email: COLLECTOR, password: "1234" }, "That email and password do not match."],
-    ["admin at the collector door", loginCollector, { email: ADMIN, pin: "admin12345" }, "That email and PIN do not match."],
-  ])("refuses %s", async (_name, route, body, error) => {
+    ["wrong password", loginAdmin, { email: ADMIN, password: "nope" }],
+    ["unknown email", loginAdmin, { email: "x@y.z", password: "nope" }],
+  ])("refuses %s", async (_name, route, body) => {
     const browser = await Browser.open();
-    expect(await browser.call(route, body)).toMatchObject({ status: 401, error });
+    expect(await browser.call(route, body)).toMatchObject({ status: 401, error: "That email and password do not match." });
+  });
+
+  // Everyone shares one password field now, so the *right* password at the *wrong* door is
+  // recognised, not rejected — the account is told where it belongs, same as sign-in.ts's own
+  // "wrong door" rule for any other role. It is only ever shown to someone who already proved
+  // they know the password, which is what keeps it from being an account-existence oracle.
+  it("tells a collector's right password, offered at the office door, where to go instead", async () => {
+    const browser = await Browser.open();
+    expect(await browser.call(loginAdmin, { email: COLLECTOR, password: COLLECTOR_PASSWORD })).toMatchObject({
+      status: 403,
+      error: expect.stringContaining("/collector/login"),
+    });
+  });
+
+  it("tells an admin's right password, offered at the collector door, where to go instead", async () => {
+    const browser = await Browser.open();
+    expect(await browser.call(loginCollector, { email: ADMIN, password: "admin12345" })).toMatchObject({
+      status: 403,
+      error: expect.stringContaining("/staff/login"),
+    });
   });
 
   it.each(["suspended", "pending"])("refuses a %s account", async (status) => {
@@ -147,7 +161,7 @@ describe("sign in", () => {
   it("counts guesses sent all at once", async () => {
     const browser = await Browser.open();
     const results = await Promise.all(
-      Array.from({ length: 12 }, () => browser.call(loginCollector, { email: COLLECTOR, pin: "0000" })),
+      Array.from({ length: 12 }, () => browser.call(loginCollector, { email: COLLECTOR, password: "wrong-one!" })),
     );
     expect(results.filter((r) => r.status === 401)).toHaveLength(5);
     expect(results.filter((r) => r.status === 429)).toHaveLength(7);
@@ -194,7 +208,9 @@ describe("sessions", () => {
   });
 });
 
-describe("admin password reset", () => {
+// Every role resets its password the same way now — a collector included, now that the
+// 4-character PIN is gone. One self-service flow, enforced by assertStrongPassword.
+describe("password reset", () => {
   it("emails a link that works once and signs the person out everywhere", async () => {
     const signedIn = await Browser.admin(ADMIN, "admin12345");
     const browser = await Browser.open();
@@ -207,18 +223,40 @@ describe("admin password reset", () => {
     expect((await storedBodies()).join()).toContain("reset=[hidden]");
 
     expect((await browser.call(resetPassword, { token, password: "short" })).status).toBe(400);
-    expect((await browser.call(resetPassword, { token, password: "a-new-password" })).status).toBe(200);
+    expect((await browser.call(resetPassword, { token, password: "a-new-password-1A!" })).status).toBe(200);
     expect(await signedIn.signedIn()).toBe(false);
     expect((await browser.call(loginAdmin, { email: ADMIN, password: "admin12345" })).status).toBe(401);
-    expect((await browser.call(loginAdmin, { email: ADMIN, password: "a-new-password" })).status).toBe(200);
-    expect(await browser.call(resetPassword, { token, password: "another-one" })).toMatchObject({ status: 409 });
+    expect((await browser.call(loginAdmin, { email: ADMIN, password: "a-new-password-1A!" })).status).toBe(200);
+    expect(await browser.call(resetPassword, { token, password: "another-1Aone!" })).toMatchObject({ status: 409 });
   });
 
-  it("says the same for an unknown address or a collector, and sends nothing", async () => {
+  it("a collector gets the same self-service link, no office step needed", async () => {
     const browser = await Browser.open();
-    for (const email of ["nobody@x.y", COLLECTOR]) {
-      expect((await browser.call(forgot, { email })).data).toEqual({ sent: true });
-    }
+    expect((await browser.call(forgot, { email: COLLECTOR })).data).toEqual({ sent: true });
+    expect(lastMail().to).toBe(COLLECTOR);
+    const token = linkToken(lastMail().text);
+
+    expect((await browser.call(resetPassword, { token, password: "Newer-Pass9!" })).status).toBe(200);
+    expect((await browser.call(loginCollector, { email: COLLECTOR, password: COLLECTOR_PASSWORD })).status).toBe(401);
+    expect((await browser.call(loginCollector, { email: COLLECTOR, password: "Newer-Pass9!" })).status).toBe(200);
+  });
+
+  it.each([
+    ["short", "too short"],
+    ["alllowercase1!", "no uppercase"],
+    ["ALLUPPERCASE1!", "no lowercase"],
+    ["NoDigitsHere!", "no digit"],
+    ["NoSymbolHere1", "no symbol"],
+  ])("rejects a password that is %s (%s)", async (password) => {
+    const browser = await Browser.open();
+    await browser.call(forgot, { email: ADMIN });
+    const token = linkToken(lastMail().text);
+    expect((await browser.call(resetPassword, { token, password })).status).toBe(400);
+  });
+
+  it("says the same for an unknown address, and sends nothing", async () => {
+    const browser = await Browser.open();
+    expect((await browser.call(forgot, { email: "nobody@x.y" })).data).toEqual({ sent: true });
     expect(sendMail).not.toHaveBeenCalled();
   });
 
@@ -233,64 +271,7 @@ describe("admin password reset", () => {
     await browser.call(forgot, { email: ADMIN });
     const token = linkToken(lastMail().text);
     await db().collection("staff_resets").doc(sha256(token)).update({ expiresAt: Timestamp.fromMillis(0) });
-    expect((await browser.call(resetPassword, { token, password: "a-new-password" })).status).toBe(409);
-    expect((await browser.call(resetPassword, { token: "made-up", password: "a-new-password" })).status).toBe(404);
-  });
-});
-
-describe("collector PIN reset", () => {
-  const id = { id: String(COLLECTOR_ID) };
-  const wrong = (otp: string) => (otp === "100000" ? "100001" : "100000");
-
-  it("is for the super admin only", async () => {
-    const admin = await Browser.admin(ADMIN, "admin12345");
-    expect((await admin.call(sendCode, {}, id)).status).toBe(403);
-    expect((await (await Browser.open()).call(sendCode, {}, id)).status).toBe(401);
-  });
-
-  it("goes live only with both the phone code and the emailed PIN", async () => {
-    const office = await Browser.admin();
-    const { data } = await office.call(sendCode, {}, id);
-    expect(data.otp).toMatch(/^\d{6}$/);
-    const { text, to } = lastMail();
-    expect(to).toBe(COLLECTOR);
-    expect(text).not.toContain(data.otp);
-    const token = linkToken(text);
-    const pin = mailedPin(text);
-    const stored = (await storedBodies()).join();
-    expect(stored).toContain("PIN is: [hidden]");
-    expect(stored).not.toContain(token);
-
-    const phone = await Browser.open();
-    expect((await phone.call(confirmReset, { token, otp: wrong(data.otp), pin })).status).toBe(400);
-    expect((await phone.call(confirmReset, { token, otp: data.otp, pin })).status).toBe(200);
-    expect((await phone.call(loginCollector, { email: COLLECTOR, pin: "1234" })).status).toBe(401);
-    expect((await phone.call(loginCollector, { email: COLLECTOR, pin })).status).toBe(200);
-    expect((await storedBodies()).join()).not.toContain(`PIN is: ${pin}`);
-  });
-
-  it("stops after 5 wrong tries", async () => {
-    const office = await Browser.admin();
-    const { data } = await office.call(sendCode, {}, id);
-    const token = linkToken(lastMail().text);
-    const pin = mailedPin(lastMail().text);
-
-    const phone = await Browser.open();
-    for (let i = 0; i < 5; i++) await phone.call(confirmReset, { token, otp: wrong(data.otp), pin });
-    expect(await phone.call(confirmReset, { token, otp: data.otp, pin })).toMatchObject({ status: 409 });
-  });
-
-  it("resend keeps the phone code but replaces the link and PIN", async () => {
-    const office = await Browser.admin();
-    expect((await office.call(resendCode, {}, id)).status).toBe(409);
-    const { data } = await office.call(sendCode, {}, id);
-    const first = linkToken(lastMail().text);
-    await office.call(resendCode, {}, id);
-    const second = linkToken(lastMail().text);
-    const pin = mailedPin(lastMail().text);
-
-    const phone = await Browser.open();
-    expect((await phone.call(confirmReset, { token: first, otp: data.otp, pin })).status).toBe(404);
-    expect((await phone.call(confirmReset, { token: second, otp: data.otp, pin })).status).toBe(200);
+    expect((await browser.call(resetPassword, { token, password: "a-new-password-1A!" })).status).toBe(409);
+    expect((await browser.call(resetPassword, { token: "made-up", password: "a-new-password-1A!" })).status).toBe(404);
   });
 });

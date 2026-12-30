@@ -26,7 +26,7 @@ async function person(id: number, name: string, salary: number | null, marketId:
     id, staffCode: `BG-S-000${id}`, fullName: name, phone: `0803000000${id}`, email: `${name.toLowerCase()}@example.com`,
     role: id === OFFICE ? "super_admin" : id === ADMIN ? "admin" : "collector",
     marketId, dailyTarget: 0, monthlySalary: salary, status: "active",
-    passwordHash: null, pinHash: null, lastLoginAt: null, createdAt: stamp, deletedAt: null,
+    passwordHash: null, lastLoginAt: null, createdAt: stamp, deletedAt: null,
   });
 }
 

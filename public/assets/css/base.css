@@ -1491,3 +1491,33 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* The password strength meter, shared by every screen that sets a password (AdminLogin,
+   CollectorLogin, and the Settings staff-password field). The segment fill colour is the one
+   thing that changes with live data (how strong the password typed so far is), so it is the one
+   style set inline per docs/design_architecture.md §1a — everything else here is a class. */
+.zd-pwmeter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 16px;
+}
+.zd-pwmeter-bar {
+  display: flex;
+  gap: 4px;
+}
+.zd-pwmeter-seg {
+  height: 4px;
+  flex: 1 1 0;
+  border-radius: 999px;
+  background: #E5E9EF;
+}
+.zd-pwmeter-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.zd-pwmeter-missing {
+  font-size: 12px;
+  color: #64748B;
+  margin: 0;
+}

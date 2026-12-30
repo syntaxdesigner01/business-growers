@@ -36,6 +36,7 @@ function welcome(tx: Tx, customer: Customer, opened: Card[], actorId: number) {
 
 export interface NewCustomer {
   fullName: string;
+  nickname: string | null;
   phone: string;
   email: string | null;
   marketId: number | null;
@@ -65,6 +66,7 @@ export async function createCustomer(data: NewCustomer, actor: Actor) {
       id,
       code: code("C", await tx.next("customer_codes")),
       fullName: requiredText(data.fullName),
+      nickname: text(data.nickname, 80),
       phone: requiredText(phone, 20),
       email: text(data.email, 160)?.toLowerCase() ?? null,
       marketId: marketId!,
@@ -153,6 +155,7 @@ export async function updateCustomer(id: number, input: Readonly<Record<string, 
   const given = (key: string) => Object.hasOwn(input, key) && input[key] !== undefined && changed.push(key) > 0;
 
   if (given("full_name")) patch.fullName = requiredText(input.full_name);
+  if (given("nickname")) patch.nickname = text(input.nickname, 80);
   if (given("phone")) patch.phone = requiredText(normalisePhone(String(input.phone ?? "")), 20);
   if (given("email")) patch.email = text(input.email, 160);
   if (given("stall")) patch.stall = text(input.stall, 40);

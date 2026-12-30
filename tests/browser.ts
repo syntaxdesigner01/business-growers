@@ -73,12 +73,7 @@ export class Browser {
     const handler = kind === "collector" ? loginCollector : kind === "admin" ? loginAdmin : loginSuperAdmin;
     const browser = new Browser();
     await browser.send(session as Handler, "GET", "/api/session");
-    const result = await browser.send(
-      handler as Handler,
-      "POST",
-      "/api/login",
-      kind === "collector" ? { email, pin: secret } : { email, password: secret },
-    );
+    const result = await browser.send(handler as Handler, "POST", "/api/login", { email, password: secret });
     expect(result.status, `${email} at the ${kind} door`).toBe(200);
     return browser;
   }

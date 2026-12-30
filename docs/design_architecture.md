@@ -292,7 +292,7 @@ header keeps no shadow and no underline, as the client asked.
 | Main | `/` | Landing: hero, who can save, savings calculator, how it works, markets, FAQ, contact |
 | About / Contact / Privacy | `/about` `/contact` `/privacy` | Public pages |
 | AdminLogin | `/staff/login` | Office sign-in (email + password), with a link across to the collector page |
-| CollectorLogin | `/collector/login` | Collector sign-in (phone + PIN) |
+| CollectorLogin | `/collector/login` | Collector sign-in (email + password) |
 | Admin | `/admin` | Admin & super admin console (~2,300 lines, desktop only) |
 | Collector | `/collector` | Collector app: phone shell with a bottom tab bar, desk layout with a sidebar at 900px (offline-first) |
 

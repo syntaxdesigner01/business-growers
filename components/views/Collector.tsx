@@ -16,6 +16,7 @@ class Component extends DCLogic {
  }
 
  componentDidMount() {
+ ZD.pwa.registerServiceWorker();
  this.reload();
  // The round carries on with no network: postings queue on the device and sync later.
  this.onOnline = () => { this.setState({ offline: false }); this.flush(); };

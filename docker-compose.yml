@@ -19,3 +19,18 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+
+  # A fake mail server for local dev: nothing ever leaves this machine. Point MAIL_HOST at it
+  # in .env.local (see .env.example) and every email the app sends lands here instead of a real
+  # inbox — open http://localhost:8025 to read them. Swap this for Zoho or any real SMTP
+  # provider later by changing only the MAIL_* values; the app code never knows the difference.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025" # web UI — open this in a browser
+      - "127.0.0.1:1025:1025" # SMTP — what MAIL_HOST/MAIL_PORT point at
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8025/livez"]
+      interval: 5s
+      timeout: 5s
+      retries: 30

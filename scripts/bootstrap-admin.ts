@@ -145,7 +145,6 @@ const result = await db.runTransaction(async (tx) => {
 
       status: "active", // sign-in turns away pending and suspended accounts
       passwordHash,
-      pinHash: null,
       lastLoginAt: null,
       createdAt: now(),
       deletedAt: null,

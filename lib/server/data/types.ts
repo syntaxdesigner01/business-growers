@@ -22,6 +22,13 @@ export type Channel = "collector" | "office" | "transfer";
 export type MessageChannel = "sms" | "whatsapp" | "in_app";
 export type LoanKind = "micro_credit" | "business_goal";
 
+/**
+ * How a loan is paid back — the owner's own rule from the call: a weekly repayment is priced at
+ * one rate, a monthly one at another. This is independent of `LoanKind`, which still only
+ * decides what the KYC form asks for.
+ */
+export type RepaymentFrequency = "weekly" | "monthly";
+
 /** markets/{id} */
 export interface Market {
   id: number;
@@ -48,8 +55,7 @@ export interface Staff {
    */
   monthlySalary: number | null;
   status: StaffStatus;
-  passwordHash: string | null; // admins
-  pinHash: string | null; // collectors
+  passwordHash: string | null; // every role signs in with a password, set by the staff member
   lastLoginAt: string | null;
   createdAt: string;
   deletedAt: string | null;
@@ -63,6 +69,8 @@ export interface Customer {
   id: number;
   code: string;
   fullName: string;
+  /** What collectors actually call them — "Mama Nkechi", "Wanyoba" — dealing with local people. */
+  nickname: string | null;
   phone: string;
   email: string | null;
   marketId: number;
@@ -199,6 +207,7 @@ export interface Loan {
   kind: LoanKind;
   customerId: number;
   amount: number;
+  repaymentFrequency: RepaymentFrequency;
   /** The rate in force when the loan was created. A running loan is never re-priced. */
   interestRate: number;
   termMonths: number;

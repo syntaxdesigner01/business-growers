@@ -3,17 +3,18 @@
 // from rolling, one that has already rolled, a saver holding three at once, money waiting on
 // approval and a reversal on the record.
 //
-// The staff password and PIN hashes are the ones the README documents, kept here so the
-// documented sign-ins keep working. Everything else is made up here.
+// The staff password hashes are the ones the README documents, kept here so the documented
+// sign-ins keep working. Everything else is made up here.
 import type { Firestore } from "firebase-admin/firestore";
 
 const CYCLE_DAYS = 31;
 const MIN_DAILY = 200;
 
-// bcrypt of "super12345", "admin12345" and PIN "1234" — see README.md.
+// bcrypt of "super12345", "admin12345" and "Collect0r!" — see README.md. Every role signs in
+// with a password now; a collector's is no shorter or simpler than anyone else's.
 const SUPER_HASH = "$2y$12$eNf4LTGqR86CwrlP9V0YAOKEsWPJ/UoNLElNnTCRW1x/5v7KRCKv6";
 const ADMIN_HASH = "$2y$12$Oe/6lza7D3RiY1FWGD5NsutbUYWbLt2tEh/cKpo9zxbUKbr3cXW2O";
-const PIN_HASH = "$2y$12$VPY.pY3ksrxCgTmuImLwuOBCEGyZr6rHXLTM4UjHFjF2FAm40IB2u";
+const COLLECTOR_HASH = "$2b$12$0NI9kMnCLnOXwG/DRnMf5uc8zBS5kegfP.me13aIRWmfvJOkf7xiG";
 
 const lagosToday = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
 const at = (date: string, time = "09:15:00") => `${date} ${time}`;
@@ -187,8 +188,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       dailyTarget: person.target,
       monthlySalary: person.salary,
       status: "active",
-      passwordHash: person.role === "collector" ? null : person.id === 1 ? SUPER_HASH : ADMIN_HASH,
-      pinHash: person.role === "collector" ? PIN_HASH : null,
+      passwordHash: person.role === "collector" ? COLLECTOR_HASH : person.id === 1 ? SUPER_HASH : ADMIN_HASH,
       lastLoginAt: null,
       createdAt: stamp,
       deletedAt: null,
@@ -405,8 +405,8 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   // ---- loans ----
   const REPAID = 26_000; // the one repayment recorded against the running loan below
   const loans = [
-    { id: 1, kind: "micro_credit", customer: 2, amount: 150_000, rate: 4, term: 6, status: "active" },
-    { id: 2, kind: "business_goal", customer: 8, amount: 400_000, rate: 50, term: 12, status: "pending" },
+    { id: 1, kind: "micro_credit", freq: "weekly", customer: 2, amount: 150_000, rate: 6, term: 6, status: "active" },
+    { id: 2, kind: "business_goal", freq: "monthly", customer: 8, amount: 400_000, rate: 8, term: 12, status: "pending" },
   ];
   for (const l of loans) {
     put("loans", l.id, {
@@ -415,6 +415,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       kind: l.kind,
       customerId: l.customer,
       amount: l.amount,
+      repaymentFrequency: l.freq,
       interestRate: l.rate,
       termMonths: l.term,
       purpose: l.kind === "micro_credit" ? "More stock before the festive season" : null,
@@ -550,8 +551,8 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   put("settings", "min_daily_amount", { value: String(MIN_DAILY) });
   put("settings", "commission_days_per_cycle", { value: "1" });
   put("settings", "withdrawal_notice_days", { value: "2" });
-  put("settings", "micro_credit_rate", { value: "4" });
-  put("settings", "business_goal_rate", { value: "50" });
+  put("settings", "weekly_rate", { value: "6" });
+  put("settings", "monthly_rate", { value: "8" });
   put("settings", "sms_unit_cost", { value: "4" });
   put("settings", "office_address", { value: "[Office address]" });
   put("settings", "office_email", { value: "[email address]" });

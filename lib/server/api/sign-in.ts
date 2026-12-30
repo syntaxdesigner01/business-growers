@@ -9,7 +9,7 @@ import { publicRoute } from "./route";
 export function signInRoute(kind: SignInKind) {
   return publicRoute(async ({ request, input }) => {
     const email = input.required("email");
-    const secret = input.required(kind === "collector" ? "pin" : "password");
+    const secret = input.required("password");
     const { staff, token } = await signIn(kind, email, secret);
 
     // Whatever session this browser had before is finished.

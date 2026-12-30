@@ -1,7 +1,7 @@
 import { publicRoute } from "@/lib/server/api/route";
-import { forgotAdminPassword } from "@/lib/server/services/reset";
+import { forgotPassword } from "@/lib/server/services/reset";
 
 export const POST = publicRoute(async ({ input }) => {
-  await forgotAdminPassword(input.required("email"));
+  await forgotPassword(input.required("email"));
   return { sent: true };
 });

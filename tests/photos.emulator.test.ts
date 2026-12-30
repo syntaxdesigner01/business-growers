@@ -67,7 +67,7 @@ beforeAll(async () => {
   await seed(db());
   office = await Browser.signIn("superadmin@businessgrowers.local", "super12345");
   admin = await Browser.signIn("admin@businessgrowers.local", "admin12345", "admin");
-  agent = await Browser.signIn("ifunanya@businessgrowers.local", "1234", true);
+  agent = await Browser.signIn("ifunanya@businessgrowers.local", "Collect0r!", true);
 });
 
 beforeEach(() => {
@@ -125,7 +125,7 @@ describe("uploading", () => {
   });
 
   it("works for a new staff member too, and cleans up if they cannot be created", async () => {
-    const person = { full_name: "Ada New", phone: "08031112222", email: "ada.new@x.test", role: "admin", password: "a-long-password" };
+    const person = { full_name: "Ada New", phone: "08031112222", email: "ada.new@x.test", role: "admin", password: "A-Long-Password9!" };
     const made = await office.post("/staff", form(person, { bytes: PNG, name: "p.png", type: "image/png" }));
     expect(made.status).toBe(201);
     expect(cloud.uploads[0].options.folder).toBe("business-growers/staff");

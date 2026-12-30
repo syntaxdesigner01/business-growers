@@ -11,7 +11,7 @@ vi.mock("@/lib/server/mail/defer", () => ({ defer: (task: () => Promise<void>) =
 
 const SUPER = { email: "superadmin@businessgrowers.local", password: "super12345" };
 const ADMIN = { email: "admin@businessgrowers.local", password: "admin12345" };
-const COLLECTOR = { email: "ifunanya@businessgrowers.local", pin: "1234" };
+const COLLECTOR = { email: "ifunanya@businessgrowers.local", password: "Collect0r!" };
 
 /** Knocks on one door with one set of details, so every combination can be tried. */
 async function knock(door: "super_admin" | "admin" | "collector", body: Record<string, string>) {
@@ -59,20 +59,20 @@ describe("the wrong door", () => {
     expect(result.error).toContain("/staff/login");
   });
 
-  it("will not take a collector's PIN as a password", async () => {
+  it("sends a collector's right password, offered at the office door, back to its own", async () => {
     for (const door of ["super_admin", "admin"] as const) {
-      const result = await knock(door, { email: COLLECTOR.email, password: COLLECTOR.pin });
-      // An office door asks for a password and a collector has none, so the right PIN at the
-      // wrong door is just a failed sign-in — not a 403 that confirms the account exists, and
-      // certainly not a way to offer a four-character secret where a password belongs.
-      expect(result.status, door).toBe(401);
-      expect(result.error).not.toContain("/collector/login");
+      const result = await knock(door, { email: COLLECTOR.email, password: COLLECTOR.password });
+      // Everyone shares one password field now, so the right password proves the account —
+      // which is exactly what earns the real door in the reply, never a plain 401.
+      expect(result.status, door).toBe(403);
+      expect(result.error).toContain("/collector/login");
     }
   });
 
-  it("turns office staff away from the collector door", async () => {
-    const result = await knock("collector", { email: ADMIN.email, pin: "1234" });
-    expect(result.status).toBe(401);
+  it("sends office staff's right password, offered at the collector door, back to its own", async () => {
+    const result = await knock("collector", { email: ADMIN.email, password: ADMIN.password });
+    expect(result.status).toBe(403);
+    expect(result.error).toContain("/staff/login");
   });
 });
 
@@ -106,7 +106,7 @@ describe("signing out", () => {
       const out = await browser.signOut();
       expect(out.data.redirect, who.email).toBe(door);
     }
-    const agent = await Browser.signIn(COLLECTOR.email, COLLECTOR.pin, true);
+    const agent = await Browser.signIn(COLLECTOR.email, COLLECTOR.password, true);
     expect((await agent.signOut()).data.redirect).toBe("/collector/login");
   });
 });

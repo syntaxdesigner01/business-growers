@@ -1,8 +1,8 @@
 import "server-only";
 import { HttpError } from "../api/errors";
-import { businessGoalRate, microCreditRate, STATES } from "../config";
+import { monthlyRate, STATES, weeklyRate } from "../config";
 import * as refs from "../data/refs";
-import type { KycRecord, Loan, LoanKind } from "../data/types";
+import type { KycRecord, Loan, LoanKind, RepaymentFrequency } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
 import { reference } from "../ids";
 import { flat } from "../interest";
@@ -10,14 +10,17 @@ import { isDate, now } from "../time";
 import { isId, mustExist, requiredText, text, whole } from "../validate";
 
 // Credit: the two ways money goes out to a member.
-//  - Micro credit: a loan to a saver, 4% flat over the agreed period.
-//  - Business goal: the co-op buys the commodity and the member repays it at 50%.
-// The rate is never typed into the form. It comes from settings, and is copied onto the loan
-// when it is created, so changing the setting never re-prices a loan that is already running.
+//  - Micro credit: a loan to a saver.
+//  - Business goal: the co-op buys the commodity and the member repays it.
+// Either kind is priced by how it is repaid, not by which kind it is: a weekly repayment is 6%
+// flat, a monthly one is 8%. The rate is never typed into the form. It comes from settings, and
+// is copied onto the loan when it is created, so changing the setting never re-prices a loan
+// that is already running.
 
 const { byId } = refs;
 
 const KYC_TEXT = {
+  how_heard: 160,
   home_address: 255,
   state_of_residence: 60,
   next_of_kin_name: 120,
@@ -37,6 +40,7 @@ const GENDERS = ["female", "male"];
 
 const blankKyc = (loanId: number): KycRecord => ({
   loan_id: loanId,
+  how_heard: null,
   date_of_birth: null,
   gender: null,
   home_address: null,
@@ -105,8 +109,17 @@ function kindOf(value: unknown): LoanKind {
   return kind as LoanKind;
 }
 
+/** Which of the two this is. Anything else is not a way this co-op repays a loan. */
+function frequencyOf(value: unknown): RepaymentFrequency {
+  const frequency = String(value ?? "");
+  if (frequency !== "weekly" && frequency !== "monthly") {
+    throw HttpError.badRequest("Choose weekly or monthly repayment.");
+  }
+  return frequency;
+}
+
 /** The rate in force today. Read before the transaction: settings are not part of it. */
-const rateFor = (kind: LoanKind) => (kind === "business_goal" ? businessGoalRate() : microCreditRate());
+const rateFor = (frequency: RepaymentFrequency) => (frequency === "monthly" ? monthlyRate() : weeklyRate());
 
 /** A loan goes to one active saver. */
 async function checkBorrower(tx: Tx, customerId: number) {
@@ -118,6 +131,7 @@ async function checkBorrower(tx: Tx, customerId: number) {
 
 export interface NewLoan {
   kind: unknown;
+  repaymentFrequency: unknown;
   customerId: number;
   amount: number;
   termMonths: number;
@@ -132,7 +146,8 @@ export async function createLoan(data: NewLoan, actorId: number) {
   const kyc = readKyc(data.kyc);
   if (data.termMonths > 255) throw HttpError.badRequest("That term is too long.");
   const kind = kindOf(data.kind);
-  const rate = await rateFor(kind);
+  const repaymentFrequency = frequencyOf(data.repaymentFrequency);
+  const rate = await rateFor(repaymentFrequency);
 
   return transaction(async (tx) => {
     const borrower = await checkBorrower(tx, data.customerId);
@@ -145,6 +160,7 @@ export async function createLoan(data: NewLoan, actorId: number) {
       kind,
       customerId: data.customerId,
       amount: data.amount,
+      repaymentFrequency,
       interestRate: rate,
       termMonths: data.termMonths,
       purpose: text(data.purpose),
@@ -164,6 +180,7 @@ export async function createLoan(data: NewLoan, actorId: number) {
     tx.audit(actorId, "loan.create", `loan:${id}`, {
       reference: ref,
       kind,
+      repaymentFrequency,
       borrower: requiredText(borrower),
       amount: data.amount,
       rate,

@@ -45,8 +45,8 @@ const SETTINGS: Record<string, string> = {
   min_daily_amount: "200",
   commission_days_per_cycle: "1",
   withdrawal_notice_days: "2",
-  micro_credit_rate: "4",
-  business_goal_rate: "50",
+  weekly_rate: "6",
+  monthly_rate: "8",
   sms_unit_cost: "4",
   // Placeholders on purpose: the real ones are the co-op's to fill in.
   office_address: "[Office address]",
