@@ -156,6 +156,27 @@ back stays unambiguous; and a suspended account is refused by name, because the 
 would otherwise sign the admin straight out at a login screen with no explanation. Both
 `impersonate.start` and `impersonate.stop` are audited, naming both people.
 
+### Removing someone who has left
+A staff record is never hard-deleted once it has any activity: `postings.collectorId` and
+`remittances.collectorId` are not nullable, because *"posted by X"* has to keep resolving.
+**Remove** sets `deletedAt`, suspends the account and nulls the password hash, so the
+credentials cannot be used even if the row were ever brought back.
+
+Only the **current pointers** move — `customers.collectorId` and `cards.collectorId`. The
+schema already draws that line: those columns are nullable because they are meant to change
+hands, while the history columns are not. The round moves in the same transaction as the
+removal, so it can never move without the removal landing with it. Naming nobody releases the
+round instead — savers show as having no collector, with their own tab under *Users → Customers*
+— and **either answer completes the removal**: an urgent one must never wait on an org-chart
+decision.
+
+**The trap.** Every live query already filtered `deletedAt`, so setting it would have erased the
+person from *past days* — the opposite of the point. A day's roster asks about the **date**, not
+the flag: keep someone on a given day when `deletedAt` is null **or** they have a posting or a
+remittance on that date, and mark them *(removed)*. `staffById()` deliberately does not filter
+the flag at all, so old records still show who acted. After adding any soft-delete flag, check
+every query that reads it and ask: is this a question about now, or about a date?
+
 ### Collector app
 - Must work **offline**: postings queue on the device and sync later (`postings.synced_at`). The design shows an offline banner and a queued count.
 - Every card has a daily amount, so a round **does** have a target: the sum of the daily

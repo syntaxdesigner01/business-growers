@@ -593,8 +593,13 @@ class Component extends DCLogic {
         pause: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/status', { status: 'paused' }), c.name + ' is paused.'),
         activate: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/status', { status: 'active' }), c.name + ' is active again.') };
     });
-    const ctabs = [['all', 'All'], ['active', 'Active'], ['verification', 'Needs verification'], ['dormant', 'Dormant']];
-    const shownC = custs.filter((c) => s.custTab === 'all' || c.key === s.custTab);
+    // Savers released when a collector was removed and nobody was named yet. The tab only
+    // appears when there are some, so "decide later" has somewhere to happen and does not
+    // leave a permanently empty filter behind once it has.
+    const looseC = custs.filter((c) => c.col === 'Not assigned');
+    const ctabs = [['all', 'All'], ['active', 'Active'], ['verification', 'Needs verification'], ['dormant', 'Dormant']]
+      .concat(looseC.length > 0 ? [['loose', 'No collector']] : []);
+    const shownC = custs.filter((c) => s.custTab === 'all' || (s.custTab === 'loose' ? c.col === 'Not assigned' : c.key === s.custTab));
     const sel = s.sel == null ? null : (custs.find((c) => c.i === s.sel) || null);
 
     // ---- withdrawals (GET /api/withdrawals).
@@ -712,6 +717,7 @@ class Component extends DCLogic {
         got: perf ? ng(perf.collected) : '', exp: perf ? ng(perf.target) : '',
         pct: Math.round(share * 100) + '%', bar: share > 0.8 ? '#E3B93C' : (share > 0.5 ? '#F2B233' : '#E2533B'),
         savers: String(x.savers), posts, noPosts: posts.length === 0,
+        postCount: lAll.filter((r) => r.col === x.name).length,
         rowBg: s.staffSel === i ? '#FAF7EE' : 'transparent', op: susp ? '0.6' : '1',
         avBg: susp ? '#FFF4E5' : '#FBF3D9', avFg: susp ? '#C2410C' : '#9A7410',
         openLabel: 'Open ' + x.name + '\u2019s details',
@@ -1801,7 +1807,7 @@ class Component extends DCLogic {
         this.setState({ stEditing: false, stDraft: null });
         this.act('staff' + stSel.id, () => ZD.patch('/api/staff/' + stSel.id, body), 'Saved changes to ' + stDraft.name + '.');
       },
-      staffAskDel: () => this.setState({ stConfirm: true }), staffCancelDel: () => this.setState({ stConfirm: false }),
+      staffAskDel: () => this.setState({ stConfirm: true, stDelTo: null }), staffCancelDel: () => this.setState({ stConfirm: false }),
       // Every role resets the same way now: the office types a new password for them, or the
       // person uses the self-service "Forgot password?" link on their own sign-in page.
       staffSendCode: () => {
@@ -1811,11 +1817,34 @@ class Component extends DCLogic {
         this.act('staff' + stSel.id, () => ZD.post('/api/staff/' + stSel.id + '/credential', { secret: secret }), 'Password reset for ' + stSel.name + '.');
       },
       staffSendCodeLabel: 'Reset password',
-      // A staff row is soft-deleted, so their postings keep a name against them.
+      // Removing someone who has left. The account goes out of the system; their postings,
+      // remittances and day totals stay exactly as they are, under their name.
+      staffDelName: stSel ? stSel.name : '',
+      staffDelPosition: stSel
+        ? stSel.name + ' holds ' + stSel.savers + (stSel.savers === '1' ? ' saver' : ' savers')
+          + ', with ' + stSel.postCount + (stSel.postCount === 1 ? ' posting' : ' postings') + ' on record. '
+          + 'Removing them takes the account out of the system \u2014 they cannot sign in and will not '
+          + 'appear anywhere you pick a collector.'
+        : '',
+      // One question, and Decide later comes first: an urgent removal must never be held up
+      // by an org-chart decision.
+      staffDelTo: s.stDelTo ?? null,
+      staffDelOptions: [{ id: null, label: 'Decide later' }].concat(
+        (s.api.staff || [])
+          .filter((x) => x.role === 'collector' && x.status === 'active' && (!stSel || x.id !== stSel.id))
+          .map((x) => ({ id: x.id, label: x.name })))
+        .map((o) => ({ label: o.label, ...segBtn((s.stDelTo ?? null) === o.id), pick: () => this.setState({ stDelTo: o.id }) })),
+      staffDelNote: (s.stDelTo ?? null) === null
+        ? "Leave this on \u2018Decide later\u2019 and their savers show as having no collector, ready to assign from Users \u2192 Customers."
+        : 'Their savers and accounts move across as soon as you confirm.',
+      staffDelKeep: 'Their postings, remittances and day totals stay exactly as they are, under their name.',
       staffDoDel: () => {
         if (!stSel) return;
-        this.setState({ staffSel: null, stConfirm: false });
-        this.act('staff' + stSel.id, () => ZD.del('/api/staff/' + stSel.id), stSel.name + ' was removed.');
+        const to = s.stDelTo ?? null;
+        this.setState({ staffSel: null, stConfirm: false, stDelTo: null });
+        this.act('staff' + stSel.id, () => ZD.post('/api/staff/' + stSel.id + '/offboard', { to }),
+          stSel.name + ' was removed.'
+          + (to === null ? ' Their savers are waiting to be assigned.' : ' Their savers moved across.'));
       },
       staffToastOn: !!(s.toast || s.stToast), staffToast: s.toast || s.stToast, staffCanUndo: false,
       staffCloseToast: () => this.setState({ stToast: '', toast: '' }), staffUndo: null,
@@ -2355,7 +2384,7 @@ class Component extends DCLogic {
       collectors, recent,
       remits: (s.api.remittances || []).slice(0, 4).map((r) => ({ name: r.collector, date: ZD.date(r.round_date), amt: ng(r.handed_in) })),
       alerts: [['New device sign-in', 'Collector NiceZ Brad · 2h ago'], ['New device sign-in', 'Admin account · yesterday'], ['3 failed sign-in attempts', 'Agent BG-COL-0107 · yesterday']].map(([title, sub]) => ({ title, sub })),
-      custTabs: ctabs.map(([k, label]) => ({ label, count: String(k === 'all' ? custs.length : custs.filter((c) => c.key === k).length), on: s.custTab === k, off: s.custTab !== k, pick: () => this.setState({ custTab: k, sel: null }) })),
+      custTabs: ctabs.map(([k, label]) => ({ label, count: String(k === 'all' ? custs.length : k === 'loose' ? looseC.length : custs.filter((c) => c.key === k).length), on: s.custTab === k, off: s.custTab !== k, pick: () => this.setState({ custTab: k, sel: null }) })),
       customers: shownC.map((c) => ({ ...c, rowBg: s.sel === c.i ? '#FAF7EE' : 'transparent', open: () => this.setState({ sel: c.i }),
         ...rowMenu('cust' + c.id, c.name, [
           c.isPending ? ['Approve', {}, 'g', 'check', c.verify] : null,
@@ -3296,11 +3325,15 @@ export default createView(Component, (v) => (
 {`${S(v.staffSel?.suspendLabel)}`}</button>
 {" "}
 <button className="zd-h42fb1ee" type="button" onClick={E(v.staffAskDel)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
-{"Delete"}</button></div>
+{"Remove"}</button></div>
 {" "}
-{T(v.staffConfirming) ? (<><div className="zd-he1c2a79" role="alertdialog" aria-label="Confirm delete"><span className="zd-h195ef1b">{`Delete ${S(v.staffSel?.name)}? This permanently removes their account and sign-in — it cannot be undone, and the phone/email becomes free to use again. If you just need them locked out, suspend the account instead.`}</span>
+{T(v.staffConfirming) ? (<><div className="zd-he1c2a79" role="alertdialog" aria-label="Confirm removal"><span className="zd-h195ef1b">{`${S(v.staffDelPosition)}`}</span>
+<span className="zd-label-bold">{"Who takes their savers?"}</span>
+<div className="zd-off-chips" role="group" aria-label="Who takes their savers">{L(v.staffDelOptions).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; min-height: 38px; border-radius: 999px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div>
+<span className="zd-label-sm">{`${S(v.staffDelNote)}`}</span>
+<span className="zd-off-keep">{`${S(v.staffDelKeep)}`}</span>
 <span className="zd-hebb743c"><button className="zd-h804f697" type="button" onClick={E(v.staffCancelDel)}>{"Cancel"}</button>
-<button className="zd-hbb4fefb" type="button" onClick={E(v.staffDoDel)}>{"Delete"}</button></span></div></>) : null}</div></>) : null}
+<button className="zd-hbb4fefb" type="button" onClick={E(v.staffDoDel)}>{`Remove ${S(v.staffDelName)}`}</button></span></div></>) : null}</div></>) : null}
 {" "}
 {T(v.staffEditing) ? (<><div className="zd-hbb54950"><span className="zd-h2031001">{"Edit staff details"}</span>
 {" "}

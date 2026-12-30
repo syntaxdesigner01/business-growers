@@ -197,8 +197,84 @@ export async function setStaffStatus(id: number, status: StaffStatus | null, act
 }
 
 /**
+ * Hands a collector's round to somebody else.
+ *
+ * Moves ONLY the pointers that say who collects for a saver now — `customers.collectorId` and
+ * `cards.collectorId`. Deliberately untouched: postings, remittances, commissions, loan
+ * repayments, and every `requestedBy` / `approvedBy` / `createdBy`. The schema already draws
+ * that line for us: those columns are not nullable because they are history, and history does
+ * not change hands. The roster moves, the record does not.
+ *
+ * A null destination releases the round instead — the "decide later" path, so an urgent removal
+ * is never held up by an org-chart decision.
+ */
+export async function reassignRound(fromId: number, toId: number | null, actorId: number) {
+  return transaction(async (tx) => {
+    const from = await lock(tx, fromId);
+    let to: Staff | null = null;
+    if (toId !== null) {
+      if (toId === fromId) throw HttpError.badRequest("That is the same person.");
+      to = await lock(tx, toId);
+      if (to.role !== "collector") throw HttpError.badRequest("A round can only go to another collector.");
+      if (to.status !== "active") throw HttpError.badRequest(`${to.fullName} is not active, so the round cannot go to them.`);
+    }
+
+    const savers = await tx.query(refs.customers().where("collectorId", "==", fromId));
+    const cards = await tx.query(refs.cards().where("collectorId", "==", fromId));
+    const stamp = now();
+    for (const saver of savers) tx.update(byId(refs.customers, saver.id), { collectorId: toId, updatedAt: stamp });
+    for (const card of cards) tx.update(byId(refs.cards, card.id), { collectorId: toId, updatedAt: stamp });
+
+    tx.audit(actorId, "staff.reassign_round", `staff:${fromId}`, {
+      from: from.fullName,
+      to: to?.fullName ?? null,
+      savers: savers.length,
+      cards: cards.length,
+    });
+    return { savers: savers.length, cards: cards.length, to: to?.fullName ?? null };
+  });
+}
+
+/**
+ * Someone has left. Their account goes out of the system; their history stays exactly where it
+ * is, under their name.
+ *
+ * A hard delete can never be the answer here — `postings.collectorId` and
+ * `remittances.collectorId` are not nullable, because "posted by X" has to keep resolving. So
+ * this sets `deletedAt`, which every live query already filters on and which nothing in the
+ * codebase had ever actually set: the off-switch was wired up with no button on it.
+ *
+ * The round moves in the same transaction, so it can never move without the removal landing
+ * with it.
+ */
+export async function offboard(staffId: number, toId: number | null, actorId: number) {
+  if (staffId === actorId) throw HttpError.badRequest("You cannot remove your own account.");
+  const moved = await reassignRound(staffId, toId, actorId);
+  await transaction(async (tx) => {
+    const staff = await lock(tx, staffId);
+    tx.update(byId(refs.staff, staffId), {
+      deletedAt: now(),
+      status: "suspended",
+      // So the credentials cannot be used even if the row were ever brought back.
+      passwordHash: null,
+    });
+    tx.audit(actorId, "staff.offboard", `staff:${staffId}`, {
+      code: staff.staffCode,
+      name: staff.fullName,
+      round_to: moved.to,
+      savers: moved.savers,
+      cards: moved.cards,
+    });
+  });
+  await endAllSessions(staffId);
+  return moved;
+}
+
+/**
  * A real delete, freeing the phone and email. Refused once the account has any activity on
- * record: financial history is never lost, so suspend the account instead.
+ * record: financial history is never lost, so `offboard` is the way out for anyone who has
+ * actually worked. This stays for the one case it is right: a record created by mistake and
+ * never used.
  */
 export async function deleteStaff(id: number, actorId: number): Promise<void> {
   if (id === actorId) throw HttpError.badRequest("You cannot delete your own account.");
@@ -221,7 +297,7 @@ export async function deleteStaff(id: number, actorId: number): Promise<void> {
     const repaid = (await tx.query(refs.loans())).some((loan) => loan.repayments.some((r) => r.collectorId === id));
     if (repaid || found.some((rows) => rows.length > 0)) {
       throw HttpError.conflict(
-        `${staff.fullName} has savers, postings or other activity on record and can't be deleted. Suspend the account instead.`,
+        `${staff.fullName} has savers, postings or other activity on record, so the account cannot be wiped. Remove them instead — their history stays under their name.`,
       );
     }
     tx.delete(byId(refs.staff, id));

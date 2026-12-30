@@ -366,6 +366,43 @@ journey("a saver a collector sent in waits for the office, then is onboarded", a
   await office.context.close();
 });
 
+journey("someone who has left is removed, and their history stays put", async () => {
+  const { page, noise, context, allow } = await signIn("super");
+  allow("POST /api/staff/*"); // the own-account refusal
+
+  // A collector hired and worked, so there is something to preserve.
+  const made = await post(page, "/api/staff", {
+    full_name: "E2E Leaver", phone: "0807" + String(Date.now()).slice(-7),
+    email: `leaver.${Date.now()}@example.com`, role: "collector", market_id: 1, daily_target: 1000,
+  });
+  if (!ok(made.ok, "a collector is hired", made.e)) { await context.close(); return; }
+  const id = made.d.id;
+
+  const saver = await post(page, "/api/customers", {
+    full_name: "E2E Leaver Saver", phone: "0808" + String(Date.now()).slice(-7),
+    market_id: 1, collector_id: id,
+  });
+  ok(saver.ok, "and picks up a saver", saver.e);
+
+  const removed = await post(page, `/api/staff/${id}/offboard`, { to: null });
+  ok(removed.ok && removed.d.removed === true, "removing them completes", removed.e);
+  ok(removed.ok && removed.d.savers >= 1, "and releases their savers", String(removed.d?.savers));
+
+  // Either answer completes it, and the saver is now waiting to be assigned.
+  const loose = await get(page, `/api/customers/${saver.d.id}`);
+  ok(loose.ok && loose.d.collector_id === null, "the saver shows as having no collector",
+    String(loose.d?.collector_id));
+
+  // Off the roster, and off every picker built from it.
+  const roster = await get(page, "/api/staff?role=collector");
+  ok(roster.ok && !roster.d.staff.some((x) => x.id === id), "they are off the roster");
+
+  const own = await post(page, "/api/staff/1/offboard", { to: null });
+  ok(!own.ok, "and nobody can remove their own account", own.e);
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
 // ─────────────────────────────────────────────────────── 4. the card
 journey("a card runs its 31 boxes, keeps one day and rolls", async () => {
   const { page, noise, context, allow } = await signIn("super");
