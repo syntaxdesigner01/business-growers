@@ -87,6 +87,13 @@ approve it straight away, and a **super admin may waive the notice** and have it
 **made**, so the figure the saver is quoted is the figure they are paid; declining a request
 puts it back.
 
+A request is raised either by the office (*Transactions → Withdrawals → New request*) or by a
+**collector**, from the saver's card in the collector app — the saver asks at the stall, so the
+ask is taken where it happens. A collector raising one changes nothing about who decides: it
+lands `pending` like any other, the office approves it, and only then can it be paid. A
+collector is held to the savers on their own round, and needs `request_withdrawals` in the
+roles matrix. Who asked is shown on the office's list.
+
 ### New savers from collectors
 A collector cannot activate a saver. *Add saver* in the collector app sends a **request**.
 The saver shows as `pending` until an admin verifies it in *Users → Onboarding / Needs
@@ -100,6 +107,9 @@ can, from *Users → Onboarding* or *Users → Cards*, where the daily amount is
   and savers seen today against it. A saver who has not paid is not "behind" — they simply
   have not filled a box — so never word it that way on screen.
 - *Hand in cash* creates a remittance for the round. The office confirms it, or marks it *short* or *disputed*.
+- *Ask for a payout* on a saver's card sends a **withdrawal request** to the office. It is never
+  queued on the device — money leaving the co-op has to be seen by the office — and it is only a
+  request: see §Withdrawals. Once approved and the notice is up, it appears under *To deliver*.
 
 ### Loans
 - Only existing savers can apply, for **micro credit** or **business goal**. The rate comes

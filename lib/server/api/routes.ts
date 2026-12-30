@@ -410,13 +410,20 @@ const routes = [
       owed_to_savers: await money.owedToSavers(store),
     };
   })),
-  post("/withdrawals", admin(async ({ input, actor }) => created(await withdrawals.requestWithdrawal({
-    cardId: input.requiredInt("card_id", 1),
-    amount: input.requiredInt("amount", 1),
-    method: input.oneOf("method", ["cash", "transfer"]) ?? "cash",
-    bankName: input.string("bank_name"),
-    bankAccountNo: input.string("account_no"),
-  }, actor.id)))),
+  // The office raises a request, and so may a collector for a saver on their own round — the
+  // saver asks at the stall. Either way it only ever lands as pending: the office approves and pays.
+  post("/withdrawals", staffRoute({ roles: [...ADMIN, "collector"] }, async ({ input, actor }) => {
+    if (actor.role === "collector") {
+      await requirePermission(actor, "request_withdrawals", "Your role cannot request withdrawals.");
+    }
+    return created(await withdrawals.requestWithdrawal({
+      cardId: input.requiredInt("card_id", 1),
+      amount: input.requiredInt("amount", 1),
+      method: input.oneOf("method", ["cash", "transfer"]) ?? "cash",
+      bankName: input.string("bank_name"),
+      bankAccountNo: input.string("account_no"),
+    }, actor.id, actor.role === "collector" ? actor.id : undefined));
+  })),
   ...(["approve", "decline", "pay", "reopen"] as const).map((action) =>
     // Deciding a payout is gated by the roles matrix, not just by being an admin.
     post(`/withdrawals/:id/${action}`, staffRoute({ roles: ADMIN, permission: "approve_withdrawals" },

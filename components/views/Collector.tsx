@@ -10,7 +10,7 @@ import "@/lib/client/zd-charts";
 class Component extends DCLogic {
  constructor(props) {
  super(props);
- this.state = { tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
+ this.state = { tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, wdr: { sid: null, aid: null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
  api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [] } },
  queued: [], error: '', busy: false };
  }
@@ -105,6 +105,10 @@ class Component extends DCLogic {
  // The ring is just paid-today, not a cycle-progress dial any more.
  paidDash: paid ? '56.5 57' : '0 57',
  open: () => set({ sheet: i }), openSav: () => set({ tab: 'savers', sheet: i }),
+ // A saver can only be paid out of money already on a card, so there is nothing to ask for
+ // until one of their cards holds something.
+ canWdr: accts.some((a) => a.available> 0),
+ askWdr: () => set({ ov: 'wdr', sheet: null, wdr: { sid: i, aid: (accts.find((a) => a.available> 0) || {}).id || null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' } }),
  collect: () => set({ ov: 'collect', sheet: null, col: { step: 'amount', sid: i, aid: accts.length ? accts[0].id : null, q: '', days: '1' } }) };
  });
  // Savers this collector sent in that the office has not verified yet.
@@ -211,6 +215,21 @@ class Component extends DCLogic {
  });
  const payLeft = payouts.length;
 
+ // ---- ask for a payout (POST /api/withdrawals)
+ // A collector only ever raises a REQUEST: it lands pending and the office approves and pays
+ // it, the same as one the office typed in itself. See context.md §Withdrawals.
+ const W = s.wdr; const setWdr = (o) => set({ wdr: { ...s.wdr, ...o } });
+ const ws = W.sid != null ? savers[W.sid] : null;
+ // Only cards with money on them can be drawn against.
+ const wAccts = ws ? ws.accounts.filter((a) => a.available> 0) : [];
+ const wAcct = ws ? (wAccts.find((a) => a.id === W.aid) || wAccts[0] || null) : null;
+ const wAvail = wAcct ? wAcct.available : 0;
+ const wAmt = W.amount === '' ? 0 : +W.amount;
+ const wTransfer = W.method === 'Transfer';
+ const wBankOk = !wTransfer || (W.bank.trim().length> 1 && W.acct.replace(/\D/g, '').length>= 10);
+ const wOver = wAmt> wAvail;
+ const wOk = !!wAcct && wAmt>= 1 && !wOver && wBankOk;
+
  // ---- add saver
  const A = s.add; const setAdd = (o) => set({ add: { ...s.add, ...o } });
  const addOk = A.name.trim().length> 2 && A.phone.replace(/\D/g, '').length>= 10;
@@ -313,6 +332,35 @@ class Component extends DCLogic {
  },
  // Once it is in, only the office can change a remittance.
  hUndo: null,
+ // ask for a payout
+ wdrOpen: s.ov === 'wdr',
+ wForm: !W.sent, wSent: W.sent,
+ ws: ws || emptyS,
+ wHasCards: wAccts.length> 0, wNoCards: wAccts.length === 0, wPickCard: wAccts.length> 1,
+ wCards: wAccts.map((a) => ({ label: a.card_no + ' \u00b7 ' + ng(a.available) + ' on it', ...seg(wAcct && a.id === wAcct.id), pick: () => setWdr({ aid: a.id }) })),
+ wCardName: wAcct ? wAcct.card_no : '', wAvail: ng(wAvail),
+ wAmount: W.amount, onWAmount: (e) => setWdr({ amount: e.target.value.replace(/\D/g, '') }),
+ wAll: () => setWdr({ amount: String(wAvail) }),
+ wOver, wOverNote: 'That card has ' + ng(wAvail) + ' on it to take.',
+ wWhole: wAmt>= 1 && wAmt === wAvail, wPart: wAmt>= 1 && wAmt < wAvail,
+ wMethods: ['Cash', 'Transfer'].map((m) => ({ label: m, ...seg(W.method === m), pick: () => setWdr({ method: m }) })),
+ wTransfer, wBank: W.bank, onWBank: (e) => setWdr({ bank: e.target.value }),
+ wAcctNo: W.acct, onWAcctNo: (e) => setWdr({ acct: e.target.value.replace(/\D/g, '').slice(0, 10) }),
+ wOk, wNotOk: !wOk,
+ wSubmitLabel: wAmt>= 1 ? 'Send request for ' + ng(wAmt) : 'Send request',
+ wRef: W.ref, wPayable: W.payable,
+ wSentNote: (ws ? ws.first : 'The saver') + ' cannot be paid until the office approves it. It will show under To deliver once it is approved and the notice is up.',
+ wSubmit: () => {
+ if (!wOk || s.busy) return;
+ // Money leaving the co-op is never queued on the phone: the office has to see it.
+ if (!navigator.onLine) { set({ error: 'You need network to send a payout request to the office.' }); return; }
+ this.setState({ busy: true, error: '' });
+ ZD.post('/api/withdrawals', { card_id: wAcct.id, amount: wAmt,
+ method: wTransfer ? 'transfer' : 'cash', bank_name: wTransfer ? W.bank : '', account_no: wTransfer ? W.acct : '' })
+ .then((r) => { set({ wdr: { ...this.state.wdr, sent: true, ref: (r && r.reference) || '', payable: r && r.payable_from ? ZD.date(r.payable_from) : '' } }); return this.reload(); })
+ .then(() => this.setState({ busy: false }))
+ .catch((e) => this.setState({ busy: false, error: e.message }));
+ },
  // add saver
  addOpen: s.ov === 'add', openAdd: () => set({ ov: 'add', add: { name: '', phone: '', stall: '', sent: false } }),
  A, onAName: (e) => setAdd({ name: e.target.value }), onAPhone: (e) => setAdd({ phone: e.target.value }), onAStall: (e) => setAdd({ stall: e.target.value }),
@@ -618,6 +666,8 @@ export default createView(Component, (v) => (
 {L(v.shPays).map((_p, $index) => (<Fragment key={$index}><div className="zd-hd0589eb"><span className="zd-col"><span className="zd-ink-slate">{`${S(_p?.d)}`}</span>
 <span className="zd-hbe93f99">{`${S(_p?.st)}`}</span></span>
 <span className="zd-h64db568">{`${S(_p?.a)}`}</span></div></Fragment>))}</div>
+{T(v.sh?.canWdr) ? (<><button className="zd-h5bd6008" type="button" onClick={E(v.sh?.askWdr)}>{"Ask for a payout"}</button></>) : null}
+{" "}
 <div className="zd-hc1adcd7"><a className="zd-h86d9db0" href={A(v.sh?.tel)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(v.ICN?.phone)}></path></svg>
 {"Call"}</a>
 <button className="zd-ha7cd6a7" type="button" onClick={E(v.sh?.collect)}>{"Collect money"}</button></div></div></div></>) : null}
@@ -681,6 +731,47 @@ export default createView(Component, (v) => (
 <div className="zd-hcd0bc51"><button className="zd-h57da7da" type="button" onClick={E(v.closeOv)}>{"Done"}</button>
 <button className="zd-h1a74e07" type="button" onClick={E(v.collectNext)}>{"Collect next"}</button></div></div></>) : null}</div></>) : null}
 {" "}
+{" "}
+{T(v.wdrOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Ask for a payout" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"\u00d7"}</button>
+<span className="zd-serif zd-h2531787">{"Ask for a payout"}</span></div>
+{T(v.wForm) ? (<><div className="zd-hcb8eee2"><div className="zd-h53572b6"><span className="zd-h3aa8aad">{`${S(v.ws?.ini)}`}</span>
+<span className="zd-h9ac825d"><span className="zd-h3f0a047">{`${S(v.ws?.name)}`}</span>
+<span className="zd-label-sm2">{`${S(v.ws?.id)} \u00b7 ${S(v.ws?.stall)}`}</span></span></div>
+<span className="zd-hdfcc5dd">{"This goes to the office as a request. Nothing is paid until they approve it."}</span>
+{T(v.wNoCards) ? (<><span className="zd-label-sm2">{"None of their cards has money on it yet."}</span></>) : null}
+{" "}
+{T(v.wPickCard) ? (<><div className="zd-col-6"><span className="zd-label-bold">{"Off which card?"}</span>
+<div className="zd-hf5eff6b" role="group" aria-label="Which card">{L(v.wCards).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div></>) : null}
+{" "}
+{T(v.wHasCards) ? (<><div className="zd-col-6"><span className="zd-label-bold">{"How much?"}</span>
+<input className="zd-h01a4431" type="text" inputMode="numeric" aria-label="Amount" value={V(v.wAmount)} onChange={E(v.onWAmount)} placeholder="0" />
+<span className="zd-label-sm2">{`${S(v.wCardName)} has ${S(v.wAvail)} on it`}</span>
+<button className="zd-h5bd6008" type="button" onClick={E(v.wAll)}>{`Take all \u2014 ${S(v.wAvail)}`}</button>
+{T(v.wOver) ? (<><span className="zd-days-bad">{`${S(v.wOverNote)}`}</span></>) : null}
+{T(v.wWhole) ? (<><span className="zd-label-sm2">{"This closes the card."}</span></>) : null}
+{T(v.wPart) ? (<><span className="zd-label-sm2">{"The card keeps running with what is left."}</span></>) : null}</div>
+{" "}
+<div className="zd-col-6"><span className="zd-label-bold">{"How do they want it?"}</span>
+<div className="zd-hf5eff6b" role="group" aria-label="Payout method">{L(v.wMethods).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div>
+{" "}
+{T(v.wTransfer) ? (<><label className="zd-h05ef46d">{"Bank"}
+<input className="zd-h01a4431" type="text" value={V(v.wBank)} onChange={E(v.onWBank)} placeholder="e.g. First Bank" /></label>
+{" "}
+<label className="zd-h05ef46d">{"Account number"}
+<input className="zd-h01a4431" type="text" inputMode="numeric" value={V(v.wAcctNo)} onChange={E(v.onWAcctNo)} placeholder="10 digits" /></label></>) : null}</>) : null}</div>
+<div className="zd-h4d5e817">{T(v.hasError) ? (<><span className="zd-days-bad" role="alert">{`${S(v.error)}`}</span></>) : null}
+{" "}
+{T(v.wOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.wSubmit)}>{`${S(v.wSubmitLabel)}`}</button></>) : null}
+{T(v.wNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{`${S(v.wSubmitLabel)}`}</button></>) : null}</div></>) : null}
+{" "}
+{T(v.wSent) ? (<><div className="zd-hc3bc6f3"><span className="zd-h1f2d9df"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<span className="zd-serif zd-h7180e3c">{"Sent to the office"}</span>
+<div className="zd-h901a0c6"><div className="zd-h141a9d3"><span className="zd-ink-muted">{"Reference"}</span>
+<span className="zd-fw-600">{`${S(v.wRef)}`}</span></div>
+<div className="zd-h141a9d3"><span className="zd-ink-muted">{"Can be paid from"}</span>
+<span className="zd-fw-600">{`${S(v.wPayable)}`}</span></div></div>
+<span className="zd-h912ebb2">{`${S(v.wSentNote)}`}</span>
+<button className="zd-hb43911e" type="button" onClick={E(v.closeOv)}>{"Done"}</button></div></>) : null}</div></>) : null}
 {" "}
 {T(v.addOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Add a new saver" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"×"}</button>
 <span className="zd-serif zd-h2531787">{"Add a new saver"}</span></div>
