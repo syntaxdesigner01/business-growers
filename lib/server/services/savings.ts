@@ -2,7 +2,7 @@ import "server-only";
 import { HttpError } from "../api/errors";
 import { boxesRemaining, split } from "../cards";
 import * as refs from "../data/refs";
-import { stands, type Card, type Channel, type Method, type Posting } from "../data/types";
+import type { Card, Channel, Method, Posting } from "../data/types";
 import { transaction, type Tx } from "../data/tx";
 import { bigId, reference as newReference } from "../ids";
 import { queueEmail } from "../mail/queue";
@@ -130,38 +130,116 @@ async function lockPosting(tx: Tx, id: number): Promise<Posting> {
   return found;
 }
 
-export async function approve(postingId: number, actorId: number): Promise<void> {
+/**
+ * Fills the boxes and puts the posting on the card. Shared by approve and restore: the end state
+ * is the same, but how it was reached is not, so each keeps its own verb and its own audit row.
+ *
+ * `days` corrects what the collector marked. The spec this came from corrects an *amount*; here
+ * the amount is never typed — it is days x the card's daily amount — so correcting the figure
+ * means correcting the days and letting the money follow. Anything else would leave a posting
+ * whose amount and boxes disagree.
+ */
+async function credit(
+  tx: Tx,
+  posting: Posting,
+  actorId: number,
+  action: "posting.approve" | "posting.restore",
+  days: number | null,
+  note: string | null,
+): Promise<void> {
+  // By id, never by query: a query inside a transaction sees only what is already saved, so
+  // two approvals racing on the same card could both read the same day count.
+  const card = await lockCard(tx, posting.cardId);
+  const amend = days !== null && days !== posting.days;
+  if (amend) {
+    if (!Number.isSafeInteger(days) || days < 1) throw HttpError.badRequest("Say how many days this covers.");
+    if (days > card.cycleDays) {
+      throw HttpError.badRequest(`A saver can pay up to ${card.cycleDays} days at a time.`);
+    }
+  }
+  const covers = amend ? days! : posting.days;
+  const amount = covers * card.dailyAmount;
+  const daysPaid = card.daysPaid + covers;
+  if (daysPaid > card.cycleDays) {
+    throw HttpError.conflict(
+      `Card ${card.cardNo} only has ${boxesRemaining(card)} days left. Decline this posting and take it again.`,
+    );
+  }
+
+  // The figure changes before any money moves, never after.
+  if (amend) {
+    tx.audit(actorId, "posting.amend", `posting:${posting.id}`, {
+      reference: posting.reference,
+      was: { days: posting.days, amount: posting.amount },
+      now: { days: covers, amount },
+    });
+  }
+
+  tx.update(refs.postings().doc(posting.reference), {
+    status: "approved",
+    approvedBy: actorId,
+    // It is no longer a decision against the saver, so the day it was taken back goes.
+    decidedAt: null,
+    days: covers,
+    amount,
+    ...(note === null ? {} : { note }),
+  });
+  // Declining or reversing moved these back past this posting; crediting it puts them forward
+  // again, but never earlier than whatever has happened since.
+  tx.update(byId(refs.cards, card.id), {
+    daysPaid,
+    updatedAt: now(),
+    ...(!card.lastPaidAt || posting.postedAt > card.lastPaidAt ? { lastPaidAt: posting.postedAt } : {}),
+  });
+  tx.audit(actorId, action, `posting:${posting.id}`, { reference: posting.reference, days: covers });
+
+  if (daysPaid === card.cycleDays) await completeWithin(tx, { ...card, daysPaid }, actorId);
+
+  const customer = await tx.get(byId(refs.customers, posting.customerId));
+  if (!customer) return;
+  if (!customer.lastPostedAt || posting.postedAt > customer.lastPostedAt) {
+    tx.update(byId(refs.customers, customer.id), { lastPostedAt: posting.postedAt });
+  }
+  queueEmail(tx, { audience: `customer:${customer.id}`, to: customer.email, actorId }, () =>
+    savingPosted(customer.fullName, amount, card.cardNo, covers, card.cycleDays - daysPaid),
+  );
+}
+
+/**
+ * Approving a posting that is waiting, or one declined by mistake. A decline moved no money, so
+ * there is nothing to unwind and this is the ordinary way back — see context.md SS Postings.
+ * `days` optionally corrects what the collector marked, and may only be given while no money has
+ * moved; an approved posting has to be reversed first.
+ */
+export async function approve(
+  postingId: number,
+  actorId: number,
+  days: number | null = null,
+  note: string | null = null,
+): Promise<void> {
   await transaction(async (tx) => {
     const posting = await lockPosting(tx, postingId);
     if (posting.status === "approved") return;
-    if (!stands(posting.status)) {
-      throw HttpError.conflict(
-        posting.status === "declined"
-          ? "That posting was declined. Post a new collection instead."
-          : "That posting was reversed. Post a new collection instead.",
-      );
+    if (posting.status === "reversed") {
+      throw HttpError.conflict("That posting was reversed, not declined. Restore it instead.");
     }
-    // By id, never by query: a query inside a transaction sees only what is already saved, so
-    // two approvals racing on the same card could both read the same day count.
-    const card = await lockCard(tx, posting.cardId);
-    const daysPaid = card.daysPaid + posting.days;
-    if (daysPaid > card.cycleDays) {
-      throw HttpError.conflict(
-        `Card ${card.cardNo} only has ${boxesRemaining(card)} days left. Decline this posting and take it again.`,
-      );
+    await credit(tx, posting, actorId, "posting.approve", days, text(note));
+  });
+}
+
+/**
+ * Putting back money that was deliberately taken off a card. The end state is the same as an
+ * approval, but this re-credits a saver rather than letting one through, so it keeps its own
+ * verb and its own audit row — nobody should do it by accident while clicking down a list.
+ */
+export async function restore(postingId: number, actorId: number, note: string | null = null): Promise<void> {
+  await transaction(async (tx) => {
+    const posting = await lockPosting(tx, postingId);
+    if (posting.status === "approved") return;
+    if (posting.status !== "reversed") {
+      throw HttpError.conflict("That posting was not reversed, so there is nothing to put back. Approve it instead.");
     }
-
-    tx.update(refs.postings().doc(posting.reference), { status: "approved", approvedBy: actorId });
-    tx.update(byId(refs.cards, card.id), { daysPaid, updatedAt: now() });
-    tx.audit(actorId, "posting.approve", `posting:${postingId}`, { reference: posting.reference, days: posting.days });
-
-    if (daysPaid === card.cycleDays) await completeWithin(tx, { ...card, daysPaid }, actorId);
-
-    const customer = await tx.get(byId(refs.customers, posting.customerId));
-    if (!customer) return;
-    queueEmail(tx, { audience: `customer:${customer.id}`, to: customer.email, actorId }, () =>
-      savingPosted(customer.fullName, posting.amount, card.cardNo, posting.days, card.cycleDays - daysPaid),
-    );
+    await credit(tx, posting, actorId, "posting.restore", null, text(note));
   });
 }
 
@@ -229,6 +307,11 @@ export async function reverse(postingId: number, actorId: number, note: string |
   await transaction(async (tx) => {
     const posting = await lockPosting(tx, postingId);
     if (posting.status === "reversed") return;
+    // Declining and reversing are different events and must stay so: a decline turned the
+    // payment down before it counted, so there is no movement to pull back.
+    if (posting.status === "declined") {
+      throw HttpError.conflict("That posting was declined — no money moved, so there is nothing to reverse.");
+    }
     await takeBack(tx, posting, "reversed", actorId, kept);
     tx.audit(actorId, "posting.reverse", `posting:${postingId}`, { reference: posting.reference, note: kept });
   });

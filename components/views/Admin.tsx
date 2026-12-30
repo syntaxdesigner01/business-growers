@@ -27,6 +27,7 @@ class Component extends DCLogic {
       payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
+      am: null,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -417,7 +418,10 @@ class Component extends DCLogic {
       }));
     });
     v.other = !!others[view];
-    const pill = (st) => ({ approved: ['#FBF3D9', '#9A7410'], active: ['#FBF3D9', '#9A7410'], pending: ['#FFF4E5', '#C2410C'], verification: ['#FFF4E5', '#C2410C'], dormant: ['#EEF1F4', '#475569'], flagged: ['#FDECEA', '#B42318'], declined: ['#FDECEA', '#B42318'] }[st] || ['#EEF1F4', '#475569']);
+    const pill = (st) => ({ approved: ['#FBF3D9', '#9A7410'], active: ['#FBF3D9', '#9A7410'], pending: ['#FFF4E5', '#C2410C'], verification: ['#FFF4E5', '#C2410C'], dormant: ['#EEF1F4', '#475569'], flagged: ['#FDECEA', '#B42318'], declined: ['#FDECEA', '#B42318'],
+      // Turned down before it counted, against pulled back after it did. Both are trouble, but
+      // they are not the same trouble and the ledger must not print one as the other.
+      reversed: ['#F4E8E6', '#8C2F26'] }[st] || ['#EEF1F4', '#475569']);
     const ICN = { check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', flag: 'M5 21V4h11l-2 4 2 4H5', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4' };
     const TONEC = { g: '#9A7410', r: '#B42318', n: '#334155' };
     const markify = (key, pts, labels, vals, fmt) => {
@@ -468,9 +472,9 @@ class Component extends DCLogic {
     (s.api.customers || []).forEach((c) => { daysOf[c.name] = c.days_paid; });
     const row = (p) => {
       // Declined and reversed are different events and the ledger says which: the money never
-      // came, or an approved entry was taken back. Both share the red pill.
+      // came, or an approved entry was taken back. Four states, four words, four colours.
       const status = p.status;
-      const [b, f] = pill(status === 'reversed' ? 'declined' : status);
+      const [b, f] = pill(status);
       const d = daysOf[p.customer] || 0;
       return { id: p.id, ref: p.reference, cust: p.customer, col: p.collector, date: ZD.date(p.posted_at),
         method: p.method === 'transfer' ? 'Transfer' : 'Cash', amt: ng(p.amount), raw: p.amount,
@@ -479,15 +483,24 @@ class Component extends DCLogic {
         sBg: b, sFg: f, day: String(d), dash: ((d / 30) * 56.55).toFixed(1) + ' 57',
         ringC: d > 20 ? '#E3B93C' : (d > 14 ? '#F2B233' : '#9A7410'),
         isPending: p.status === 'pending', isApproved: p.status === 'approved',
+        isDeclined: p.status === 'declined', isReversed: p.status === 'reversed',
         approve: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/approve'), 'Posting ' + p.reference + ' approved.'),
         decline: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/decline'), 'Posting ' + p.reference + ' declined.'),
         reverse: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/reverse'), 'Posting ' + p.reference + ' reversed.'),
+        restore: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/restore'), ng(p.amount) + ' put back on ' + p.customer + "'s card."),
+        amend: () => this.setState({ rowMenu: null, am: { id: p.id, ref: p.reference, cust: p.customer, days: String(p.days ?? ''), was: p.days ?? 0, daily: p.daily_amount || 0, note: '' } }),
+        // Every state has a way out. A declined posting is approved like any other — nothing
+        // was unwound — while a reversed one is restored, which is its own deliberate act.
         ...rowMenu('lg' + p.id, p.customer + ' ' + p.reference, p.status === 'pending'
           ? [['Approve posting', {}, 'g', 'check', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/approve'), 'Posting approved.')],
+             ['Correct the days and approve', {}, 'n', 'coin', () => this.setState({ rowMenu: null, am: { id: p.id, ref: p.reference, cust: p.customer, days: String(p.days ?? ''), was: p.days ?? 0, daily: p.daily_amount || 0, note: '' } })],
              ['Decline posting', {}, 'r', 'x', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/decline'), 'Posting declined.')]]
           : p.status === 'approved'
             ? [['Reverse posting', {}, 'r', 'undo', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/reverse'), 'Posting reversed.')]]
-            : [[p.status === 'declined' ? 'Already declined' : 'Already reversed', {}, 'n', 'check', null]]) };
+            : p.status === 'declined'
+              ? [['Approve posting', {}, 'g', 'check', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/approve'), 'Posting approved.')],
+                 ['Correct the days and approve', {}, 'n', 'coin', () => this.setState({ rowMenu: null, am: { id: p.id, ref: p.reference, cust: p.customer, days: String(p.days ?? ''), was: p.days ?? 0, daily: p.daily_amount || 0, note: '' } })]]
+              : [['Restore — puts the money back', {}, 'g', 'undo', () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/restore'), 'Put back on the card.')]]) };
     };
     const lAll = (s.api.postings || []).map(row);
     const recent = lAll.filter((r) => s.saveTab === 'all' || r.status === s.saveTab).slice(0, 6);
@@ -1315,18 +1328,52 @@ class Component extends DCLogic {
       return { ...r, menuOpen: open, expanded: open ? 'true' : 'false', menuLabel: 'Actions for ' + r.ref,
         dotBg: open ? '#FBF3D9' : '#FFFFFF', dotBd: open ? '#E3B93C' : '#E5E9EF',
         toggle: () => this.setState({ lgMenu: open ? null : r.ref }),
-        canApprove: r.isPending, canFlag: r.isPending || r.isApproved, canPend: false,
+        // "Flag for review" promised a reversibility the button never had. The action that
+        // turns a payment down reads Decline, matching Approve beside it.
+        canApprove: r.isPending || r.isDeclined, canFlag: r.isPending || r.isApproved,
+        flagLabel: r.isApproved ? 'Reverse' : 'Decline',
+        canRestore: r.isReversed, canPend: false,
         approve: run('approve', 'Posting ' + r.ref + ' approved.'),
+        restore: run('restore', ng(r.raw) + ' put back on ' + r.cust + "'s card."),
         flag: run(r.isApproved ? 'reverse' : 'decline',
           'Posting ' + r.ref + (r.isApproved ? ' reversed.' : ' declined.')),
         pend: null };
     });
 
+    // ---- correcting what the collector marked, on the way to approving it.
+    // The spec this came from corrects an amount; here the amount is never typed — it is days
+    // x the card's daily amount — so the days are what gets corrected and the money follows.
+    const AM = s.am;
+    const amDays = AM && AM.days !== '' ? +AM.days : 0;
+    const amOk = !!AM && amDays >= 1 && amDays <= 31;
+
     const bn = BANNERS[sec] || BANNERS.people;
     return {
+      amOpen: !!AM,
+      amCust: AM ? AM.cust : '', amRef: AM ? AM.ref : '',
+      amWas: AM ? AM.was + (AM.was === 1 ? ' day' : ' days') : '',
+      amWasMoney: AM ? ng(AM.was * AM.daily) : '',
+      amDays: AM ? AM.days : '',
+      onAmDays: (e) => this.setState({ am: { ...s.am, days: e.target.value.replace(/\D/g, '').slice(0, 2) } }),
+      amNote: AM ? AM.note : '', onAmNote: (e) => this.setState({ am: { ...s.am, note: e.target.value } }),
+      amMoney: AM ? ng(amDays * AM.daily) : '',
+      amDaily: AM ? ng(AM.daily) + ' a day' : '',
+      amSame: !!AM && amDays === AM.was,
+      amTooMany: amDays > 31,
+      amClose: () => this.setState({ am: null }),
+      amOk, amNotOk: !amOk,
+      amSubmit: () => {
+        if (!amOk) return;
+        const { id, ref, cust } = AM;
+        this.setState({ am: null });
+        this.act('post' + id, () => ZD.post('/api/postings/' + id + '/approve', { days: amDays, note: AM.note }),
+          ref + ' approved for ' + cust + ' at ' + ng(amDays * AM.daily) + '.');
+      },
       pgCust, pgStaff, pgLedger, pgRemit, lgRows, lgCount: lgRows.length + ' postings', lgTotal: ng(lgRows.reduce((a, r) => a + r.raw, 0)), lgCol: s.lgCol,
       lgCols: [{ v: 'all', label: 'All collectors (' + allCols.length + ')' }].concat(allCols.map((n) => ({ v: n, label: n }))), lgPickCol: (e) => this.setState({ lgCol: e.target.value, lgMenu: null }),
-      lgTabs: [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Reversed']].map(([k, label]) => ({ label, count: String(lgByCol.filter((r) => k === 'all' || r.status === k).length), on: s.lgStat === k, off: s.lgStat !== k, pick: () => this.setState({ lgStat: k, lgMenu: null }) })),
+      // One tab per real state. The 'declined' tab used to be labelled "Reversed", so two
+      // different events shared one filter and neither could be looked at on its own.
+      lgTabs: [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Declined'], ['reversed', 'Reversed']].map(([k, label]) => ({ label, count: String(lgByCol.filter((r) => k === 'all' || r.status === k).length), on: s.lgStat === k, off: s.lgStat !== k, pick: () => this.setState({ lgStat: k, lgMenu: null }) })),
       banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', completingCount: String((s.api.completing || []).length),
       loanReqCount: String(lnReqs.filter((q) => q.pending).length),
       kyc: { ...['cust', 'howHeard', 'dob', 'gender', 'address', 'state', 'nokName', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gName', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', frequency: 'weekly', ...K }, kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
@@ -2736,8 +2783,11 @@ export default createView(Component, (v) => (
 {T(_r?.menuOpen) ? (<><div className="zd-h4db961c" role="menu">{T(_r?.canApprove) ? (<><button className="zd-h22f275e" type="button" role="menuitem" onClick={E(_r?.approve)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
 {"Approve posting"}</button></>) : null}
 {" "}
-{T(_r?.canFlag) ? (<><button className="zd-h5881cf3" type="button" role="menuitem" onClick={E(_r?.flag)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg>
-{"Flag for review"}</button></>) : null}
+{T(_r?.canFlag) ? (<><button className="zd-h5881cf3" type="button" role="menuitem" onClick={E(_r?.flag)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+{`${S(_r?.flagLabel)}`}</button></>) : null}
+{" "}
+{T(_r?.canRestore) ? (<><button className="zd-h22f275e" type="button" role="menuitem" onClick={E(_r?.restore)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"></path></svg>
+{"Restore — puts the money back"}</button></>) : null}
 {" "}
 {T(_r?.canPend) ? (<><button className="zd-ha5d336c" type="button" role="menuitem" onClick={E(_r?.pend)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle>
 <path d="M12 7v5l3 2"></path></svg>
@@ -2746,6 +2796,32 @@ export default createView(Component, (v) => (
 <button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table>
 <div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.lgCount)}`}</span>
 <span className="zd-fw-700">{`Total ${S(v.lgTotal)}`}</span></div></div>
+{T(v.amOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="amTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="amTitle" className="zd-serif zd-h7180e3c">{"Correct the days and approve"}</span>
+<span className="zd-he85b53a">{"The collector marked the wrong number of boxes. Put it right here \u2014 the money follows the card\u2019s daily amount."}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.amClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Saver"}</span>
+<span className="zd-h8ce5991">{`${S(v.amCust)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"On record"}</span>
+<span className="zd-h8ce5991">{`${S(v.amWasMoney)}`}</span>
+<span className="zd-label-sm">{`${S(v.amWas)} \u00b7 ${S(v.amDaily)}`}</span></div></div>
+<label className="zd-hd25955b">{"How many days did they actually pay for?"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.amDays)} onChange={E(v.onAmDays)} placeholder="0" /></label>
+<span className="zd-label-sm">{`That comes to ${S(v.amMoney)}`}</span>
+{T(v.amTooMany) ? (<><span className="zd-days-bad">{"A saver can pay up to 31 days at a time."}</span></>) : null}
+{T(v.amSame) ? (<><span className="zd-label-sm">{"Same as the figure on record \u2014 approving leaves it as it is."}</span></>) : null}
+<label className="zd-hd25955b">{"Why (optional)"}
+<input className="zd-h064139a" type="text" value={V(v.amNote)} onChange={E(v.onAmNote)} placeholder="e.g. Saver paid 5 days, collector marked 2" /></label></div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.amRef)}`}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.amClose)}>{"Cancel"}</button>
+{" "}
+{T(v.amOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.amSubmit)}>{`Approve ${S(v.amMoney)}`}</button></>) : null}
+{" "}
+{T(v.amNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Say how many days"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
 {T(v.pcIsOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="pcTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg></span>
 {" "}
 <span className="zd-h460c9bc"><span id="pcTitle" className="zd-serif zd-h7180e3c">{"Post a collection"}</span>

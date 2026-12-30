@@ -424,7 +424,7 @@ journey("paying ahead spills onto the next card", async () => {
   await context.close();
 });
 
-journey("a posting can be declined and a mistake reversed", async () => {
+journey("every posting decision has a way back, and none is confused for another", async () => {
   const { page, context } = await signIn("super");
   const opened = await post(page, "/api/cards", { customer_id: 4, daily_amount: 300 });
   const id = opened.d.id;
@@ -441,6 +441,24 @@ journey("a posting can be declined and a mistake reversed", async () => {
   const reversed = await post(page, `/api/postings/${good.d.id}/reverse`, { note: "Keyed twice" });
   ok(reversed.ok && reversed.d.status === "reversed", "it can be reversed", reversed.e || reversed.d.status);
   ok((await get(page, `/api/cards/${id}`)).d.days_paid === 0, "and the boxes empty again");
+
+  // Neither decision is a dead end, and the two are never confused for one another.
+  const notReversed = await post(page, `/api/postings/${bad.d.id}/reverse`);
+  ok(!notReversed.ok && /no money moved/i.test(notReversed.e),
+    "a declined posting cannot be reversed — nothing moved", notReversed.e);
+  const notApproved = await post(page, `/api/postings/${good.d.id}/approve`);
+  ok(!notApproved.ok && /Restore it instead/i.test(notApproved.e),
+    "and a reversed one is restored, not approved", notApproved.e);
+
+  const restored = await post(page, `/api/postings/${good.d.id}/restore`);
+  ok(restored.ok && restored.d.status === "approved", "restoring puts the money back", restored.e || restored.d.status);
+  ok((await get(page, `/api/cards/${id}`)).d.days_paid === 4, "and the four boxes with it");
+
+  // The collector marked the wrong number of boxes; the office corrects it on the way in.
+  const amended = await post(page, `/api/postings/${bad.d.id}/approve`, { days: 5, note: "Saver paid 5" });
+  ok(amended.ok && amended.d.days === 5 && amended.d.amount === 5 * 300,
+    "a declined posting is approved with the days corrected, and the money follows",
+    amended.e || `${amended.d?.days} days, ${naira(amended.d?.amount)}`);
   await context.close();
 });
 
