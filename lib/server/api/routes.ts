@@ -460,6 +460,10 @@ const routes = [
       collectors: await staffReads.collectorPerformance(store, date),
       submissions: await money.submissionsOn(store, date),
       remittances: await money.listRemittances(store, null, null, date),
+      // What the day's total is actually made of, so a figure that looks wrong can be opened
+      // rather than chased on another screen. Declined and reversed come too: the office needs
+      // to see them even though they do not count.
+      postings: await postingReads.listPostings(store, { date, limit: 500 }),
     };
   })),
   get("/remittances", signedIn(async ({ input, actor }) => {
