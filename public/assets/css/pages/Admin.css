@@ -6306,3 +6306,37 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   border-bottom: 1px solid #F0E6CC;
 }
 .zd-kyc-row:last-child { border-bottom: 0; }
+
+/* The staff record on one dialog: what is on file, then who they are. The grid items need
+   min-width:0 and the values overflow-wrap, or a long email runs into the next column. */
+.zd-on-file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #FAF7EE;
+  border: 1px solid #EEF1F4;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.zd-on-file-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #9A7410;
+}
+.zd-on-file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+}
+.zd-on-file-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.zd-on-file-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1A1205;
+  overflow-wrap: anywhere;
+}

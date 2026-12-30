@@ -302,12 +302,20 @@ const routes = [
       markets: await staffReads.listMarkets(store),
     };
   })),
-  get("/staff/:id", admin(async ({ params }) => {
+  get("/staff/:id", admin(async ({ params, actor }) => {
     const store = new Store();
     const id = Number(params.id);
     const member = await staffReads.findStaffRow(store, id);
     if (!member) throw HttpError.notFound("That staff member does not exist.");
-    return { ...member, postings: await postingReads.listPostings(store, { collectorId: id, limit: 10 }) };
+    return {
+      ...member,
+      postings: await postingReads.listPostings(store, { collectorId: id, limit: 10 }),
+      // Staff identity documents are the super admin's to see, matching /photos/staff/:id —
+      // and loaded here rather than on the bulk list, which has no business carrying a NIN.
+      kyc: actor.role === "super_admin"
+        ? shapeKyc("staff", id, (await refs.byId(refs.staffKyc, id).get()).data())
+        : null,
+    };
   })),
   post("/staff", superAdmin(async ({ input, actor }) => {
     const photo = await photoFrom(input, "staff");

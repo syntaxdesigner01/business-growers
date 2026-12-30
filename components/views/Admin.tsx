@@ -28,6 +28,7 @@ class Component extends DCLogic {
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
       am: null, cnt: null, pb: null, rmOpenCol: null, finKyc: null,
+      stKyc: null, stKycBusy: false, stKycError: '',
       // The day a round is looked at, and the ledger's range. Read server-side, so each is a
       // real filter and not a label: see componentDidUpdate.
       rmDate: ZD.today(), day: null, dayBusy: false,
@@ -348,6 +349,18 @@ class Component extends DCLogic {
     this.setState({ custDetailsOpen: true, custDetails: null, custEditing: false, custError: '' });
     ZD.get('/api/customers/' + id).then((data) => this.setState({ custDetails: data }));
   }
+  /**
+   * The identity half of a staff record, fetched when the drawer opens. The bulk list does not
+   * carry it — a NIN has no business on a screen that only wanted a name — so each of loading,
+   * nothing-on-file and failed has to be a state the screen can actually say.
+   */
+  openStaffKyc(id) {
+    this.setState({ stKyc: null, stKycBusy: true, stKycError: '' });
+    ZD.get('/api/staff/' + id)
+      .then((data) => this.setState({ stKyc: data.kyc || {}, stKycBusy: false }))
+      .catch((e) => this.setState({ stKycBusy: false, stKycError: e.message }));
+  }
+
   openCard(id) {
     // The list carries no per-box detail, so the card being opened is fetched on its own.
     this.setState({ cardSel: id, rowMenu: null, boxSel: null });
@@ -732,7 +745,7 @@ class Component extends DCLogic {
         rowBg: s.staffSel === i ? '#FAF7EE' : 'transparent', op: susp ? '0.6' : '1',
         avBg: susp ? '#FFF4E5' : '#FBF3D9', avFg: susp ? '#C2410C' : '#9A7410',
         openLabel: 'Open ' + x.name + '\u2019s details',
-        open: () => this.setState({ staffSel: i, stEditing: false, stConfirm: false }),
+        open: () => { this.setState({ staffSel: i, stEditing: false, stConfirm: false }); this.openStaffKyc(x.id); },
         suspendLabel: susp ? 'Reactivate' : 'Suspend',
         suspendIcon: susp ? 'M5 12.5l4.5 4.5L19 7.5' : 'M10 9v6M14 9v6M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
         // Opens their own app, read-only. Super admin only, and only a collector has an app.
@@ -1838,11 +1851,20 @@ class Component extends DCLogic {
       staffAskDel: () => this.setState({ stConfirm: true, stDelTo: null }), staffCancelDel: () => this.setState({ stConfirm: false }),
       // Every role resets the same way now: the office types a new password for them, or the
       // person uses the self-service "Forgot password?" link on their own sign-in page.
-      staffSendCode: () => {
-        if (!stSel) return;
-        const secret = window.prompt('New password for ' + stSel.name);
-        if (!secret) return;
-        this.act('staff' + stSel.id, () => ZD.post('/api/staff/' + stSel.id + '/credential', { secret: secret }), 'Password reset for ' + stSel.name + '.');
+      // window.prompt() for a password: unstyled, unmaskable, and killed outright by some
+      // browsers. A field in the drawer instead, with the rule stated before it is broken.
+      stPw: s.stPw || '', onStPw: (e) => this.setState({ stPw: e.target.value }),
+      stPwOpen: !!s.stPwOpen,
+      stPwShort: (s.stPw || '').length > 0 && (s.stPw || '').length < 8,
+      stPwOk: (s.stPw || '').length >= 8, stPwNotOk: (s.stPw || '').length < 8,
+      staffSendCode: () => this.setState({ stPwOpen: !s.stPwOpen, stPw: '' }),
+      stPwCancel: () => this.setState({ stPwOpen: false, stPw: '' }),
+      stPwSave: () => {
+        if (!stSel || (s.stPw || '').length < 8) return;
+        const secret = s.stPw;
+        this.setState({ stPwOpen: false, stPw: '' });
+        this.act('staff' + stSel.id, () => ZD.post('/api/staff/' + stSel.id + '/credential', { secret }),
+          'Password reset for ' + stSel.name + '. Every session of theirs has ended.');
       },
       staffSendCodeLabel: 'Reset password',
       // Removing someone who has left. The account goes out of the system; their postings,
@@ -1877,6 +1899,29 @@ class Component extends DCLogic {
       staffToastOn: !!(s.toast || s.stToast), staffToast: s.toast || s.stToast, staffCanUndo: false,
       staffCloseToast: () => this.setState({ stToast: '', toast: '' }), staffUndo: null,
       noStaffSel: !stSel, staffFlow: (() => { const pc = Math.round((gotSum / expDiv) * 100); return { got: kfmt(gotSum), exp: kfmt(expSum), pct: pc + '%', left: (100 - pc) + '%', ring: 'conic-gradient(#E3B93C 0 ' + pc + '%, #FFFFFF ' + pc + '% ' + (pc + 0.6) + '%, #9A7410 ' + (pc + 0.6) + '% 100%)', aria: 'Collected ' + ng(gotSum) + ' of ' + ng(expSum) + ' target, ' + pc + ' percent' }; })(),
+      // ---- the record on one dialog: what is on file, then who they are, then the edit.
+      staffOnFile: stSel ? [
+        ['Staff ID', stSel.code], ['Role', stSel.role], ['Market', stSel.markets],
+        ['Phone', stSel.phone], ['Email', stSel.email], ['Joined', stSel.since],
+        ['Status', stSel.status],
+        ['Last signed in', stSel.lastLogin ? ZD.date(stSel.lastLogin) : 'Never'],
+      ].map(([label, value]) => ({ label, value: String(value || '').trim() || '\u2014' })) : [],
+      // Three states, each said in so many words rather than all rendering as nothing.
+      stKycBusy: !!s.stKycBusy,
+      stKycFailed: !!s.stKycError, stKycError: s.stKycError,
+      stKycNone: !s.stKycBusy && !s.stKycError && !!s.stKyc
+        && !['nin', 'state_of_origin', 'lga_of_origin', 'state_of_residence', 'home_address'].some((k) => s.stKyc[k]),
+      stKycRows: (() => {
+        const k = s.stKyc;
+        if (!k || s.stKycBusy || s.stKycError) return [];
+        const rows = [['NIN', k.nin], ['State of origin', k.state_of_origin], ['LGA of origin', k.lga_of_origin],
+          ['State of residence', k.state_of_residence], ['Home address', k.home_address]];
+        return rows.some(([, v]) => v)
+          ? rows.map(([label, value]) => ({ label, value: String(value || '').trim() || 'Not given',
+              fg: String(value || '').trim() ? '#1A1205' : '#94A3B8' }))
+          : [];
+      })(),
+      stPhoto: stSel ? '/api/photos/staff/' + stSel.id : '',
       hasStaffSel: !!stSel, staffSel: stSel || { ini: '', name: '', role: '', since: '', markets: '', phone: '', status: '', sBg: '', sFg: '', hasRound: false, got: '', exp: '', pct: '0%', bar: '', posts: [], noPosts: true, isCol: false },
       closeStaff: () => this.setState({ staffSel: null }),
       goStaffOnboard: () => this.setState({ sec: 'people', sub: 'onboarding', ob: { step: 1, type: 'staff', pkg: 'none', mk: {} } }),
@@ -3347,8 +3392,26 @@ export default createView(Component, (v) => (
 <span className="zd-h64db568">{`+${S(_p?.amt)}`}</span></div></Fragment>))}
 {" "}
 {T(v.staffSel?.noPosts) ? (<><span className="zd-h19ddd54">{"No postings. Admins approve postings but don’t collect."}</span></>) : null}</div>
+<div className="zd-on-file"><span className="zd-on-file-title">{"On file"}</span>
+<div className="zd-on-file-grid">{L(v.staffOnFile).map((_f, $index) => (<Fragment key={$index}><div className="zd-on-file-cell"><span className="zd-label-sm">{`${S(_f?.label)}`}</span>
+<span className="zd-on-file-value">{`${S(_f?.value)}`}</span></div></Fragment>))}</div></div>
+{" "}
+<div className="zd-on-file"><span className="zd-on-file-title">{"Identity & KYC"}</span>
+{T(v.stKycBusy) ? (<><span className="zd-label-sm">{"Loading\u2026"}</span></>) : null}
+{T(v.stKycFailed) ? (<><span className="zd-days-bad">{`Could not load it: ${S(v.stKycError)}`}</span></>) : null}
+{T(v.stKycNone) ? (<><span className="zd-label-sm">{"Nothing on file for them yet."}</span></>) : null}
+{L(v.stKycRows).map((_k, $index) => (<Fragment key={$index}><div className="zd-kyc-row"><span className="zd-label-sm">{`${S(_k?.label)}`}</span>
+<span style={css(`font-weight: 600; text-align: right; overflow-wrap: anywhere; color: ${S(_k?.fg)}`)}>{`${S(_k?.value)}`}</span></div></Fragment>))}</div>
+{" "}
 <div className="zd-hb6a1447"><button className="zd-h9bf1a13" type="button" onClick={E(v.go?.ledger)}>{"Open ledger"}</button>
 <button className="zd-h5545f2c" type="button" onClick={E(v.staffSendCode)}>{`${S(v.staffSendCodeLabel)}`}</button></div>
+{T(v.stPwOpen) ? (<><div className="zd-on-file"><label className="zd-hd25955b">{"New password"}
+<input className="zd-h064139a" type="password" autoComplete="new-password" value={V(v.stPw)} onChange={E(v.onStPw)} placeholder="At least 8 characters" /></label>
+{T(v.stPwShort) ? (<><span className="zd-days-bad">{"That is shorter than 8 characters."}</span></>) : null}
+<span className="zd-label-sm">{"Setting it ends every session they have open."}</span>
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.stPwCancel)}>{"Cancel"}</button>
+{T(v.stPwOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.stPwSave)}>{"Set password"}</button></>) : null}
+{T(v.stPwNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Set password"}</button></>) : null}</span></div></>) : null}
 {T(v.staffSel?.canView) ? (<><button className="zd-h9bf1a13" type="button" onClick={E(v.staffSel?.viewApp)}>{"View their app \u2014 read only"}</button></>) : null}
 <div className="zd-hab98f62"><button className="zd-h6ef0c1a" type="button" onClick={E(v.staffEdit)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"></path></svg>
 {"Edit"}</button>
