@@ -27,7 +27,7 @@ class Component extends DCLogic {
       payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
-      am: null, cnt: null, pb: null,
+      am: null, cnt: null, pb: null, rmOpenCol: null,
       // The day a round is looked at, and the ledger's range. Read server-side, so each is a
       // real filter and not a label: see componentDidUpdate.
       rmDate: ZD.today(), day: null, dayBusy: false,
@@ -533,6 +533,7 @@ class Component extends DCLogic {
       return { id: p.id, ref: p.reference, cust: p.customer, col: p.collector, date: ZD.date(p.posted_at),
         method: p.method === 'transfer' ? 'Transfer' : 'Cash', amt: ng(p.amount), raw: p.amount,
         status, label: status[0].toUpperCase() + status.slice(1),
+        iniCust: ZD.initials(p.customer || ''),
         isOff: status === 'declined' || status === 'reversed',
         sBg: b, sFg: f, day: String(d), dash: ((d / 30) * 56.55).toFixed(1) + ' 57',
         ringC: d > 20 ? '#E3B93C' : (d > 14 ? '#F2B233' : '#9A7410'),
@@ -1010,6 +1011,9 @@ class Component extends DCLogic {
     const onDay = s.day && s.day.date === s.rmDate ? s.day : null;
     const dayRems = onDay ? onDay.remittances : (s.api.remittances || []).filter((r) => r.round_date === today);
     const dayCols = onDay ? onDay.collectors : (s.api.collectors || []);
+    // The payments the day's totals are made of. Declined and reversed are kept — the office
+    // needs to see them — but they are not in the total, which `stands` already decides.
+    const dayPostings = onDay ? (onDay.postings || []) : [];
     const remByCollector = {};
     dayRems.forEach((r) => { if (!remByCollector[r.collector_id]) remByCollector[r.collector_id] = r; });
     const submittedAt = (onDay && onDay.submissions) || {};
@@ -1044,8 +1048,20 @@ class Component extends DCLogic {
       const openPayback = () => this.setState({ rowMenu: null, pb: {
         id: r.id, name: x.name, outstanding: outstanding || 0,
         amount: '', method: 'Cash', paidOn: ZD.today(), note: '' } });
+      // One id in state, never a flag per row: two rows can never both think they are open,
+      // and nothing has to be reset when the list is rebuilt.
+      const isOpen = s.rmOpenCol === x.id;
+      const mine = dayPostings.filter((q) => q.collector_id === x.id);
       return { ini: ZD.initials(x.name), name: x.name, market: x.market, got: ng(x.got),
         gotRaw: x.got, countedRaw: counted,
+        expandOpen: isOpen, expandShut: !isOpen,
+        expandLabel: (isOpen ? 'Hide' : 'Show') + " what " + x.name.split(' ')[0] + ' took',
+        expandIcon: isOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6',
+        toggleRow: () => this.setState({ rmOpenCol: isOpen ? null : x.id, rowMenu: null }),
+        payments: mine.map(row),
+        // A collector who did nothing is shown saying so, rather than quietly left out.
+        noneToday: mine.length === 0,
+        paymentCount: mine.length + (mine.length === 1 ? ' payment' : ' payments'),
         // An uncounted round prints a dash, in a muted colour. Not a zero.
         counted: counted === null ? '\u2014' : ng(counted),
         countedFg: counted === null ? '#94A3B8' : '#1A1205',
@@ -1707,7 +1723,7 @@ class Component extends DCLogic {
       wFoot: 'Showing ' + wList.length + ' of ' + wList.length + ' requests', lnFoot: 'Showing ' + lnReqs.length + ' of ' + lnReqs.length + ' requests',
       // the Day control, bound to a real refetch
       rmDate: s.rmDate,
-      onRmDate: (e) => this.setState({ rmDate: e.target.value || ZD.today(), rowMenu: null }),
+      onRmDate: (e) => this.setState({ rmDate: e.target.value || ZD.today(), rowMenu: null, rmOpenCol: null }),
       rmIsToday: s.rmDate === today, rmDayLabel: s.rmDate === today ? 'Today' : ZD.date(s.rmDate),
       rmBusy: !!s.dayBusy,
       // Tiles: what was collected, what the office has actually counted, what is still owed,
@@ -4012,9 +4028,10 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"HOW"}</th>
 <th className="zd-th">{"CHECK"}</th>
 <th className="zd-h42cc44c"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
-<tbody>{L(v.rmShown).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="COLLECTOR"><span className="zd-row-c-10"><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
+<tbody>{L(v.rmShown).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="COLLECTOR"><button type="button" onClick={E(_r?.toggleRow)} aria-expanded={A(_r?.expandOpen ? 'true' : 'false')} aria-label={A(_r?.expandLabel)} className="zd-rm-open"><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
 <span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></span></td>
+<span className="zd-label-sm">{`${S(_r?.market)}`}</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_r?.expandIcon)}></path></svg></button></td>
 <td className="zd-hb5400c2" data-l="COLLECTED">{`${S(_r?.got)}`}</td>
 <td data-fig="" style={css(`padding: 12px 8px; border-bottom: 1px solid #F4F6F8; text-align: right; font-weight: 700; color: ${S(_r?.countedFg)}`)} data-l="CASH IN HAND">{`${S(_r?.counted)}`}</td>
 <td data-fig="" style={css(`padding: 12px 8px; border-bottom: 1px solid #F4F6F8; text-align: right; font-weight: 700; color: ${S(_r?.outFg)}`)} data-l="OUTSTANDING">{`${S(_r?.outstanding)}`}</td>
@@ -4027,7 +4044,19 @@ export default createView(Component, (v) => (
 {T(_r?.menuOpen) ? (<><div className="zd-h34eab25" role="menu">{L(_r?.acts).map((_ac, $index) => (<Fragment key={$index}><button type="button" role="menuitem" onClick={E(_ac?.fn)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: ${S(_ac?.fg)}; padding: 10px 12px; min-height: 40px; border-radius: 10px; display: flex; align-items: center; gap: 10px; text-align: left; white-space: nowrap`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_ac?.icon)}></path></svg>
 {`${S(_ac?.label)}`}</button></Fragment>))}
 <div className="zd-h10f0292"></div>
-<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table></div></div></>) : null}
+<button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr>
+{T(_r?.expandOpen) ? (<><tr className="zd-rm-detail-row"><td className="zd-rm-detail" colSpan={7}>{T(_r?.noneToday) ? (<><span className="zd-rm-none">{"No activity on this day."}</span></>) : null}
+{T(_r?.payments?.length) ? (<><div className="zd-rm-list">{L(_r?.payments).map((_p, $index) => (<Fragment key={$index}><div className="zd-rm-pay"><span className="zd-h655aac2">{`${S(_p?.iniCust)}`}</span>
+<span className="zd-col"><span className="zd-fw-600">{`${S(_p?.cust)}`}</span>
+<span className="zd-label-sm">{`${S(_p?.ref)} \u00b7 ${S(_p?.method)}`}</span></span>
+<span className="zd-rm-pay-amt" data-fig="">{`${S(_p?.amt)}`}</span>
+<span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; background: ${S(_p?.sBg)}; color: ${S(_p?.sFg)}`)}>{`${S(_p?.label)}`}</span>
+<span className="zd-rm-pay-acts">{T(_p?.isPending) ? (<><button className="zd-h250eedc" type="button" onClick={E(_p?.approve)}>{"Approve"}</button>
+<button className="zd-h9988270" type="button" onClick={E(_p?.decline)}>{"Decline"}</button></>) : null}
+{T(_p?.isApproved) ? (<><button className="zd-h9988270" type="button" onClick={E(_p?.reverse)}>{"Reverse"}</button></>) : null}
+{T(_p?.isDeclined) ? (<><button className="zd-h250eedc" type="button" onClick={E(_p?.approve)}>{"Approve"}</button></>) : null}
+{T(_p?.isReversed) ? (<><button className="zd-h250eedc" type="button" onClick={E(_p?.restore)}>{"Restore"}</button></>) : null}</span></div></Fragment>))}</div>
+<span className="zd-rm-none">{`${S(_r?.paymentCount)} \u00b7 declined and reversed are shown but do not count towards the total.`}</span></>) : null}</td></tr></>) : null}</Fragment>))}</tbody></table></div></div></>) : null}
 {" "}
 {" "}
 {T(v.cmOn) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Communication"}</span>

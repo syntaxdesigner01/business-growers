@@ -619,6 +619,18 @@ journey("the collector hands in the cash and the office counts it", async () => 
       "and clearing the balance reconciles the round on its own",
       paid.e || `${naira(paid.d?.outstanding)} / ${paid.d?.status}`);
   }
+  // The day's rows open to show what the total is actually made of.
+  const day = await get(office.page, `/api/remittances/day?date=${new Date().toISOString().slice(0, 10)}`);
+  ok(day.ok && Array.isArray(day.d.postings), "the day carries the payments behind its totals",
+    day.e || `${day.d?.postings?.length} rows`);
+  if (day.ok) {
+    const mine = day.d.postings.filter((p) => p.collector_id === day.d.collectors[0]?.id);
+    const standing = mine.filter((p) => p.status === "pending" || p.status === "approved")
+      .reduce((a, p) => a + p.amount, 0);
+    ok(standing === (day.d.collectors[0]?.collected ?? 0),
+      "and the breakdown adds up to exactly the figure on the row",
+      `${naira(standing)} vs ${naira(day.d.collectors[0]?.collected)}`);
+  }
   ok(office.noise.length === 0, "no console errors or failed requests", office.noise.join(" | "));
   await office.context.close();
 });
