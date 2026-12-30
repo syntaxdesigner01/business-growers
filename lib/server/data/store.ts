@@ -43,6 +43,7 @@ export class Store {
   withdrawals = () => this.all(refs.withdrawals);
   loans = () => this.all(refs.loans);
   remittances = () => this.all(refs.remittances);
+  remittancePaybacks = () => this.all(refs.remittancePaybacks);
   /** Bounded like the others: a co-op records tens of these a month, not thousands. */
   expenses = () => this.all(refs.expenses);
   salaryPayments = () => this.all(refs.salaryPayments);

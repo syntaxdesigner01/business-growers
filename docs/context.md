@@ -103,6 +103,29 @@ clicking down a list. Approving may carry a corrected **days** figure; the amoun
 card's daily amount, and it is only reachable while no money has moved. A correction is audited as
 `posting.amend` with what it was and what it became.
 
+### Counting the cash
+A round is `pending`, `approved` or `disputed`. **A shortfall is not a status, it is a number.**
+
+`expected` is what the collector's standing postings add up to; `handedIn` is what they declared
+on their own phone; `counted` is what the office actually counted and is **null until a person
+types it**. Everything derived from it — the difference, what is still outstanding — is null too,
+so a round nobody has looked at reports nothing at all and no screen can print a verdict it
+worked out from arithmetic.
+
+The verdict is always passed in by the person counting. A count short of what was expected may
+be an honest round the collector is coming back to settle, and only a person can tell. The count
+stays editable while the round is pending or disputed; re-opening one already approved is
+re-opening a settled decision, so it takes a super admin, and the audit row says `reopened`.
+
+Money brought back later is a **payback** — one row per instalment, never updated and never
+deleted. When the outstanding reaches zero the round becomes `approved` on its own and the audit
+says `remittance.reconciled`: the one thing the system decides for itself, because by then the
+arithmetic is complete and there is no judgement left in it.
+
+In the books, the shortage is booked on the day it was counted and each payback on the day it
+came back, rather than netting one off the other — the cash book works each day back from office
+cash, so changing a past day's figure would move a balance already reconciled to the safe.
+
 ### New savers from collectors
 A collector cannot activate a saver. *Add saver* in the collector app sends a **request**.
 The saver shows as `pending` until an admin verifies it in *Users → Onboarding / Needs
@@ -115,7 +138,9 @@ can, from *Users → Onboarding* or *Users → Cards*, where the daily amount is
   amounts of the cards the collector is responsible for. The home ring shows cash collected
   and savers seen today against it. A saver who has not paid is not "behind" — they simply
   have not filled a box — so never word it that way on screen.
-- *Hand in cash* creates a remittance for the round. The office confirms it, or marks it *short* or *disputed*.
+- *Hand in cash* creates a remittance for the round. What the collector types is their own
+  claim; the office then **counts the cash** and says whether the round is *approved* or
+  *disputed*. See §Counting the cash.
 - *Ask for a payout* on a saver's card sends a **withdrawal request** to the office. It is never
   queued on the device — money leaving the co-op has to be seen by the office — and it is only a
   request: see §Withdrawals. Once approved and the notice is up, it appears under *To deliver*.

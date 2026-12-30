@@ -476,12 +476,38 @@ const routes = [
     input.string("round_date"),
     input.string("note"),
   )))),
-  post("/remittances/:id/decide", admin(async ({ params, input, actor }) => {
-    const id = Number(params.id);
-    await remittances.decideRemittance(
-      id, input.oneOf("status", ["confirmed", "short", "disputed"]), actor.id, input.string("note"));
-    return money.findRemittance(new Store(), (r) => r.id === id);
-  })),
+  // Counting the cash and approving the round are the same act, and the verdict is passed in:
+  // a count short of what was expected is a number, not a decision.
+  post("/remittances/:id/count", staffRoute({ roles: ADMIN, permission: "confirm_remittance" },
+    async ({ params, input, actor }) => {
+      const id = Number(params.id);
+      await remittances.count(
+        id,
+        // Deliberately no floor here. requiredInt's own refusal reads "`counted` must be at
+        // least 0", which is true and is not written for the person reading it; the service
+        // says "A count cannot be negative."
+        input.requiredInt("counted", Number.MIN_SAFE_INTEGER),
+        input.oneOf("status", ["approved", "disputed"]) ?? "approved",
+        actor.id,
+        input.string("note"),
+        // Re-opening a round the office already approved is a super admin's call.
+        actor.role === "super_admin",
+      );
+      return money.findRemittance(new Store(), (r) => r.id === id);
+    })),
+  post("/remittances/:id/payback", staffRoute({ roles: ADMIN, permission: "confirm_remittance" },
+    async ({ params, input, actor }) => {
+      const id = Number(params.id);
+      await remittances.recordPayback(
+        id,
+        input.requiredInt("amount", 1),
+        input.oneOf("method", ["cash", "transfer"]) ?? "cash",
+        input.string("paid_on"),
+        input.string("note"),
+        actor.id,
+      );
+      return money.findRemittance(new Store(), (r) => r.id === id);
+    })),
 
   // ---------- loans ----------
   get("/loans", admin(async ({ input }) => {

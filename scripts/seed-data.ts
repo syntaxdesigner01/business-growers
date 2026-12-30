@@ -142,7 +142,7 @@ const CARDS: { saver: number; daily: number; daysPaid: number; note?: string; ro
  */
 const OWNED = [
   "audit_log", "cards", "commissions", "counters", "customer_kyc", "customers", "expenses", "loans",
-  "markets", "messages", "postings", "remittances", "role_permissions", "salary_payments",
+  "markets", "messages", "postings", "remittances", "remittance_paybacks", "role_permissions", "salary_payments",
   "sessions", "settings", "staff", "staff_kyc", "uniques", "withdrawals",
 ];
 
@@ -476,12 +476,21 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   const shortKey = done.filter(([, r]) => r.amount >= 4_000 && r.day >= recent)
     .sort((a, b) => b[1].amount - a[1].amount)[0]?.[0] ?? null;
 
+  // The newest finished round is left uncounted, so the office opens the screen with something
+  // actually waiting on it — and so "nobody has counted this" has a row of its own to render.
+  const openKey = done.length > 0 ? done[done.length - 1][0] : null;
+
   const marketOf = new Map(STAFF.map((person) => [person.id, person.market]));
   let remitNo = 0;
+  let shortId = 0;
+  let shortMissing = 0;
   for (const [key, round] of done) {
     remitNo += 1;
     const short = key === shortKey;
+    const open = key === openKey && !short;
     const missing = short ? Math.min(2_000, Math.floor(round.amount / 10)) : 0;
+    const countedAt = open ? null : at(round.day, short ? "17:45:00" : "17:30:00");
+    if (short) { shortId = remitNo; shortMissing = missing; }
     put("remittances", key, {
       id: remitNo,
       reference: reference("REM", round.day, remitNo),
@@ -489,12 +498,36 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       marketId: marketOf.get(round.collector) ?? null,
       roundDate: round.day,
       expected: round.amount,
+      // What the collector declared on the phone, kept even once the office's count supersedes it.
       handedIn: round.amount - missing,
+      // Null until a person counts it, which is not the same as counting zero.
+      counted: open ? null : round.amount - missing,
+      countedBy: open ? null : 2,
+      countedAt,
       method: "cash",
-      status: short ? "short" : "confirmed",
-      confirmedBy: 2,
-      confirmedAt: at(round.day, short ? "17:45:00" : "17:30:00"),
+      status: open ? "pending" : short ? "disputed" : "approved",
+      confirmedBy: open ? null : 2,
+      confirmedAt: countedAt,
       note: short ? `\u20a6${missing.toLocaleString("en-US")} short \u2014 collector checking.` : null,
+      createdAt: at(round.day, "17:20:00"),
+    });
+  }
+
+  // Part of the short round came back the next week, so the payback path has data and the
+  // disputed round carries a real outstanding figure rather than the whole gap.
+  let paybackNo = 0;
+  if (shortId > 0 && shortMissing > 1) {
+    const round = done.find(([key]) => key === shortKey)![1];
+    paybackNo += 1;
+    put("remittance_paybacks", paybackNo, {
+      id: paybackNo,
+      remittanceId: shortId,
+      amount: Math.floor(shortMissing / 2),
+      paidOn: round.day < back(asOf, 3) ? back(asOf, 2) : asOf,
+      method: "cash",
+      note: "Brought part of it back.",
+      recordedBy: 2,
+      createdAt: at(round.day < back(asOf, 3) ? back(asOf, 2) : asOf, "11:00:00"),
     });
   }
 
@@ -574,6 +607,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     expenses: expenseNo, // every expense written above, payroll included — not EXPENSES.length
     withdrawals: 0,
     remittances: remitNo,
+    remittance_paybacks: paybackNo,
   };
   for (const [name, last] of Object.entries(counters)) put("counters", name, { last });
 

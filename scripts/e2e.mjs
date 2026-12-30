@@ -556,7 +556,7 @@ journey("a collection taken with no network reaches the office when it comes bac
   await office.context.close();
 });
 
-journey("the collector hands in the cash and the office confirms it", async () => {
+journey("the collector hands in the cash and the office counts it", async () => {
   const agent = await signIn("agent");
   agent.allow("POST /api/remittances"); // the one-hand-in-per-round refusal
 
@@ -583,21 +583,42 @@ journey("the collector hands in the cash and the office confirms it", async () =
   if (!reference) return;
 
   const office = await signIn("super");
-  office.allow("POST /api/remittances/*"); // the already-settled refusal
+  office.allow("POST /api/remittances/*"); // the refusals below
   const list = await get(office.page, "/api/remittances?status=pending");
   const row = list.ok ? list.d.remittances.find((r) => r.reference === reference) : null;
   ok(!!row, "the office sees it waiting", reference);
   if (!row) { await office.context.close(); return; }
-  ok(typeof row.expected === "number" && row.difference === row.handed_in - row.expected,
-    "with what was expected beside what came in",
-    `${naira(row.handed_in)} against ${naira(row.expected)} expected`);
+  // Until a person counts it there is no verdict to report — not a zero, nothing.
+  ok(row.counted === null && row.difference === null && row.outstanding === null,
+    "and reports no difference at all until somebody counts it",
+    `counted=${row.counted} difference=${row.difference}`);
+  const tooSoon = await post(office.page, `/api/remittances/${row.id}/payback`, { amount: 100 });
+  ok(!tooSoon.ok && /Count the cash in hand first/i.test(tooSoon.e),
+    "a payback is refused while there is no shortfall on record", tooSoon.e);
 
-  const confirmed = await post(office.page, `/api/remittances/${row.id}/decide`, { status: "confirmed" });
-  ok(confirmed.ok && confirmed.d.status === "confirmed", "the office confirms it", confirmed.e || confirmed.d.status);
-  ok(confirmed.ok && !!confirmed.d.confirmed_by, "recording who confirmed it", confirmed.d?.confirmed_by);
-  // Settling a round is final: a second decision would move cash that has already been counted.
-  const again = await post(office.page, `/api/remittances/${row.id}/decide`, { status: "short" });
-  ok(!again.ok && /already settled/i.test(again.e), "and a settled round cannot be decided twice", again.e);
+  // The office counts short, and chooses the verdict itself.
+  const short = row.expected - 1000 > 0 ? row.expected - 1000 : 0;
+  const counted = await post(office.page, `/api/remittances/${row.id}/count`, { counted: short, status: "disputed", note: "E2E count" });
+  ok(counted.ok && counted.d.status === "disputed" && counted.d.counted === short,
+    "the office counts the cash and flags the round", counted.e || `${naira(counted.d?.counted)} / ${counted.d?.status}`);
+  ok(counted.ok && counted.d.handed_in === 5000,
+    "keeping what the collector declared beside it", naira(counted.d?.handed_in));
+  ok(counted.ok && counted.d.outstanding === row.expected - short,
+    "with the gap reported as an outstanding figure", naira(counted.d?.outstanding));
+
+  // A count is editable, and the round is not a one-way door.
+  const again = await post(office.page, `/api/remittances/${row.id}/count`, { counted: short + 100, status: "disputed" });
+  ok(again.ok && again.d.counted === short + 100, "and the count can be corrected", again.e || naira(again.d?.counted));
+
+  const owed = again.ok ? again.d.outstanding : 0;
+  if (owed > 0) {
+    const over = await post(office.page, `/api/remittances/${row.id}/payback`, { amount: owed + 1 });
+    ok(!over.ok && /more than the round still owes/i.test(over.e), "a payback over the outstanding is refused", over.e);
+    const paid = await post(office.page, `/api/remittances/${row.id}/payback`, { amount: owed });
+    ok(paid.ok && paid.d.outstanding === 0 && paid.d.status === "approved",
+      "and clearing the balance reconciles the round on its own",
+      paid.e || `${naira(paid.d?.outstanding)} / ${paid.d?.status}`);
+  }
   ok(office.noise.length === 0, "no console errors or failed requests", office.noise.join(" | "));
   await office.context.close();
 });
@@ -1145,18 +1166,26 @@ journey("reconciliation puts what a collector marked beside what they handed in"
   ok(first.ready && first.rows > 0, "reconciliation renders a round for every collector who worked",
     JSON.stringify(first));
 
-  // A round that came up short reads as a loss, not as a neutral figure.
-  const short = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Short')");
+  // A round the office counted short reads as a loss, not as a neutral figure.
+  const short = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Disputed')");
   if (short) {
-    ok(short.difference.startsWith("\u2212"), "a short round's difference reads negative", short.difference);
+    ok(short.difference.startsWith("\u2212"), "a disputed round's difference reads negative", short.difference);
     ok(short.sFg === "#B42318", "and its status pill reads as trouble, not as routine", short.sFg);
+    ok(short.outstanding !== "\u2014", "with what is still owed reported as its own figure", short.outstanding);
   }
 
-  // A round with no hand-in at all is distinguished from one the office has simply not
-  // confirmed yet — both are real states, not the same thing worded differently.
+  // Three states that are genuinely different, and none of them invented from arithmetic:
+  // never handed in, handed in but not counted, and counted.
   const open = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Not handed in')");
   if (open) {
-    ok(open.handedIn === "\u2014", "a round never handed in shows no figure for it, not a zero", open.handedIn);
+    ok(open.counted === "\u2014", "a round never handed in shows no figure for it, not a zero", open.counted);
+    ok(open.difference === "\u2014", "and no difference either — nobody has counted anything", open.difference);
+  }
+  const waiting = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Not counted yet')");
+  if (waiting) {
+    ok(waiting.counted === "\u2014" && waiting.difference === "\u2014",
+      "a round handed in but not counted reports nothing either",
+      `${waiting.counted} / ${waiting.difference}`);
   }
 
   // The footer's totals are the sum of exactly the rows shown, not a separate server figure

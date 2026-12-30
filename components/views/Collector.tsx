@@ -271,9 +271,11 @@ class Component extends DCLogic {
  L: { visit: pcm ? 'People wey never pay' : 'Still to visit', collect: pcm ? 'Collect money' : 'Collect', hand: pcm ? 'Submit cash' : 'Hand in cash', add: pcm ? 'Add new saver' : 'Add saver', round: pcm ? 'Today’s round' : 'Today’s round' },
  got: ng(got), gotK: kf(got), target: ng(target), targetK: kf(target), pct: pct + '%', left: ng(Math.max(0, target - got)), paidN: String(paidN), totalN: String(totalN), paidText: paidN + ' of ' + totalN + ' savers paid',
  ring: 'conic-gradient(#E3B93C 0 ' + pct + '%, #F2EADA ' + pct + '% 100%)', cash: ng(cash), transfer: ng(transfer), handed: handed ? ng(handed) : '₦0', handPending: !!remittance && remittance.status === 'pending', handNot: !remittance,
- handConfirmed: !!remittance && remittance.status === 'confirmed',
- handIssue: !!remittance && (remittance.status === 'short' || remittance.status === 'disputed'),
- handIssueLabel: remittance && remittance.status === 'short' ? 'Marked short' : 'Disputed — talk to the office',
+ // Three states now. "Short" was never a status, only a number, and the office's count is
+ // what settles a round — see context.md §Withdrawals and the remittance screen.
+ handConfirmed: !!remittance && remittance.status === 'approved',
+ handIssue: !!remittance && remittance.status === 'disputed',
+ handIssueLabel: 'Disputed — talk to the office',
  unpaidList: savers.filter((v) => v.unpaid), unpaidN: String(savers.filter((v) => v.unpaid).length), moreUnpaid: String(totalN - paidN - savers.filter((v) => v.unpaid).length),
  payLeft: String(payLeft), hasPay: payLeft> 0, payouts,
  // savers

@@ -15,7 +15,13 @@ export type PostingStatus = "pending" | "approved" | "declined" | "reversed";
 /** Whether a posting still counts towards a card, a round or a total. */
 export const stands = (status: PostingStatus) => status === "pending" || status === "approved";
 export type WithdrawalStatus = "pending" | "approved" | "declined" | "paid";
-export type RemittanceStatus = "pending" | "confirmed" | "short" | "disputed";
+/**
+ * Three values, and a shortfall is not one of them: a shortfall is a number. `approved` and
+ * `disputed` are the office's call once it has counted; `pending` means nobody has yet.
+ */
+export type RemittanceStatus = "pending" | "approved" | "disputed";
+/** What a document written before the count existed may still say. Folded on read. */
+export type LegacyRemittanceStatus = "confirmed" | "short";
 export type LoanStatus = "draft" | "pending" | "approved" | "declined" | "active" | "repaid" | "defaulted";
 export type Method = "cash" | "transfer";
 export type Channel = "collector" | "office" | "transfer";
@@ -236,11 +242,48 @@ export interface Remittance {
   handedIn: number;
   method: Method;
   status: RemittanceStatus;
+  /**
+   * What the office actually counted. **Null until a person types it** — which is not the same
+   * as zero, and is what stops a screen printing a verdict it worked out from arithmetic.
+   */
+  counted: number | null;
+  countedBy: number | null;
+  countedAt: string | null;
+  /** @deprecated Kept so old rows still read; `count()` writes these alongside `counted*`. */
   confirmedBy: number | null;
   confirmedAt: string | null;
   note: string | null;
   /** When the collector handed in. `confirmedAt` is when the office acted, which is not the same. */
   createdAt: string;
+}
+
+/**
+ * remittance_paybacks/{id}: money a collector brought back after a round came up short.
+ * One row per instalment, never updated and never deleted — a correction is another row.
+ */
+export interface RemittancePayback {
+  id: number;
+  remittanceId: number;
+  amount: number;
+  /** Lagos date. */
+  paidOn: string;
+  method: Method;
+  note: string | null;
+  recordedBy: number;
+  createdAt: string;
+}
+
+/**
+ * A stored remittance as the rest of the app may assume it is. Documents written before the
+ * count existed still say `confirmed` or `short`, and Firestore enforces nothing, so every read
+ * folds them. `scripts/backfill-remittances.ts` is what actually rewrites them; this is the belt.
+ */
+export function normalise(r: Remittance): Remittance {
+  const status: RemittanceStatus =
+    (r.status as string) === "confirmed" ? "approved"
+      : (r.status as string) === "short" ? "disputed"
+        : r.status;
+  return { ...r, status, counted: r.counted ?? null };
 }
 
 /** messages/{id} */
