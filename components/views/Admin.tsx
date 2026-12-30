@@ -27,7 +27,7 @@ class Component extends DCLogic {
       payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
-      am: null,
+      am: null, cnt: null, pb: null,
       // The day a round is looked at, and the ledger's range. Read server-side, so each is a
       // real filter and not a label: see componentDidUpdate.
       rmDate: ZD.today(), day: null, dayBusy: false,
@@ -1020,35 +1020,55 @@ class Component extends DCLogic {
         sentAt: submittedAt[c.id] ? ZD.date(submittedAt[c.id]) : '',
         rem: r };
     });
+    // The pill reads the stored status and nothing else. It used to fall back to
+    // `diff < 0 ? 'Short' : 'Amounts match'` for a round still pending — printing a verdict
+    // nobody in the office had reached, off two numbers the system already held.
+    const RM_PILL = {
+      pending: ['Pending', '#FFF4E5', '#C2410C'],
+      approved: ['Approved', '#FBF3D9', '#9A7410'],
+      disputed: ['Disputed', '#FDECEA', '#B42318'],
+    };
+    const canReopen = (s.api.me || {}).role === 'super_admin';
     const rmRows = rmBase.map((x) => {
       const r = x.rem;
-      const diff = x.handed - x.got;
-      const settled = r && r.status !== 'pending';
-      const lab = !r ? ['Not handed in', '#EEF1F4', '#475569']
-        : r.status === 'confirmed' ? ['Confirmed', '#FBF3D9', '#9A7410']
-        : r.status === 'short' ? ['Short ' + ng(Math.abs(diff)), '#FFF4E5', '#C2410C']
-        : r.status === 'disputed' ? ['Flagged for follow-up', '#FDECEA', '#B42318']
-        : diff < 0 ? ['Short ' + ng(-diff), '#FFF4E5', '#C2410C'] : ['Amounts match', '#FBF3D9', '#9A7410'];
-      const decide = (status, note) => () => {
-        if (!r) return;
-        this.act('rm' + r.id, () => ZD.post('/api/remittances/' + r.id + '/decide', { status: status }), note);
-      };
+      // Null until a person has counted. Everything derived from it is null too.
+      const counted = r && r.counted !== null && r.counted !== undefined ? r.counted : null;
+      const outstanding = r && r.outstanding !== null && r.outstanding !== undefined ? r.outstanding : null;
+      const lab = !r ? ['Awaiting hand-in', '#EEF1F4', '#475569'] : (RM_PILL[r.status] || RM_PILL.pending);
+      const approved = !!r && r.status === 'approved';
+      const openCount = () => this.setState({ rowMenu: null, cnt: {
+        id: r.id, name: x.name, market: x.market, expected: x.got, declared: x.handed,
+        // A first count starts EMPTY, with the expected figure only as a placeholder beside it:
+        // one careless click on a pre-filled box would approve a round nobody counted.
+        amount: counted === null ? '' : String(counted), recount: counted !== null, note: '' } });
+      const openPayback = () => this.setState({ rowMenu: null, pb: {
+        id: r.id, name: x.name, outstanding: outstanding || 0,
+        amount: '', method: 'Cash', paidOn: ZD.today(), note: '' } });
       return { ini: ZD.initials(x.name), name: x.name, market: x.market, got: ng(x.got),
-        handed: x.handed ? ng(x.handed) : '\u20a60', method: x.method || 'Not yet',
-        diff: diff === 0 ? '\u20a60' : (diff < 0 ? '\u2212' + ng(-diff) : '+' + ng(diff)),
-        diffFg: diff < 0 ? '#B42318' : '#9A7410', gotRaw: x.got, handedRaw: x.handed,
+        gotRaw: x.got, countedRaw: counted,
+        // An uncounted round prints a dash, in a muted colour. Not a zero.
+        counted: counted === null ? '\u2014' : ng(counted),
+        countedFg: counted === null ? '#94A3B8' : '#1A1205',
+        outstanding: outstanding === null ? '\u2014' : (outstanding === 0 ? '\u20a60' : ng(outstanding)),
+        outRaw: outstanding,
+        outFg: outstanding === null ? '#94A3B8' : (outstanding > 0 ? '#B42318' : '#9A7410'),
+        sentAt: x.sentAt,
+        method: x.method || 'Not yet',
         status: lab[0], sBg: lab[1], sFg: lab[2],
-        open: !!r && !settled, closed: !r || settled,
-        canFlag: !!r && !settled && diff < 0, canConfirm: !!r && !settled,
+        open: !!r && counted === null, closed: !r || counted !== null,
+        canCount: !!r && (!approved || canReopen), countLabel: counted === null ? 'Count cash in hand' : (approved ? 'Re-open and re-count' : 'Edit cash in hand'),
+        count: openCount,
         ...rowMenu('rm' + x.id, x.name + ' remittance', !r
           ? [['Waiting for the collector to hand in', {}, 'n', 'check', null]]
-          : settled
-            ? [['Already settled', {}, 'n', 'check', null]]
-            : [['Confirm received', {}, 'g', 'check', decide('confirmed', 'Remittance confirmed.')],
-               diff < 0 ? ['Mark as short', {}, 'r', 'flag', decide('short', 'Marked short.')] : null,
-               ['Flag for follow-up', {}, 'r', 'flag', decide('disputed', 'Flagged for follow-up.')]]),
-        confirm: decide('confirmed', 'Remittance confirmed.'),
-        flag: decide('disputed', 'Flagged for follow-up.'),
+          : [counted === null
+              ? ['Count cash in hand', {}, 'g', 'coin', openCount]
+              : approved
+                ? (canReopen
+                    ? ['Re-open and re-count', {}, 'n', 'undo', openCount]
+                    : ['Approved \u2014 a super admin can re-open it', {}, 'n', 'check', null])
+                : ['Edit cash in hand', {}, 'n', 'coin', openCount],
+             outstanding !== null && outstanding > 0
+               ? ['Record payback', {}, 'g', 'coin', openPayback] : null]),
         undo: null };
     });
 
@@ -1409,8 +1429,67 @@ class Component extends DCLogic {
     const amDays = AM && AM.days !== '' ? +AM.days : 0;
     const amOk = !!AM && amDays >= 1 && amDays <= 31;
 
+    // ---- counting the cash in hand, and money that comes back afterwards.
+    // The verdict is always a deliberate choice: two buttons, never a subtraction.
+    const CN = s.cnt;
+    const cnAmt = CN && CN.amount !== '' ? +CN.amount : null;
+    const cnDiff = CN && cnAmt !== null ? cnAmt - CN.expected : null;
+    const PB = s.pb;
+    const pbAmt = PB && PB.amount !== '' ? +PB.amount : 0;
+    const pbLeft = PB ? PB.outstanding - pbAmt : 0;
+    const pbOk = !!PB && pbAmt >= 1 && pbAmt <= PB.outstanding;
+
     const bn = BANNERS[sec] || BANNERS.people;
     return {
+      // the count
+      cntOpen: !!CN,
+      cntName: CN ? CN.name : '', cntMarket: CN ? CN.market : '',
+      cntExpected: CN ? ng(CN.expected) : '', cntDeclared: CN ? ng(CN.declared) : '',
+      cntAmount: CN ? CN.amount : '', cntPlaceholder: CN ? String(CN.expected) : '',
+      onCntAmount: (e) => this.setState({ cnt: { ...s.cnt, amount: e.target.value.replace(/\D/g, '') } }),
+      cntNote: CN ? CN.note : '', onCntNote: (e) => this.setState({ cnt: { ...s.cnt, note: e.target.value } }),
+      cntTitle: CN && CN.recount ? 'Re-count the cash in hand' : 'Count the cash in hand',
+      cntHasDiff: cnDiff !== null,
+      cntDiff: cnDiff === null ? ''
+        : cnDiff === 0 ? 'It matches the ' + ng(CN.expected) + ' the round expected.'
+        : cnDiff < 0 ? ng(-cnDiff) + ' short of the ' + ng(CN.expected) + ' expected.'
+        : ng(cnDiff) + ' more than the ' + ng(CN.expected) + ' expected.',
+      cntDiffFg: cnDiff === null || cnDiff === 0 ? '#9A7410' : (cnDiff < 0 ? '#B42318' : '#9A7410'),
+      cntOk: cnAmt !== null, cntNotOk: cnAmt === null,
+      cntClose: () => this.setState({ cnt: null }),
+      cntSave: (status) => () => {
+        if (cnAmt === null) return;
+        const { id, name } = CN;
+        this.setState({ cnt: null });
+        this.act('rm' + id, () => ZD.post('/api/remittances/' + id + '/count', { counted: cnAmt, status, note: CN.note }),
+          status === 'approved'
+            ? ng(cnAmt) + ' counted and ' + name + "'s round approved."
+            : ng(cnAmt) + ' counted. ' + name + "'s round is disputed.");
+      },
+      // the payback
+      pbOpen: !!PB, pbName: PB ? PB.name : '', pbOutstanding: PB ? ng(PB.outstanding) : '',
+      pbAmount: PB ? PB.amount : '', onPbAmount: (e) => this.setState({ pb: { ...s.pb, amount: e.target.value.replace(/\D/g, '') } }),
+      pbDate: PB ? PB.paidOn : '', onPbDate: (e) => this.setState({ pb: { ...s.pb, paidOn: e.target.value } }),
+      pbNote: PB ? PB.note : '', onPbNote: (e) => this.setState({ pb: { ...s.pb, note: e.target.value } }),
+      pbMethods: ['Cash', 'Transfer'].map((m) => ({ label: m, ...segBtn(PB && PB.method === m), pick: () => this.setState({ pb: { ...s.pb, method: m } }) })),
+      // The footer says what happens next, in so many words.
+      pbNote2: !PB ? ''
+        : pbAmt < 1 ? 'Enter what the collector paid back.'
+        : pbAmt > PB.outstanding ? 'That is more than the ' + ng(PB.outstanding) + ' outstanding.'
+        : pbLeft > 0 ? ng(pbLeft) + ' will still be outstanding.'
+        : 'This clears the balance \u2014 the day is reconciled and the round is approved.',
+      pbOk, pbNotOk: !pbOk,
+      pbClose: () => this.setState({ pb: null }),
+      pbSave: () => {
+        if (!pbOk) return;
+        const { id, name } = PB;
+        const clears = pbLeft === 0;
+        this.setState({ pb: null });
+        this.act('rm' + id, () => ZD.post('/api/remittances/' + id + '/payback',
+          { amount: pbAmt, method: PB.method === 'Transfer' ? 'transfer' : 'cash', paid_on: PB.paidOn, note: PB.note }),
+          clears ? ng(pbAmt) + ' from ' + name + ' clears the round. It is approved.'
+                 : ng(pbAmt) + ' recorded. ' + ng(pbLeft) + ' still outstanding.');
+      },
       amOpen: !!AM,
       amCust: AM ? AM.cust : '', amRef: AM ? AM.ref : '',
       amWas: AM ? AM.was + (AM.was === 1 ? ' day' : ' days') : '',
@@ -1631,7 +1710,12 @@ class Component extends DCLogic {
       onRmDate: (e) => this.setState({ rmDate: e.target.value || ZD.today(), rowMenu: null }),
       rmIsToday: s.rmDate === today, rmDayLabel: s.rmDate === today ? 'Today' : ZD.date(s.rmDate),
       rmBusy: !!s.dayBusy,
-      rmRows, rmCollected: ng(rmBase.reduce((a, r) => a + r.got, 0)), rmHanded: ng(rmBase.reduce((a, r) => a + r.handed, 0)), rmGap: ng(rmBase.reduce((a, r) => a + r.got - r.handed, 0)), rmOpen: String(rmRows.filter((r) => r.open).length),
+      // Tiles: what was collected, what the office has actually counted, what is still owed,
+      // and how many collectors nobody has got to yet.
+      rmRows, rmCollected: ng(rmBase.reduce((a, r) => a + r.got, 0)),
+      rmCounted: ng(rmRows.reduce((a, r) => a + (r.countedRaw ?? 0), 0)),
+      rmGap: ng(rmRows.reduce((a, r) => a + (r.outstanding === '\u2014' ? 0 : (r.outRaw ?? 0)), 0)),
+      rmOpen: String(rmRows.filter((r) => r.open).length),
       // users: staff
       staffTabs: [['all', 'All'], ['col', 'Collectors'], ['admin', 'Admins'], ['leave', 'On leave'], ['susp', 'Suspended']].map(([k, label]) => ({ label, count: String(staffAll.filter(staffF[k]).length), on: s.staffTab === k, off: s.staffTab !== k, pick: () => this.setState({ staffTab: k, staffSel: null }) })),
       staffList: staffAll.filter(staffF[s.staffTab]), staffOnDuty: String(staffAll.filter((x) => !x.leave).length), staffLeave: String(staffAll.filter((x) => x.leave).length),
@@ -2025,9 +2109,10 @@ class Component extends DCLogic {
       ...(() => {
         const rc = s.recon;
         const rounds = rc ? rc.rounds : [];
-        const STATUS_LABEL = { confirmed: 'Confirmed', short: 'Short', disputed: 'Disputed', pending: 'Awaiting confirmation', not_handed_in: 'Not handed in' };
-        const STATUS_TONE = { confirmed: 'approved', short: 'flagged', disputed: 'declined', pending: 'pending', not_handed_in: 'pending' };
-        const short = rounds.filter((r) => r.status === 'short' || r.status === 'disputed' || r.status === 'not_handed_in');
+        // Three statuses, and a shortfall is not one of them — it is the outstanding figure.
+        const STATUS_LABEL = { approved: 'Approved', disputed: 'Disputed', pending: 'Not counted yet', not_handed_in: 'Not handed in' };
+        const STATUS_TONE = { approved: 'approved', disputed: 'declined', pending: 'pending', not_handed_in: 'pending' };
+        const short = rounds.filter((r) => (r.outstanding ?? 0) > 0 || r.status === 'not_handed_in');
         return {
           reconReady: !!rc,
           reconBusy: s.reconBusy,
@@ -2039,20 +2124,23 @@ class Component extends DCLogic {
               market: r.market || '—',
               day: ZD.date(r.day),
               collected: ng(r.collected),
-              handedIn: r.handedIn === null ? '—' : ng(r.handedIn),
-              difference: r.difference === 0 ? '—' : ng(r.difference),
-              short: r.difference < 0,
+              // A dash, not a zero: nobody has counted it, so there is no figure to show.
+              counted: r.counted === null ? '—' : ng(r.counted),
+              difference: r.difference === null ? '—' : (r.difference === 0 ? '—' : ng(r.difference)),
+              outstanding: r.outstanding === null ? '—' : (r.outstanding === 0 ? '—' : ng(r.outstanding)),
+              paidBack: r.paidBack > 0 ? ng(r.paidBack) : '',
+              short: (r.difference ?? 0) < 0,
               status: STATUS_LABEL[r.status] || r.status,
               sBg: b, sFg: f,
             };
           }),
           reconCount: rc ? (rounds.length + (rounds.length === 1 ? ' round' : ' rounds') + ' in this period') : '',
           reconCollected: rc ? ng(rounds.reduce((a, r) => a + r.collected, 0)) : '',
-          reconHanded: rc ? ng(rounds.reduce((a, r) => a + (r.handedIn || 0), 0)) : '',
-          reconShortTotal: rc ? ng(short.reduce((a, r) => a + Math.abs(Math.min(0, r.difference)), 0)) : '',
+          reconHanded: rc ? ng(rounds.reduce((a, r) => a + (r.counted || 0), 0)) : '',
+          reconShortTotal: rc ? ng(short.reduce((a, r) => a + (r.outstanding ?? 0), 0)) : '',
           reconShortCount: short.length,
           reconHasShort: short.length > 0,
-          reconNote: 'Both halves already exist — what a collector marked, and what they handed in. A difference that is not zero is the thing to ask about the same day, not at month end.',
+          reconNote: 'What a collector marked, beside what the office actually counted. A round nobody has counted shows no difference at all — the question to ask the same day is an outstanding figure, not an arithmetic one.',
         };
       })(),
 
@@ -2876,6 +2964,60 @@ export default createView(Component, (v) => (
 <button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table>
 <div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.lgCount)}`}</span>
 <span className="zd-fw-700">{`Total ${S(v.lgTotal)}`}</span></div></div>
+{T(v.cntOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="cntTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="cntTitle" className="zd-serif zd-h7180e3c">{`${S(v.cntTitle)}`}</span>
+<span className="zd-he85b53a">{"Type what you actually counted, then say whether the round is settled. A short count is not a verdict on its own."}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.cntClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collector"}</span>
+<span className="zd-h8ce5991">{`${S(v.cntName)}`}</span>
+<span className="zd-label-sm">{`${S(v.cntMarket)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Expected from postings"}</span>
+<span className="zd-h8ce5991">{`${S(v.cntExpected)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Declared on the phone"}</span>
+<span className="zd-h8ce5991">{`${S(v.cntDeclared)}`}</span></div></div>
+<label className="zd-hd25955b">{"Cash in hand"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.cntAmount)} onChange={E(v.onCntAmount)} placeholder={A(v.cntPlaceholder)} /></label>
+{T(v.cntHasDiff) ? (<><span style={css(`font-size: 13px; font-weight: 600; color: ${S(v.cntDiffFg)}`)}>{`${S(v.cntDiff)}`}</span></>) : null}
+<label className="zd-hd25955b">{"Note (optional)"}
+<input className="zd-h064139a" type="text" value={V(v.cntNote)} onChange={E(v.onCntNote)} placeholder="e.g. Two notes missing, collector checking" /></label></div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{"The verdict is yours, not the arithmetic\u2019s."}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.cntClose)}>{"Cancel"}</button>
+{" "}
+{T(v.cntOk) ? (<><button className="zd-h5881cf3" type="button" onClick={E(v.cntSave('disputed'))}>{"Flag as disputed"}</button>
+{" "}
+<button className="zd-h250eedc" type="button" onClick={E(v.cntSave('approved'))}>{"Approve round"}</button></>) : null}
+{" "}
+{T(v.cntNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Type what you counted"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
+{T(v.pbOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="pbTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="pbTitle" className="zd-serif zd-h7180e3c">{"Record a payback"}</span>
+<span className="zd-he85b53a">{"Money the collector has brought back since. Each instalment is its own record \u2014 nothing here is ever rewritten."}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.pbClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collector"}</span>
+<span className="zd-h8ce5991">{`${S(v.pbName)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Outstanding"}</span>
+<span className="zd-h8ce5991">{`${S(v.pbOutstanding)}`}</span></div></div>
+<label className="zd-hd25955b">{"How much came back?"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.pbAmount)} onChange={E(v.onPbAmount)} placeholder="0" /></label>
+<label className="zd-hd25955b">{"On what day?"}
+<input className="zd-h064139a" type="date" value={V(v.pbDate)} onChange={E(v.onPbDate)} /></label>
+<div className="zd-hd25955b">{"How?"}
+<div className="zd-h87afb81" role="group" aria-label="How it came back">{L(v.pbMethods).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div>
+<label className="zd-hd25955b">{"Note (optional)"}
+<input className="zd-h064139a" type="text" value={V(v.pbNote)} onChange={E(v.onPbNote)} placeholder="e.g. Brought the rest on Monday" /></label></div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.pbNote2)}`}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.pbClose)}>{"Cancel"}</button>
+{" "}
+{T(v.pbOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.pbSave)}>{"Record payback"}</button></>) : null}
+{" "}
+{T(v.pbNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Record payback"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
 {T(v.amOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="amTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
 {" "}
 <span className="zd-h460c9bc"><span id="amTitle" className="zd-serif zd-h7180e3c">{"Correct the days and approve"}</span>
@@ -3435,15 +3577,17 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"MARKET"}</th>
 <th className="zd-th">{"ROUND"}</th>
 <th className="zd-th-right">{"COLLECTED"}</th>
-<th className="zd-th-right">{"HANDED IN"}</th>
+<th className="zd-th-right">{"COUNTED"}</th>
 <th className="zd-th-right">{"DIFFERENCE"}</th>
+<th className="zd-th-right">{"OUTSTANDING"}</th>
 <th className="zd-th">{"OFFICE"}</th></tr></thead>
 <tbody>{L(v.reconRows).map((_r, $index) => (<Fragment key={$index}><tr className="zd-tr"><td className="zd-h1dd1a4e" data-l="COLLECTOR">{`${S(_r?.collector)}`}</td>
 <td className="zd-h6c912f5" data-l="MARKET">{`${S(_r?.market)}`}</td>
 <td className="zd-h6c912f5" data-l="ROUND">{`${S(_r?.day)}`}</td>
 <td data-fig="" className="zd-h2eda27d" data-l="COLLECTED">{`${S(_r?.collected)}`}</td>
-<td data-fig="" className="zd-h2eda27d" data-l="HANDED IN">{`${S(_r?.handedIn)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="COUNTED">{`${S(_r?.counted)}`}</td>
 <td data-fig="" className={A(_r?.short ? 'zd-h2eda27d zd-fin-out' : 'zd-h2eda27d')} data-l="DIFFERENCE">{`${S(_r?.difference)}`}</td>
+<td data-fig="" className="zd-h2eda27d" data-l="OUTSTANDING">{`${S(_r?.outstanding)}`}</td>
 <td className="zd-td" data-l="OFFICE"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}`)}>{`${S(_r?.status)}`}</span></td></tr></Fragment>))}</tbody></table></div>
 <div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.reconCount)}`}</span>
 <span className="zd-fw-700">{`Collected ${S(v.reconCollected)} \u00b7 Handed in ${S(v.reconHanded)}`}</span></div>
@@ -3855,16 +3999,16 @@ export default createView(Component, (v) => (
 <span>{"29 Oct"}</span></div></div></div></div>
 <div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collected"}</span>
 <span className="zd-h8ce5991">{`${S(v.rmCollected)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Handed in"}</span>
-<span className="zd-h8ce5991">{`${S(v.rmHanded)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Not yet handed in"}</span>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Cash counted"}</span>
+<span className="zd-h8ce5991">{`${S(v.rmCounted)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Still outstanding"}</span>
 <span className="zd-h33e938d">{`${S(v.rmGap)}`}</span></div>
 <div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Waiting on you"}</span>
 <span className="zd-h8ce5991">{`${S(v.rmOpen)} collectors`}</span></div></div>
 <div className="zd-h1cb0073"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"COLLECTOR"}</th>
 <th className="zd-th-right">{"COLLECTED"}</th>
-<th className="zd-th-right">{"HANDED IN"}</th>
-<th className="zd-th-right">{"DIFFERENCE"}</th>
+<th className="zd-th-right">{"CASH IN HAND"}</th>
+<th className="zd-th-right">{"OUTSTANDING"}</th>
 <th className="zd-th">{"HOW"}</th>
 <th className="zd-th">{"CHECK"}</th>
 <th className="zd-h42cc44c"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
@@ -3872,8 +4016,8 @@ export default createView(Component, (v) => (
 <span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
 <span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></span></td>
 <td className="zd-hb5400c2" data-l="COLLECTED">{`${S(_r?.got)}`}</td>
-<td data-fig="" className="zd-h7a41850" data-l="HANDED IN">{`${S(_r?.handed)}`}</td>
-<td style={css(`padding: 12px 8px; border-bottom: 1px solid #F4F6F8; text-align: right; font-weight: 700; color: ${S(_r?.diffFg)}`)} data-l="DIFFERENCE">{`${S(_r?.diff)}`}</td>
+<td data-fig="" style={css(`padding: 12px 8px; border-bottom: 1px solid #F4F6F8; text-align: right; font-weight: 700; color: ${S(_r?.countedFg)}`)} data-l="CASH IN HAND">{`${S(_r?.counted)}`}</td>
+<td data-fig="" style={css(`padding: 12px 8px; border-bottom: 1px solid #F4F6F8; text-align: right; font-weight: 700; color: ${S(_r?.outFg)}`)} data-l="OUTSTANDING">{`${S(_r?.outstanding)}`}</td>
 <td className="zd-h3821e53" data-l="HOW">{`${S(_r?.method)}`}</td>
 <td className="zd-td" data-l="CHECK"><span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: ${S(_r?.sBg)}; color: ${S(_r?.sFg)}; white-space: nowrap`)}>{`${S(_r?.status)}`}</span></td>
 <td className="zd-hfffd6c0"><button type="button" onClick={E(_r?.toggle)} aria-haspopup="menu" aria-expanded={A(_r?.expanded)} aria-label={A(_r?.menuLabel)} className="zd-adm-rowmenu" style={css(`border-color: ${S(_r?.dotBd)}; background: ${S(_r?.dotBg)}`)}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle>

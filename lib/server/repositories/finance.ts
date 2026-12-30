@@ -4,7 +4,7 @@ import { availableNow } from "../cards";
 import { smsUnitCost } from "../config";
 import * as refs from "../data/refs";
 import { sum, type Store } from "../data/store";
-import { stands, type Expense, type Loan, type Posting } from "../data/types";
+import { normalise, stands, type Expense, type Loan, type Posting } from "../data/types";
 import { byDay, compareEntries, entry, runningCash, totals, type Entry, type Totals } from "../finance/entries";
 import { at19, endOf, previous, startOf, within, type Range } from "../finance/range";
 import { flat } from "../interest";
@@ -191,25 +191,48 @@ async function lending(store: Store, range: Range): Promise<Entry[]> {
 
 async function handIns(store: Store, range: Range): Promise<Entry[]> {
   const staff = await store.staffById();
+  const markets = await store.marketsById();
   const out: Entry[] = [];
-  for (const r of await store.remittances()) {
-    // A pending hand-in has not reached the office yet; `confirmedAt` is when it did.
-    if (r.confirmedAt === null || !within(range, r.confirmedAt)) continue;
+  for (const raw of await store.remittances()) {
+    const r = normalise(raw);
+    // Cash reaches the books when the office counts it, not when the collector says they
+    // brought it. A round nobody has counted is not money in the office.
+    const at = r.countedAt ?? r.confirmedAt;
+    if (r.counted === null || at === null || !within(range, at)) continue;
     const shell = {
-      at: r.confirmedAt,
+      at,
       source: "remittances" as const,
       sourceId: r.id,
       reference: r.reference,
-      party: (await store.marketsById()).get(r.marketId)?.name ?? null,
+      party: markets.get(r.marketId)?.name ?? null,
       staff: staff.get(r.collectorId)?.fullName ?? null,
       staffId: r.collectorId,
       marketId: r.marketId,
       status: r.status,
     };
-    out.push(entry("remittance", r.handedIn, shell));
-    // Less came in than the round added up to. Without this the difference leaves no trace.
-    const missing = r.expected - r.handedIn;
-    if (missing > 0 && r.status !== "confirmed") out.push(entry("shortage", missing, shell));
+    out.push(entry("remittance", r.counted, shell));
+    // Less was counted than the round added up to. Booked on the day it was counted, with no
+    // condition on the status: a loss that only appears when a status permits it is a loss the
+    // status can hide. What comes back later is its own entry, on the day it comes back.
+    const missing = r.expected - r.counted;
+    if (missing > 0) out.push(entry("shortage", missing, shell));
+  }
+  // Money a collector brought back after a short round, each instalment on its own day.
+  for (const p of await store.remittancePaybacks()) {
+    const round = (await store.remittances()).find((r) => r.id === p.remittanceId);
+    const at = endOf(p.paidOn);
+    if (!within(range, at)) continue;
+    out.push(entry("payback", p.amount, {
+      at,
+      source: "remittance_paybacks" as const,
+      sourceId: p.id,
+      reference: round?.reference ?? null,
+      party: round ? (markets.get(round.marketId)?.name ?? null) : null,
+      staff: round ? (staff.get(round.collectorId)?.fullName ?? null) : null,
+      staffId: round?.collectorId ?? null,
+      marketId: round?.marketId ?? null,
+      status: "approved",
+    }));
   }
   return out;
 }
@@ -259,14 +282,15 @@ export async function entriesFor(store: Store, range: Range): Promise<Entry[]> {
  * separately, because this figure has to reconcile to the safe and the bank.
  */
 export async function officeCash(store: Store): Promise<number> {
-  // Any round the office has decided on — a short one still delivered what did arrive, and
-  // counting only "confirmed" would leave that money out of the safe it is sitting in.
-  const confirmed = (await store.remittances()).filter((r) => r.status !== "pending");
+  // Every round that has been counted, whatever the office then called it. Status is a
+  // judgement; cash in the safe is not, and a disputed round still delivered what did arrive.
+  const counted = (await store.remittances()).filter((r) => r.counted !== null);
+  const broughtBack = sum(await store.remittancePaybacks(), (p) => p.amount);
   const repaid = sum(await store.loans(), (l) => sum(l.repayments, (r) => r.amount));
   const paidOut = sum((await store.withdrawals()).filter((w) => w.status === "paid"), (w) => w.amount);
   const lent = sum((await store.loans()).filter((l) => l.disbursedAt !== null), (l) => l.amount);
   const costs = sum((await store.expenses()).filter(spent), (e) => e.amount);
-  return sum(confirmed, (r) => r.handedIn) + repaid - paidOut - lent - costs;
+  return sum(counted, (r) => r.counted!) + broughtBack + repaid - paidOut - lent - costs;
 }
 
 /**
@@ -281,11 +305,15 @@ export async function collectorFloat(store: Store): Promise<number> {
     refs.postings().where("status", "==", status)
       .aggregate({ total: AggregateField.sum("amount") }).get()
       .then((snap) => snap.data().total ?? 0)));
-  // Once a round is decided the collector is clear of the whole of it — what they handed over
-  // is the office's, and anything missing is a loss, not still in their pocket. So the float is
-  // what the undecided rounds were worth, which is `expected` on everything already settled
+  // Once a round has been COUNTED the collector is clear of the whole of it — what they handed
+  // over is the office's, and anything missing is a loss, not still in their pocket. So the
+  // float is what the uncounted rounds were worth: `expected` on everything already counted
   // taken off everything ever marked.
-  const handed = sum((await store.remittances()).filter((r) => r.status !== "pending"), (r) => r.expected);
+  //
+  // Deliberately not net of paybacks. Subtracting `counted + paid_back` would make this read as
+  // if the collector were still holding money they are not — what a short round still owes is
+  // reported per round as `outstanding`, which is where the office chases it.
+  const handed = sum((await store.remittances()).filter((r) => r.counted !== null), (r) => r.expected);
   // Not clamped at zero: if the office has confirmed more than the collectors ever marked,
   // something is wrong with the records and hiding it behind a 0 would be the worst answer.
   return marked.reduce((a, b) => a + b, 0) - handed;
@@ -475,8 +503,12 @@ export interface Round {
   market: string | null;
   day: string;
   collected: number;
-  handedIn: number | null;
-  difference: number;
+  /** What the office counted. Null until someone did — which is not the same as zero. */
+  counted: number | null;
+  paidBack: number;
+  /** Null until counted, so no screen can read a verdict out of arithmetic. */
+  difference: number | null;
+  outstanding: number | null;
   status: string;
 }
 
@@ -504,8 +536,13 @@ export async function reconciliation(store: Store, range: Range): Promise<Round[
   const staff = await store.staffById();
   const markets = await store.marketsById();
   const handed = new Map((await store.remittances())
+    .map(normalise)
     .filter((r) => r.roundDate >= range.from && r.roundDate <= range.to)
     .map((r) => [`${r.collectorId}_${r.roundDate}`, r]));
+  const back = new Map<number, number>();
+  for (const p of await store.remittancePaybacks()) {
+    back.set(p.remittanceId, (back.get(p.remittanceId) ?? 0) + p.amount);
+  }
 
   const keys = new Set([...marked.keys(), ...handed.keys()]);
   return [...keys].map((key) => {
@@ -513,15 +550,20 @@ export async function reconciliation(store: Store, range: Range): Promise<Round[
     const collectorId = Number(id);
     const round = handed.get(key);
     const collected = marked.get(key) ?? 0;
-    const handedIn = round ? round.handedIn : null;
+    const counted = round ? round.counted : null;
+    const paidBack = round ? (back.get(round.id) ?? 0) : 0;
     return {
       collector: staff.get(collectorId)?.fullName ?? null,
       collectorId,
       market: markets.get(round?.marketId ?? staff.get(collectorId)?.marketId ?? 0)?.name ?? null,
       day,
       collected,
-      handedIn,
-      difference: (handedIn ?? 0) - collected,
+      counted,
+      paidBack,
+      // Null, not a full-size shortfall worked out from a missing figure: `(handedIn ?? 0) -
+      // collected` used to read a round nobody had touched as if every naira were missing.
+      difference: counted === null || !round ? null : counted - round.expected,
+      outstanding: counted === null || !round ? null : Math.max(0, round.expected - counted - paidBack),
       status: round ? round.status : "not_handed_in",
     };
   }).sort((a, b) => b.day.localeCompare(a.day) || (a.collector ?? "").localeCompare(b.collector ?? ""));

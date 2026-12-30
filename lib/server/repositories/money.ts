@@ -2,7 +2,7 @@ import "server-only";
 import { availableNow } from "../cards";
 import { flat } from "../interest";
 import { countBy, sum, type Store } from "../data/store";
-import type { Loan, Remittance, Withdrawal } from "../data/types";
+import { normalise, type Loan, type Remittance, type RemittancePayback, type Withdrawal } from "../data/types";
 import { instant, today } from "../time";
 import { isId } from "../validate";
 import { isOpen } from "./cards";
@@ -90,7 +90,33 @@ export const owedToSavers = async (store: Store) =>
 
 // ---------- remittances ----------
 
-async function shapeRemittance(store: Store, r: Remittance) {
+/** What a round has been paid back since, by remittance id. */
+export async function paybacksByRemittance(store: Store): Promise<Map<number, RemittancePayback[]>> {
+  const map = new Map<number, RemittancePayback[]>();
+  for (const p of await store.remittancePaybacks()) {
+    map.set(p.remittanceId, [...(map.get(p.remittanceId) ?? []), p]);
+  }
+  return map;
+}
+
+/**
+ * What a round comes to, once the office has counted it.
+ *
+ * All three are **null until `counted` is**, and that is the whole point: a round nobody has
+ * looked at reports no difference at all, so no screen can render a verdict out of arithmetic.
+ */
+export function derive(r: Remittance, paybacks: RemittancePayback[]) {
+  const paidBack = sum(paybacks, (p) => p.amount);
+  if (r.counted === null) return { difference: null, paid_back: paidBack, outstanding: null };
+  return {
+    difference: r.counted - r.expected,
+    paid_back: paidBack,
+    outstanding: Math.max(0, r.expected - r.counted - paidBack),
+  };
+}
+
+async function shapeRemittance(store: Store, raw: Remittance, paybacks: RemittancePayback[] = []) {
+  const r = normalise(raw);
   const staff = await store.staffById();
   return {
     id: r.id,
@@ -100,8 +126,12 @@ async function shapeRemittance(store: Store, r: Remittance) {
     market: (await store.marketsById()).get(r.marketId)?.name ?? null,
     round_date: r.roundDate,
     expected: r.expected,
+    /** What the collector declared on their own device. Superseded by the count, never deleted. */
     handed_in: r.handedIn,
-    difference: r.handedIn - r.expected,
+    counted: r.counted,
+    counted_by: r.countedBy === null ? null : (staff.get(r.countedBy)?.fullName ?? null),
+    counted_at: r.countedAt,
+    ...derive(r, paybacks),
     method: r.method,
     status: r.status,
     confirmed_by: r.confirmedBy === null ? null : (staff.get(r.confirmedBy)?.fullName ?? null),
@@ -119,21 +149,42 @@ export async function listRemittances(
   date: string | null = null,
 ) {
   const found = (await store.remittances()).filter(
-    (r) => (status === null || r.status === status)
+    (r) => (status === null || normalise(r).status === status)
       && (collectorId === null || r.collectorId === collectorId)
       && (date === null || r.roundDate === date),
   );
   const ordered = [...found].sort((a, b) => b.roundDate.localeCompare(a.roundDate) || b.id - a.id);
-  return Promise.all(ordered.map((r) => shapeRemittance(store, r)));
+  // Loaded once for the whole page rather than per row.
+  const paybacks = await paybacksByRemittance(store);
+  return Promise.all(ordered.map((r) => shapeRemittance(store, r, paybacks.get(r.id) ?? [])));
 }
 
 export async function findRemittance(store: Store, match: (r: Remittance) => boolean) {
   const found = (await store.remittances()).find(match);
-  return found ? shapeRemittance(store, found) : null;
+  if (!found) return null;
+  const paybacks = (await store.remittancePaybacks())
+    .filter((p) => p.remittanceId === found.id)
+    .sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.id - a.id);
+  const staff = await store.staffById();
+  return {
+    ...(await shapeRemittance(store, found, paybacks)),
+    // Only on the single round: the list carries the totals it needs and nothing more.
+    paybacks: paybacks.map((p) => ({
+      id: p.id, amount: p.amount, paid_on: p.paidOn, method: p.method, note: p.note,
+      recorded_by: staff.get(p.recordedBy)?.fullName ?? null, created_at: p.createdAt,
+    })),
+  };
 }
 
 export const pendingRemittances = async (store: Store) =>
-  (await store.remittances()).filter((r) => r.status === "pending").length;
+  (await store.remittances()).filter((r) => normalise(r).status === "pending").length;
+
+/**
+ * Rounds nobody has counted. "Pending" means no decision is recorded; what the office actually
+ * has to get to is a round with no figure against it, and for a disputed round those differ.
+ */
+export const uncountedRemittances = async (store: Store) =>
+  (await store.remittances()).filter((r) => r.counted === null).length;
 
 /** Who had handed in on a given day, and when. Keyed by collector, for the day screen. */
 export async function submissionsOn(store: Store, date: string): Promise<Record<number, string | null>> {

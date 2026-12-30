@@ -3,7 +3,7 @@ import type { CollectionReference, DocumentReference } from "firebase-admin/fire
 import { db } from "../db";
 import type {
   AuditEntry, Card, Commission, Customer, Expense, KycRecord, Loan, Market, Message, Posting,
-  Remittance, SalaryPayment, Staff, Withdrawal,
+  Remittance, RemittancePayback, SalaryPayment, Staff, Withdrawal,
 } from "./types";
 
 const collection = <T>(name: string) => () => db().collection(name) as CollectionReference<T>;
@@ -20,6 +20,8 @@ export const postings = collection<Posting>("postings");
 export const withdrawals = collection<Withdrawal>("withdrawals");
 export const loans = collection<Loan>("loans");
 export const remittances = collection<Remittance>("remittances");
+/** remittance_paybacks/{id}: one row per instalment of money returned after a short round. */
+export const remittancePaybacks = collection<RemittancePayback>("remittance_paybacks");
 export const expenses = collection<Expense>("expenses");
 /** salary_payments/{staffId}_{month}: keyed so a month can only be paid once per person. */
 export const salaryPayments = collection<SalaryPayment>("salary_payments");
