@@ -6,6 +6,20 @@ the rules themselves are in `context.md`.
 
 ---
 
+## The collector's photograph still waits for network
+
+**Now:** the add-a-saver wizard says the photograph is taken at the office, or in the market once
+there is signal. Nothing on the device queues an image.
+
+**Why:** a photograph is multiple megabytes and would have to live in IndexedDB alongside a
+queue meant for rows of a few hundred bytes, on a cheap phone, for however long the market has
+no signal. The step says so plainly instead of failing quietly later.
+
+**What closes it:** a separate upload that runs only when online, reusing `/api/photos`, with
+its own small queue holding a handle rather than the bytes.
+
+---
+
 ## A stale offline queue is refused, not guessed at
 
 **Now:** a collector's phone that still holds `{account_id, amount}` entries from the old build

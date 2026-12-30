@@ -4,6 +4,8 @@ import { Store } from "../data/store";
 import { roundFor } from "../repositories/customers";
 import { totalFor } from "../repositories/postings";
 import { now, parseWhen } from "../time";
+import type { Actor } from "../auth/types";
+import { createCustomer } from "./customers";
 import { post } from "./savings";
 
 // Offline sync for the collector app. The device makes each posting's reference, so sending the
@@ -18,6 +20,51 @@ export function takenAt(value: unknown): string {
   const current = now();
   const parsed = parseWhen(value);
   return parsed === null || parsed > current ? current : parsed;
+}
+
+/**
+ * Savers a collector took down in the market, sent when there is signal.
+ *
+ * `collectorId` and the market come from the session, never the payload: a device must not be
+ * able to file a record onto somebody else's round. One bad entry never blocks the rest, and a
+ * row the server rejected stays in the device's queue so the collector can see why.
+ */
+export async function syncSavers(queued: Record<string, unknown>[], actor: Actor) {
+  const accepted: { request_ref: string; id: number; code: string }[] = [];
+  const duplicates: string[] = [];
+  const failed: { request_ref: string | null; error: string }[] = [];
+
+  for (const item of queued) {
+    const ref = typeof item.request_ref === "string" && item.request_ref !== "" ? item.request_ref : null;
+    try {
+      if (!ref) throw HttpError.badRequest("This one was saved without a reference, so it cannot be sent safely.");
+      const result = await createCustomer({
+        fullName: String(item.full_name ?? ""),
+        nickname: typeof item.nickname === "string" ? item.nickname : null,
+        phone: String(item.phone ?? ""),
+        email: typeof item.email === "string" ? item.email : null,
+        // From the session, not the device.
+        marketId: null,
+        stall: typeof item.stall === "string" ? item.stall : null,
+        trade: typeof item.trade === "string" ? item.trade : null,
+        collectorId: null,
+        card: null,
+        requestRef: ref,
+        kyc: (item.kyc ?? null) as Parameters<typeof createCustomer>[0]["kyc"],
+      }, actor);
+      if (result.duplicate) duplicates.push(ref);
+      else accepted.push({ request_ref: ref, id: result.id, code: result.code });
+    } catch (error) {
+      // A domain error carries a message meant for a person; anything else is logged here and
+      // reported neutrally, because a stack trace helps nobody standing in a market.
+      if (error instanceof HttpError) failed.push({ request_ref: ref, error: error.message });
+      else {
+        console.error("[bg-sync]", error);
+        failed.push({ request_ref: ref, error: "This one could not be saved. The office will check it." });
+      }
+    }
+  }
+  return { accepted, duplicates, failed };
 }
 
 export async function syncPostings(queued: Record<string, unknown>[], collectorId: number) {

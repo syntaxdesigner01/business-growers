@@ -337,12 +337,35 @@ journey("a saver a collector sent in waits for the office, then is onboarded", a
   const asked = await post(page, "/api/customers", { full_name: "E2E Pending", phone, market_id: 1, collector_id: 3 });
   ok(asked.ok, "a collector can request a new saver", asked.ok ? asked.d.code : asked.e);
 
+  // The full record, taken down in the market and sent through the queue — twice, because a
+  // phone that re-sends must not make a second saver.
+  const ref = `SVR-E2E-${String(Date.now()).slice(-8)}`;
+  const queued = {
+    request_ref: ref, full_name: "E2E Captured", phone: "0809" + String(Date.now()).slice(-7),
+    stall: "K14", trade: "Pepper",
+    kyc: { bvn: "12345678901", state_of_origin: "Lagos", lga_of_origin: "Ikeja", home_address: "1 Test Road" },
+  };
+  const sent = await post(page, "/api/sync", { postings: [], savers: [queued] });
+  ok(sent.ok && sent.d.savers.accepted.length === 1, "a saver captured in the market reaches the office",
+    sent.e || JSON.stringify(sent.d?.savers));
+  const resent = await post(page, "/api/sync", { postings: [], savers: [queued] });
+  ok(resent.ok && resent.d.savers.duplicates.length === 1 && resent.d.savers.accepted.length === 0,
+    "and re-sending the queue makes no second record", JSON.stringify(resent.d?.savers));
+
   const cardTried = await post(page, "/api/cards", { customer_id: asked.ok ? asked.d.id : 2, daily_amount: 500 });
   ok(!cardTried.ok, "but a collector cannot open a card", cardTried.e);
   await context.close();
 
   const office = await signIn("super");
   office.allow("POST /api/customers/*"); // the verified-twice refusal
+  // The office sees that a record came from the field, and who took it down — without the
+  // identity fields themselves travelling on the bulk list.
+  const queue = await get(office.page, "/api/customers?status=pending");
+  const captured = queue.ok ? queue.d.customers.find((c) => c.name === "E2E Captured") : null;
+  ok(!!captured && captured.has_kyc === true && !!captured.captured_by,
+    "a field-captured record is marked as such, with the capturer named", captured?.captured_by);
+  ok(!!captured && !("bvn" in captured), "and no identity field rides along on the list");
+
   const row = await get(office.page, `/api/customers/${asked.d.id}`);
   ok(row.ok && row.d.status === "pending", "the saver sits as pending", row.ok ? row.d.status : row.e);
 

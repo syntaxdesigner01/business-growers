@@ -85,6 +85,12 @@ export interface Customer {
   collectorId: number | null;
   status: CustomerStatus;
   requestedBy: number | null;
+  /**
+   * The idempotency key a collector's device made before sending, so re-sending a queued
+   * request returns the saver already created rather than making a second one. Null for a
+   * record the office typed in itself, which never leaves the building unsent.
+   */
+  requestRef: string | null;
   approvedBy: number | null;
   approvedAt: string | null;
   createdAt: string;

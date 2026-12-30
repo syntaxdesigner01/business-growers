@@ -168,8 +168,13 @@ function withSession(method: string, path: string, body?: unknown, params?: Reco
 // A fresh store name every time the queued shape changes, so a row written by an older build is
 // never resurrected to fail at sync. v3 carries {card_id, days}; v2 carried {account_id, amount},
 // which the server now refuses by name rather than guessing how many boxes it meant.
-const DB_NAME = "zion-delight-v3";
+// v4 adds a SECOND store for savers a collector took down in the market, keyed on its own
+// request_ref. A second store rather than overloading the first: the two have different shapes,
+// different references and different failure modes, and a queue that holds one kind of thing is
+// a queue you can reason about.
+const DB_NAME = "zion-delight-v4";
 const STORE = "postings";
+const SAVERS = "savers";
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openDb(): Promise<IDBDatabase> {
@@ -181,7 +186,9 @@ function openDb(): Promise<IDBDatabase> {
     }
     const request = indexedDB.open(DB_NAME, 1);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE, { keyPath: "reference" });
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE, { keyPath: "reference" });
+      if (!database.objectStoreNames.contains(SAVERS)) database.createObjectStore(SAVERS, { keyPath: "request_ref" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -193,13 +200,13 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 /** Runs one store operation. Resolves null when IndexedDB is blocked, so a caller can fall back. */
-function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T | null | undefined> {
+function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T> | void, name = STORE): Promise<T | null | undefined> {
   return openDb()
     .then(
       (db) =>
         new Promise<T | null | undefined>((resolve, reject) => {
-          const transaction = db.transaction(STORE, mode);
-          const result = run(transaction.objectStore(STORE));
+          const transaction = db.transaction(name, mode);
+          const result = run(transaction.objectStore(name));
           transaction.oncomplete = () => resolve(result ? result.result : undefined);
           transaction.onerror = () => reject(transaction.error);
         }),
@@ -207,19 +214,20 @@ function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequ
     .catch(() => null);
 }
 
-const LOCAL_KEY = "zd-queue-v3";
+const LOCAL_KEY = "zd-queue-v4";
+const LOCAL_SAVERS = "zd-savers-v4";
 
-function localRows(): Json[] {
+function localRows(key = LOCAL_KEY): Json[] {
   try {
-    return JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+    return JSON.parse(localStorage.getItem(key) || "[]");
   } catch {
     return [];
   }
 }
 
-function saveLocalRows(rows: Json[]): void {
+function saveLocalRows(rows: Json[], key = LOCAL_KEY): void {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(rows));
+    localStorage.setItem(key, JSON.stringify(rows));
   } catch {
     /* private mode: the queue only lives for this page */
   }
@@ -276,20 +284,59 @@ const queue = {
     if (result === null) saveLocalRows(localRows().filter((row) => references.indexOf(row.reference) === -1));
   },
 
-  /** Pushes everything queued. Accepted and duplicate references leave the queue. */
+  /** A saver taken down in the market. The reference is made here, before anything is sent. */
+  async addSaver(saver: Json): Promise<Json> {
+    const row = { ...saver, request_ref: saver.request_ref || reference("SVR"), queued_at: Date.now() };
+    const stored = await tx("readwrite", (store) => { store.put(row); }, SAVERS);
+    if (stored === null) saveLocalRows(localRows(LOCAL_SAVERS).concat([row]), LOCAL_SAVERS);
+    return row;
+  },
+
+  async savers(): Promise<Json[]> {
+    const rows = await tx<Json[]>("readonly", (store) => store.getAll(), SAVERS);
+    return rows === null ? localRows(LOCAL_SAVERS) : rows || [];
+  },
+
+  async removeSavers(refs: string[]): Promise<void> {
+    const result = await tx("readwrite", (store) => { refs.forEach((r) => store.delete(r)); }, SAVERS);
+    if (result === null) {
+      saveLocalRows(localRows(LOCAL_SAVERS).filter((row) => refs.indexOf(row.request_ref as string) === -1), LOCAL_SAVERS);
+    }
+  },
+
+  /**
+   * Pushes everything queued, of both kinds, in one call. Accepted and duplicate references
+   * leave the queue; a row the server REJECTED stays put, so the collector can see what went
+   * wrong instead of losing it.
+   */
   async flush(): Promise<Json> {
     if (!navigator.onLine) return { offline: true, synced: 0, failed: 0 };
     const rows = await queue.all();
-    if (!rows.length) return { synced: 0, failed: 0, pending: 0 };
-    const data = await ZD.post("/api/sync", { postings: rows.slice(0, 200) });
+    const savers = await queue.savers();
+    if (!rows.length && !savers.length) return { synced: 0, failed: 0, pending: 0 };
+    const data = await ZD.post("/api/sync", {
+      postings: rows.slice(0, 200),
+      savers: savers.slice(0, 200),
+    });
     const done: string[] = data.accepted.map((a: { reference: string }) => a.reference).concat(data.duplicates);
     await queue.remove(done);
+
+    // Reported per kind, because "3 sent" means something different for each.
+    const saverResult = data.savers || { accepted: [], duplicates: [], failed: [] };
+    const saversDone: string[] = saverResult.accepted
+      .map((a: { request_ref: string }) => a.request_ref)
+      .concat(saverResult.duplicates);
+    if (saversDone.length) await queue.removeSavers(saversDone);
+
     return {
       synced: done.length,
       failed: data.failed.length,
       failures: data.failed,
+      saversSynced: saversDone.length,
+      saversFailed: saverResult.failed.length,
+      saverFailures: saverResult.failed,
       round: data.round,
-      pending: Math.max(0, rows.length - done.length),
+      pending: Math.max(0, rows.length - done.length) + Math.max(0, savers.length - saversDone.length),
     };
   },
 };

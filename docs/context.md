@@ -127,7 +127,22 @@ came back, rather than netting one off the other — the cash book works each da
 cash, so changing a past day's figure would move a balance already reconciled to the safe.
 
 ### New savers from collectors
-A collector cannot activate a saver. *Add saver* in the collector app sends a **request**.
+A collector cannot activate a saver. *Add saver* in the collector app sends a **request**, taken
+down in a four-step wizard — Who, Identity, Where, Check and send — while standing in front of
+the person, so the office checks a record rather than re-typing one it was read over the phone.
+**Every KYC field is optional**: a trader with no BVN to hand must still be sendable, and a
+required field here is a saver nobody can onboard. BVN and NIN are validated as 11 digits when
+present, and states against the one canonical list (`lib/client/geo.ts` on the device,
+`config.ts` `STATES` on the server).
+
+The request carries a `request_ref` **made on the device before sending**, which is what makes
+"just re-send the queue" safe: the create path looks it up first and returns the saver already
+made rather than a second one. It queues in its own IndexedDB store — the market is exactly
+where there is no signal — and `POST /sync` takes postings and savers in one call, answering
+`accepted` / `duplicates` / `failed` **per kind**. One bad row never blocks the batch, and a
+rejected row stays on the device so the collector can see why. The collector and market always
+come from the session, never the payload. The **photograph waits for network** and stays its own
+call; the wizard says so rather than failing quietly.
 The saver shows as `pending` until an admin verifies it in *Users → Onboarding / Needs
 verification*. Verifying opens a **Finish onboarding** dialog: whatever the collector captured
 arrives pre-filled, the office adds what is missing, and the first card can be opened in the
