@@ -366,6 +366,8 @@ const routes = [
       customerId: input.queryInt("customer"),
       cardId: input.queryInt("card"),
       date: input.query("date"),
+      from: input.query("from"),
+      to: input.query("to"),
       limit: input.queryInt("limit"),
     }),
     pending: await postingReads.pendingCount(),
@@ -446,6 +448,20 @@ const routes = [
       }))),
 
   // ---------- remittance ----------
+  // One day, read server-side. Registered before anything that could swallow `day` as an :id.
+  // The date comes off the QUERY STRING: on a GET there is no body to read it from, and a
+  // silently defaulted date makes every day look identical.
+  get("/remittances/day", admin(async ({ input }) => {
+    const asked = input.query("date");
+    const date = asked && isDate(asked) ? asked : today();
+    const store = new Store();
+    return {
+      date,
+      collectors: await staffReads.collectorPerformance(store, date),
+      submissions: await money.submissionsOn(store, date),
+      remittances: await money.listRemittances(store, null, null, date),
+    };
+  })),
   get("/remittances", signedIn(async ({ input, actor }) => {
     const store = new Store();
     return {

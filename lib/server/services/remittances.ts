@@ -51,6 +51,7 @@ export async function handIn(
       confirmedBy: null,
       confirmedAt: null,
       note: text(note),
+      createdAt: now(),
     });
     tx.audit(collectorId, "remittance.hand_in", `remittance:${id}`, {
       reference: ref,
