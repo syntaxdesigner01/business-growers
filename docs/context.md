@@ -94,6 +94,15 @@ lands `pending` like any other, the office approves it, and only then can it be 
 collector is held to the savers on their own round, and needs `request_withdrawals` in the
 roles matrix. Who asked is shown on the office's list.
 
+### Postings: approve, decline, reverse, restore
+Four states, and none of them a dead end. **Declined** means turned down before it counted — no
+money moved — so approving it later is the ordinary way back, and there is nothing to reverse.
+**Reversed** means it counted and was then pulled back, so putting it back is **restore**: its own
+verb and its own audit row, because re-crediting a saver should never happen by accident while
+clicking down a list. Approving may carry a corrected **days** figure; the amount follows from the
+card's daily amount, and it is only reachable while no money has moved. A correction is audited as
+`posting.amend` with what it was and what it became.
+
 ### New savers from collectors
 A collector cannot activate a saver. *Add saver* in the collector app sends a **request**.
 The saver shows as `pending` until an admin verifies it in *Users → Onboarding / Needs

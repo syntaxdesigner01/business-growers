@@ -387,8 +387,15 @@ const routes = [
       reference: input.string("reference"),
     }, actor.id));
   })),
-  post("/postings/:id/approve", admin(async ({ params, actor }) => {
-    await savings.approve(Number(params.id), actor.id);
+  // `days` corrects what the collector marked; the amount follows from the card's daily amount.
+  // Only reachable while no money has moved — an approved posting has to be reversed first.
+  post("/postings/:id/approve", admin(async ({ params, input, actor }) => {
+    await savings.approve(Number(params.id), actor.id, input.optionalInt("days"), input.string("note"));
+    return postingReads.findPosting(new Store(), Number(params.id));
+  })),
+  // Its own verb, not an approval: this puts back money that was deliberately taken off a card.
+  post("/postings/:id/restore", admin(async ({ params, input, actor }) => {
+    await savings.restore(Number(params.id), actor.id, input.string("note"));
     return postingReads.findPosting(new Store(), Number(params.id));
   })),
   post("/postings/:id/decline", admin(async ({ params, input, actor }) => {
