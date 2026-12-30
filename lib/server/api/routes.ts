@@ -344,6 +344,15 @@ const routes = [
     await staff.resetCredential(Number(params.id), input.string("secret"), actor.id);
     return { reset: true };
   })),
+  // Someone has left: the account goes, the history stays. `to` says who takes their savers,
+  // or null to release the round and decide later — either answer completes the removal.
+  post("/staff/:id/offboard", superAdmin(async ({ params, input, actor }) => {
+    const moved = await staff.offboard(Number(params.id), input.optionalInt("to"), actor.id);
+    return { removed: true, ...moved };
+  })),
+  // Moving a round on its own, for someone who has merely changed market.
+  post("/staff/:id/reassign", superAdmin(async ({ params, input, actor }) =>
+    staff.reassignRound(Number(params.id), input.optionalInt("to"), actor.id))),
   del("/staff/:id", superAdmin(async ({ params, actor }) => {
     await staff.deleteStaff(Number(params.id), actor.id);
     return { deleted: true };

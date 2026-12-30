@@ -6262,3 +6262,19 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 .zd-rm-pay-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .zd-rm-pay-acts button { min-height: 36px; padding: 6px 14px; font-size: 13px; width: auto; }
 .zd-rm-none { font-size: 13px; color: #64748B; }
+
+/* Removing someone who has left: the one question that has to be answered, and the sentence
+   people actually worry about. */
+.zd-off-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: #F1F4F7;
+  border-radius: 999px;
+  padding: 4px;
+}
+.zd-off-keep {
+  font-size: 13px;
+  font-weight: 600;
+  color: #9A7410;
+}
