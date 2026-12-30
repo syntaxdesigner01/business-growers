@@ -27,6 +27,7 @@ function wrap(authorise: (request: NextRequest) => Promise<unknown>, handler: Ha
       const input = await Input.from(request);
       verifyCsrf(request, input.string("_token"));
       const actor = await authorise(request);
+      guardImpersonation(request, actor);
 
       const params: Record<string, string> = {};
       for (const [key, value] of Object.entries((await segment?.params) ?? {})) {
@@ -41,6 +42,27 @@ function wrap(authorise: (request: NextRequest) => Promise<unknown>, handler: Ha
       return fail("Something went wrong. Please try again.", 500, debugInfo(error));
     }
   };
+}
+
+/** Leaving the view is itself a write, so it is the one thing allowed through. */
+const LEAVE = "/api/impersonate/stop";
+
+/**
+ * Viewing someone else's app is read-only, and this is the only place that is enforced.
+ *
+ * It sits beside the CSRF check because every write in the app goes through here — the route
+ * table and the standalone route files alike — so a handler written next year cannot forget it.
+ * Hiding the buttons is worth doing as well, so nothing invites a click that would fail, but
+ * hidden buttons are not what makes this true.
+ */
+function guardImpersonation(request: NextRequest, actor: unknown): void {
+  if (request.method === "GET" || request.method === "HEAD") return;
+  const viewing = (actor as Actor | null)?.impersonator;
+  if (!viewing) return;
+  if (new URL(request.url).pathname === LEAVE) return;
+  throw HttpError.forbidden(
+    `You are viewing as ${(actor as Actor).name}. Leave the view to make changes.`,
+  );
 }
 
 /**

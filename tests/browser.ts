@@ -45,6 +45,18 @@ export class Browser {
     return this.send(handler as Handler, "POST", "/api/login", body);
   }
 
+  /**
+   * Any other standalone route file — the ones that set cookies and so cannot live in the
+   * dispatch table. `params` is what the segment would have supplied.
+   */
+  route(handler: Handler, method: string, url: string, body?: unknown, params: Record<string, string> = {}) {
+    const wrapped = ((request: NextRequest) =>
+      (handler as (r: NextRequest, s: unknown) => Promise<Response>)(
+        request, { params: Promise.resolve(params) },
+      )) as Handler;
+    return this.send(wrapped, method, url, body);
+  }
+
   /** Signs out. Another route file, so it does not go through the dispatch table either. */
   signOut() {
     return this.send(logoutRoute as Handler, "POST", "/api/logout");

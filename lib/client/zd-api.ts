@@ -392,6 +392,26 @@ export const ZD = {
     location.href = data.redirect;
   },
 
+  /** Who is signed in, and whether this is a super admin viewing someone else's app. */
+  whoami(force?: boolean): Promise<Json> {
+    return session(force);
+  },
+
+  /** Opens a collector's own app, read-only. Both ends rotate the session, so both reload. */
+  async viewAs(staffId: number): Promise<void> {
+    const data = await ZD.post(`/api/impersonate/${staffId}/start`);
+    csrf = (data && data.csrf) || csrf;
+    sessionPromise = null;
+    location.href = data.redirect;
+  },
+
+  async leaveView(): Promise<void> {
+    const data = await ZD.post("/api/impersonate/stop");
+    csrf = (data && data.csrf) || csrf;
+    sessionPromise = null;
+    location.href = data.redirect;
+  },
+
   /** ₦12,400 — money is whole naira everywhere. */
   /**
    * Whether a posting still counts towards a card, a round or a total. Mirrors `stands` in

@@ -137,6 +137,25 @@ edits what it has in front of it, and a detail the collector took down must not 
 form that simply did not repeat it. What is still blank is named on screen, along with the fact
 that it does not block anything.
 
+### Viewing a collector's app
+A super admin can open a collector's own app, **read-only**, so the office can see what the
+collector is looking at when they phone in. The session is the only moving part: the collector's
+id goes into the normal key and the admin's into `impersonatorId`. Everything else is untouched —
+every guard, every repository scope, every own-round filter already behaves correctly, because
+the system genuinely believes it is that collector. There is no second code path to drift out of
+step with the first.
+
+Read-only is **one rule in one place**: `guardImpersonation` in `lib/server/api/route.ts`,
+beside the CSRF check that every write already passes through, so a handler written next year
+cannot forget it. Leaving is the single exception, because leaving is itself a write. The
+buttons are hidden too, so nothing invites a click that would fail — but the server rule is what
+makes it true.
+
+Super admin only; the target must be an active collector; **nesting is refused**, so the way
+back stays unambiguous; and a suspended account is refused by name, because the session layer
+would otherwise sign the admin straight out at a login screen with no explanation. Both
+`impersonate.start` and `impersonate.stop` are audited, naming both people.
+
 ### Collector app
 - Must work **offline**: postings queue on the device and sync later (`postings.synced_at`). The design shows an offline banner and a queued count.
 - Every card has a daily amount, so a round **does** have a target: the sum of the daily

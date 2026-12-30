@@ -718,6 +718,9 @@ class Component extends DCLogic {
         open: () => this.setState({ staffSel: i, stEditing: false, stConfirm: false }),
         suspendLabel: susp ? 'Reactivate' : 'Suspend',
         suspendIcon: susp ? 'M5 12.5l4.5 4.5L19 7.5' : 'M10 9v6M14 9v6M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+        // Opens their own app, read-only. Super admin only, and only a collector has an app.
+        canView: isCol && !susp && (s.api.me || {}).role === 'super_admin',
+        viewApp: () => { ZD.viewAs(x.id).catch((e) => this.setState({ apiError: e.message })); },
         suspendFn: setStatus(susp ? 'active' : 'suspended', susp ? x.name + ' can sign in again.' : x.name + ' is suspended and can\u2019t sign in.'),
         leaveFn: setStatus(leave ? 'active' : 'on_leave', leave ? x.name + ' is back on duty.' : x.name + ' is marked on leave.'),
         deleteFn: () => this.act('staff' + x.id, () => ZD.del('/api/staff/' + x.id), x.name + ' has been removed.') };
@@ -2286,7 +2289,10 @@ class Component extends DCLogic {
       navOpen: s.navOpen, navCls: 'zd-he4e9c03 zd-adm-side' + (s.navOpen ? ' zd-adm-side-open' : ''),
       navLabel: s.navOpen ? 'Close menu' : 'Open menu',
       toggleNav: () => this.toggleNav(), closeNav: () => this.closeNav(),
-      canSwitchRole: !!(s.api.me && s.api.me.is_super),
+      // There used to be a "View as" segmented control here that flipped `this.state.role` and
+      // nothing else — the server never saw it, so it previewed panels rather than showing
+      // anyone's app. Viewing for real is on the staff record: see `viewApp`.
+      canSwitchRole: false,
       hasApiError: !!s.apiError, apiError: s.apiError,
       greeting: (new Date().getHours() < 12 ? 'Good morning, ' : new Date().getHours() < 17 ? 'Good afternoon, ' : 'Good evening, ')
         + ((s.api.me || {}).name || 'Admin'),
@@ -3282,6 +3288,7 @@ export default createView(Component, (v) => (
 {T(v.staffSel?.noPosts) ? (<><span className="zd-h19ddd54">{"No postings. Admins approve postings but don’t collect."}</span></>) : null}</div>
 <div className="zd-hb6a1447"><button className="zd-h9bf1a13" type="button" onClick={E(v.go?.ledger)}>{"Open ledger"}</button>
 <button className="zd-h5545f2c" type="button" onClick={E(v.staffSendCode)}>{`${S(v.staffSendCodeLabel)}`}</button></div>
+{T(v.staffSel?.canView) ? (<><button className="zd-h9bf1a13" type="button" onClick={E(v.staffSel?.viewApp)}>{"View their app \u2014 read only"}</button></>) : null}
 <div className="zd-hab98f62"><button className="zd-h6ef0c1a" type="button" onClick={E(v.staffEdit)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"></path></svg>
 {"Edit"}</button>
 {" "}
