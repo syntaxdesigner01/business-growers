@@ -99,16 +99,62 @@ export async function createCustomer(data: NewCustomer, actor: Actor) {
   });
 }
 
-export async function verifyCustomer(id: number, actorId: number): Promise<void> {
+/** What the office may fill in while verifying. Anything else on the form is ignored. */
+const ON_VERIFY = ["full_name", "nickname", "phone", "email", "stall", "trade", "market_id", "collector_id"] as const;
+
+/**
+ * Verifying a saver a collector sent in: fill in what is missing, make them active, and open
+ * their first card — all in one transaction, so nobody is ever left active with their details
+ * half-saved or a card half-opened.
+ *
+ * A blank field is **left alone**, never written. The office edits what it has in front of it,
+ * and a detail the collector captured must not be wiped by a form that simply did not repeat it.
+ */
+export async function verifyCustomer(
+  id: number,
+  actorId: number,
+  details: Readonly<Record<string, unknown>> = {},
+  dailyAmount: number | null = null,
+): Promise<void> {
+  const patch: Partial<Customer> = {};
+  const changed: string[] = [];
+  for (const key of ON_VERIFY) {
+    const value = details[key];
+    // Dropped, not written: null and "" mean "the form did not say", not "make it empty".
+    if (value === undefined || value === null || String(value).trim() === "") continue;
+    changed.push(key);
+    if (key === "full_name") patch.fullName = requiredText(value);
+    else if (key === "nickname") patch.nickname = text(value, 80);
+    else if (key === "phone") patch.phone = requiredText(normalisePhone(String(value)), 20);
+    else if (key === "email") patch.email = text(value, 160);
+    else if (key === "stall") patch.stall = text(value, 40);
+    else if (key === "trade") patch.trade = text(value, 80);
+    else if (key === "market_id") patch.marketId = whole(value) ?? 0;
+    else if (key === "collector_id") patch.collectorId = whole(value);
+  }
+
   await transaction(async (tx) => {
     const customer = await lock(tx, id);
     if (customer.status !== "pending") throw HttpError.conflict("That saver has already been verified.");
-    const open = (await tx.query(refs.cards().where("customerId", "==", id)))
-      .filter((card) => card.status === "active");
+    if (patch.marketId !== undefined) await mustExist(tx, byId(refs.markets, patch.marketId));
+    if (patch.collectorId) await mustExist(tx, byId(refs.staff, patch.collectorId));
+
     const stamp = now();
-    tx.update(byId(refs.customers, id), { status: "active", approvedBy: actorId, approvedAt: stamp, updatedAt: stamp });
-    tx.audit(actorId, "customer.verify", `customer:${id}`, { code: customer.code });
-    welcome(tx, customer, open, actorId);
+    tx.update(byId(refs.customers, id), {
+      ...patch, status: "active", approvedBy: actorId, approvedAt: stamp, updatedAt: stamp,
+    });
+    tx.audit(actorId, "customer.verify", `customer:${id}`, { code: customer.code, filled_in: changed });
+
+    let open = (await tx.query(refs.cards().where("customerId", "==", id)))
+      .filter((card) => card.status === "active");
+    // Their first card, opened in the same breath, so a verified saver is never left with
+    // nothing to pay into.
+    if (dailyAmount !== null && open.length === 0) {
+      const card = await openWithin(tx, { customerId: id, dailyAmount, rolledFromCardId: null }, actorId);
+      open = [card];
+    }
+    // After the transaction commits, never inside it — see data/tx.ts.
+    welcome(tx, { ...customer, ...patch }, open, actorId);
   });
 }
 

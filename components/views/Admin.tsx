@@ -15,7 +15,7 @@ class Component extends DCLogic {
       cmAud: 'one', cmTpl: { sms: 'received', email: 'statement' }, cmLang: 'en', cmEdit: {}, cmWhen: 'now', cmAt: '', cmMarket: '', cmSent: { sms: [], email: [] }, cmToast: '',
       kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {},
       custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
-      staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, vq: {},
+      staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, fin: null,
       cardFilter: 'all', cardSel: null, cardBoxes: null, boxSel: null,
       newCard: { open: false, customerId: null, q: '', listOpen: false, amount: '' }, cardToast: '',
       navOpen: false,
@@ -583,6 +583,11 @@ class Component extends DCLogic {
         plan: nCards ? nCards + (nCards === 1 ? ' card' : ' cards') : 'No card yet',
         joined: ZD.date(c.joined), joinedRaw: String(c.joined).slice(0, 10), pays,
         isPending: c.status === 'pending', isDeclined: c.status === 'declined',
+        finish: () => this.setState({ rowMenu: null, fin: {
+          id: c.id, name: c.name, sentBy: c.collector || null, market: c.market || '',
+          full_name: c.name, phone: c.phone || '', email: c.email || '',
+          code: c.code,
+          stall: c.stall || '', trade: c.trade || '', daily: '' } }),
         verify: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/verify'), c.name + ' is verified and can start saving. They’ll get an email if one is on file.'),
         decline: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/decline'), c.name + '’s request was declined.'),
         pause: () => this.act('cust' + c.id, () => ZD.post('/api/customers/' + c.id + '/status', { status: 'paused' }), c.name + ' is paused.'),
@@ -1269,7 +1274,7 @@ class Component extends DCLogic {
           segs: [['Active', Math.max(1, s.api.custCounts.active || 0), '#9A7410'], ['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#F0C94D'], ['Dormant', Math.max(0.01, s.api.custCounts.paused || 0), '#CBD5E1']], facts: [[String((s.api.markets || []).length), 'markets'], [String(s.api.custCounts.pending || 0), 'need verification'], [String((s.api.cards || []).filter((c) => c.status === 'active').length), 'cards running']], quick: ['+ Add customer', go.onboarding] }),
         H({ title: 'Staff', desc: 'Admins and collectors, their markets and today’s round.', stat: String(staffAll.length), statLabel: 'staff', trend: staffAll.filter((x) => x.leave).length + ' on leave', trendBad: true, key: 'team', cta: 'Open staff', icon: 'badge', tone: 'navy',
           segs: [['Collectors', Math.max(1, staffAll.filter((x) => x.isCol).length), '#9A7410'], ['Admins', Math.max(0.01, staffAll.filter((x) => !x.isCol).length), '#F0C94D']], facts: [[String(staffAll.filter((x) => !x.leave && !x.susp).length), 'on duty today'], [ZD.shortMoney(dashTotals.collected_today), 'collected today'], [(collectors.reduce((a, c) => a + c.expRaw, 0) ? Math.round(collectors.reduce((a, c) => a + c.gotRaw, 0) / collectors.reduce((a, c) => a + c.expRaw, 0) * 100) : 0) + '%', 'of today’s target']], quick: ['+ Add staff', (() => this.setState({ sec: 'people', sub: 'onboarding', ob: { step: 1, type: 'staff', pkg: 'none', mk: {} } }))] }),
-        H({ title: 'Onboarding', desc: 'Add a new customer or staff member in three steps.', stat: vqRaw.filter(([, n]) => !s.vq[n]).length + '', statLabel: 'waiting for verification', key: 'onboarding', cta: 'Start onboarding', icon: 'plus', tone: 'amber',
+        H({ title: 'Onboarding', desc: 'Add a new customer or staff member in three steps.', stat: String(vqRaw.length), statLabel: 'waiting for verification', key: 'onboarding', cta: 'Start onboarding', icon: 'plus', tone: 'amber',
           segs: [['Waiting', Math.max(0.01, s.api.custCounts.pending || 0), '#F2B233'], ['Active', Math.max(1, s.api.custCounts.active || 0), '#CBD5E1']], facts: [[String(custs.length), 'savers in total'], ['Generated', 'customer IDs'], ['2 min', 'average to add']] })
       ],
       tx: [
@@ -1354,7 +1359,7 @@ class Component extends DCLogic {
         aria: cap + ': ' + rows.map(([l, a, b]) => l + ' collected ' + fmt(a) + ', handed in ' + fmt(b)).join('; ') + '. Average collected ' + fmt(avg) }; };
     const chDonut = ZD.charts.donut; // shared with public/assets/js/zd-charts.js
     const chRings = ZD.charts.rings; // shared with public/assets/js/zd-charts.js
-    const vqOpen = vqRaw.filter(([, n]) => !s.vq[n]);
+    const vqOpen = vqRaw;
     const permOn = (i) => (Object.values(rpSaved).filter((x) => x[i]).length / Object.keys(rpSaved).length) * 100;
     const CHS = {
       Customers: (() => { const g = custGrowthSeries; return chArea(g, '#9A7410', 'Active savers, October', '1 Oct', '29 Oct', { key: 'custcard', labels: g.map((_, i) => (i + 1) + ' Oct'), fmt: (v) => v + ' active savers' }); })(),
@@ -1455,8 +1460,54 @@ class Component extends DCLogic {
     const pbLeft = PB ? PB.outstanding - pbAmt : 0;
     const pbOk = !!PB && pbAmt >= 1 && pbAmt <= PB.outstanding;
 
+    // ---- finishing the onboarding of a saver a collector sent in.
+    // Whatever the collector captured arrives pre-filled; the office adds what is missing.
+    const F = s.fin;
+    const setFin = (o) => this.setState({ fin: { ...s.fin, ...o } });
+    const finBlank = F ? ['email', 'stall', 'trade'].filter((k) => !String(F[k] || '').trim()) : [];
+    const finDaily = F && F.daily !== '' ? +F.daily : 0;
+    const finMin = +(s.api.settings.min_daily_amount || 200);
+    const finDailyBad = finDaily > 0 && finDaily < finMin;
+    const finOk = !!F && String(F.full_name).trim().length > 2
+      && String(F.phone).replace(/\D/g, '').length >= 10 && !finDailyBad;
+
     const bn = BANNERS[sec] || BANNERS.people;
     return {
+      finOpen: !!F,
+      finName: F ? F.name : '', finCode: F ? F.code : '',
+      finSentBy: F && F.sentBy ? 'Sent in by ' + F.sentBy : 'Added at the office',
+      finMarket: F ? F.market : '',
+      finFull: F ? F.full_name : '', onFinFull: (e) => setFin({ full_name: e.target.value }),
+      finPhone: F ? F.phone : '', onFinPhone: (e) => setFin({ phone: e.target.value }),
+      finEmail: F ? F.email : '', onFinEmail: (e) => setFin({ email: e.target.value }),
+      finStall: F ? F.stall : '', onFinStall: (e) => setFin({ stall: e.target.value }),
+      finTrade: F ? F.trade : '', onFinTrade: (e) => setFin({ trade: e.target.value }),
+      finDaily: F ? F.daily : '', onFinDaily: (e) => setFin({ daily: e.target.value.replace(/\D/g, '') }),
+      // Says what is still blank, and says plainly that it does not block anything.
+      finHasBlank: finBlank.length > 0,
+      finBlank: 'Still blank: ' + finBlank.join(', ') + '. You can verify without them and add them later.',
+      finDailyBad, finDailyNote: 'The smallest daily amount is ' + ng(finMin) + '.',
+      finCardNote: finDaily >= finMin
+        ? 'Opens their first card at ' + ng(finDaily) + ' a day, in the same breath.'
+        : 'Leave this blank to verify them now and open a card later.',
+      finOk, finNotOk: !finOk,
+      finClose: () => this.setState({ fin: null }),
+      finVerify: () => {
+        if (!finOk) return;
+        const { id, name } = F;
+        const body = { full_name: F.full_name, phone: F.phone, email: F.email,
+          stall: F.stall, trade: F.trade };
+        if (finDaily >= finMin) body.daily_amount = finDaily;
+        this.setState({ fin: null });
+        this.act('cust' + id, () => ZD.post('/api/customers/' + id + '/verify', body),
+          name + ' is verified and can start saving.'
+          + (finDaily >= finMin ? ' Their first card is open at ' + ng(finDaily) + ' a day.' : ''));
+      },
+      finDecline: () => {
+        const { id, name } = F;
+        this.setState({ fin: null });
+        this.act('cust' + id, () => ZD.post('/api/customers/' + id + '/decline'), name + "'s request was declined.");
+      },
       // the count
       cntOpen: !!CN,
       cntName: CN ? CN.name : '', cntMarket: CN ? CN.market : '',
@@ -1854,8 +1905,14 @@ class Component extends DCLogic {
       // must not be able to strand the wizard, since obNext bails while busy.
       obBack: () => setOb({ step: Math.max(1, ob.step - 1), error: '', busy: false }),
       obReset: () => this.setState({ ob: { step: 1, type: 'customer', pkg: 'none', mk: {} } }),
-      vq: vqRaw.map(([ini, name, sub, why]) => ({ ini, name, sub, why, done: !!s.vq[name], todo: !s.vq[name], verify: () => this.setState({ vq: { ...s.vq, [name]: true } }) })),
-      vqLeft: String(vqRaw.filter(([, n]) => !s.vq[n]).length),
+      // This used to flip a local flag keyed by NAME, paint the word "Verified" and stop —
+      // reload and the request was pending again, which is how every request anyone ever sent
+      // in came to be sitting here untouched. It opens the real thing now.
+      vq: vqRaw.map(([ini, name, sub, why, id]) => {
+        const c = custs.find((x) => x.id === id);
+        return { ini, name, sub, why, done: false, todo: true, verify: c ? c.finish : null };
+      }),
+      vqLeft: String(vqRaw.length),
       // users: cards
       cardToastOn: !!(s.toast || s.cardToast), cardToast: s.toast || s.cardToast,
       cardCloseToast: () => this.setState({ cardToast: '', toast: '' }),
@@ -2980,6 +3037,38 @@ export default createView(Component, (v) => (
 <button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table>
 <div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.lgCount)}`}</span>
 <span className="zd-fw-700">{`Total ${S(v.lgTotal)}`}</span></div></div>
+{T(v.finOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="finTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle>
+<path d="M4 21a8 8 0 0 1 16 0"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="finTitle" className="zd-serif zd-h7180e3c">{"Finish onboarding"}</span>
+<span className="zd-he85b53a">{`${S(v.finSentBy)} \u00b7 ${S(v.finMarket)}`}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.finClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><label className="zd-hd25955b">{"Full name"}
+<input className="zd-h064139a" type="text" value={V(v.finFull)} onChange={E(v.onFinFull)} /></label>
+<label className="zd-hd25955b">{"Phone number"}
+<input className="zd-h064139a" type="tel" value={V(v.finPhone)} onChange={E(v.onFinPhone)} /></label>
+<label className="zd-hd25955b">{"Email (optional)"}
+<input className="zd-h064139a" type="email" value={V(v.finEmail)} onChange={E(v.onFinEmail)} placeholder="So they get a receipt by email" /></label>
+<label className="zd-hd25955b">{"Stall or shop"}
+<input className="zd-h064139a" type="text" value={V(v.finStall)} onChange={E(v.onFinStall)} placeholder="e.g. Block C, Stall 14" /></label>
+<label className="zd-hd25955b">{"What they sell"}
+<input className="zd-h064139a" type="text" value={V(v.finTrade)} onChange={E(v.onFinTrade)} placeholder="e.g. Tomatoes" /></label>
+{T(v.finHasBlank) ? (<><span className="zd-label-sm">{`${S(v.finBlank)}`}</span></>) : null}
+<label className="zd-hd25955b">{"Open their first card at (optional)"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.finDaily)} onChange={E(v.onFinDaily)} placeholder="Daily amount" /></label>
+<span className="zd-label-sm">{`${S(v.finCardNote)}`}</span>
+{T(v.finDailyBad) ? (<><span className="zd-days-bad">{`${S(v.finDailyNote)}`}</span></>) : null}</div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.finCode)}`}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h5881cf3" type="button" onClick={E(v.finDecline)}>{"Decline request"}</button>
+{" "}
+<button className="zd-h9988270" type="button" onClick={E(v.finClose)}>{"Cancel"}</button>
+{" "}
+{T(v.finOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.finVerify)}>{"Verify"}</button></>) : null}
+{" "}
+{T(v.finNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Add their name and phone"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
 {T(v.cntOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="cntTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
 {" "}
 <span className="zd-h460c9bc"><span id="cntTitle" className="zd-serif zd-h7180e3c">{`${S(v.cntTitle)}`}</span>

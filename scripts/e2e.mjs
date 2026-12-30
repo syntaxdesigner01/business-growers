@@ -331,7 +331,7 @@ journey("the office onboards a saver and opens their first card", async () => {
   await context.close();
 });
 
-journey("a saver a collector sent in waits for the office", async () => {
+journey("a saver a collector sent in waits for the office, then is onboarded", async () => {
   const { page, context } = await signIn("agent");
   const phone = "0806" + String(Date.now()).slice(-7);
   const asked = await post(page, "/api/customers", { full_name: "E2E Pending", phone, market_id: 1, collector_id: 3 });
@@ -342,12 +342,27 @@ journey("a saver a collector sent in waits for the office", async () => {
   await context.close();
 
   const office = await signIn("super");
+  office.allow("POST /api/customers/*"); // the verified-twice refusal
   const row = await get(office.page, `/api/customers/${asked.d.id}`);
   ok(row.ok && row.d.status === "pending", "the saver sits as pending", row.ok ? row.d.status : row.e);
 
-  const verified = await post(office.page, `/api/customers/${asked.d.id}/verify`);
+  // The office finishes the record and opens the first card in the same breath.
+  const verified = await post(office.page, `/api/customers/${asked.d.id}/verify`, {
+    email: "e2e.pending@example.com", trade: "Tomatoes", stall: "", daily_amount: 500,
+  });
   ok(verified.ok && verified.d.status === "active", "until the office verifies them",
     verified.ok ? verified.d.status : verified.e);
+
+  // Reload, because a handler that only set local state would have looked identical here.
+  const back = await get(office.page, `/api/customers/${asked.d.id}`);
+  ok(back.ok && back.d.status === "active", "and they are still verified after a reload",
+    back.ok ? back.d.status : back.e);
+  ok(back.ok && back.d.email === "e2e.pending@example.com",
+    "with what the office filled in saved against them", back.d?.email);
+  ok(back.ok && back.d.cards === 1, "and their first card open", String(back.d?.cards));
+
+  const twice = await post(office.page, `/api/customers/${asked.d.id}/verify`);
+  ok(!twice.ok && /already been verified/i.test(twice.e), "verifying twice is refused", twice.e);
   await office.context.close();
 });
 
