@@ -461,10 +461,14 @@ journey("a door you ask for opens, even when you are already signed in", async (
   // The remembered door must never hijack a URL somebody typed. It is a convenience for being
   // forwarded, which is what ?next= marks.
   await page.evaluate(() => window.localStorage.setItem("bg-door", "/admin/login"));
+  // The rewrite happens in the browser once the screen mounts, so both of these have to be
+  // read after that — otherwise "it stayed put" passes for the wrong reason.
   await page.goto(BASE + "/staff/login");
+  await page.waitForTimeout(2500);
   ok(new URL(page.url()).pathname === "/staff/login",
     "a typed door is respected even when this device last used another", page.url());
   await page.goto(BASE + "/staff/login?next=%2Fadmin");
+  await page.waitForTimeout(2500);
   ok(new URL(page.url()).pathname === "/admin/login",
     "but being forwarded still goes to the door this device uses", page.url());
 
@@ -722,8 +726,11 @@ journey("the collector hands in the cash and the office counts it", async () => 
   const counted = await post(office.page, `/api/remittances/${row.id}/count`, { counted: short, status: "disputed", note: "E2E count" });
   ok(counted.ok && counted.d.status === "disputed" && counted.d.counted === short,
     "the office counts the cash and flags the round", counted.e || `${naira(counted.d?.counted)} / ${counted.d?.status}`);
-  ok(counted.ok && counted.d.handed_in === 5000,
-    "keeping what the collector declared beside it", naira(counted.d?.handed_in));
+  // Against what the round actually declared, not a literal: this journey has a branch that
+  // reuses a round already handed in today, whose figure is whatever the collector typed.
+  ok(counted.ok && counted.d.handed_in === row.handed_in,
+    "keeping what the collector declared beside it",
+    `${naira(counted.d?.handed_in)} still on the record`);
   ok(counted.ok && counted.d.outstanding === row.expected - short,
     "with the gap reported as an outstanding figure", naira(counted.d?.outstanding));
 
