@@ -15,7 +15,10 @@ class Component extends DCLogic {
       cmAud: 'one', cmTpl: { sms: 'received', email: 'statement' }, cmLang: 'en', cmEdit: {}, cmWhen: 'now', cmAt: '', cmMarket: '', cmSent: { sms: [], email: [] }, cmToast: '',
       kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {},
       custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
-      staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, fin: null,
+      staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} },
+      // `finish`, not `fin`: `fin` is the Finance period filter below, and two different things
+      // under one key meant this dialog was permanently open and the period object got clobbered.
+      finish: null,
       cardFilter: 'all', cardSel: null, cardBoxes: null, boxSel: null,
       newCard: { open: false, customerId: null, q: '', listOpen: false, amount: '' }, cardToast: '',
       navOpen: false,
@@ -33,6 +36,7 @@ class Component extends DCLogic {
       // real filter and not a label: see componentDidUpdate.
       rmDate: ZD.today(), day: null, dayBusy: false,
       lgFrom: '', lgTo: '', lgRange: null, lgBusy: false,
+      freshAt: null,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -51,6 +55,70 @@ class Component extends DCLogic {
     // having just moved to it.
     this.was = this.watched();
     this.reload();
+    this.startWatching();
+  }
+
+  componentWillUnmount() {
+    this.stopWatching();
+  }
+
+  /**
+   * The console keeps itself up to date, so a collection posted in the market turns up on its
+   * own. A collector's work is invisible here otherwise until somebody reloads the browser —
+   * and because nothing says it is stale, they reload constantly on spec.
+   *
+   * It asks GET /api/pulse, which is count aggregates and one timestamp, and only does the real
+   * reload when that answer changes. A reload is ten endpoints that read most of the database
+   * whole; running THAT every minute, on every open tab, all day, is not a refresh, it is a bill.
+   */
+  startWatching() {
+    this.pulse = null;
+    this.tick = setInterval(() => this.look(), 60_000);
+    // Coming back to the tab is the moment somebody actually wants to know, so do not make them
+    // wait up to a minute for it.
+    this.onShow = () => { if (!document.hidden) this.look(); };
+    document.addEventListener('visibilitychange', this.onShow);
+  }
+
+  stopWatching() {
+    if (this.tick) clearInterval(this.tick);
+    this.tick = null;
+    if (this.onShow) document.removeEventListener('visibilitychange', this.onShow);
+  }
+
+  /** Everything that means "not now": the screen is busy, or nobody is looking at it. */
+  busyOnScreen() {
+    const s = this.state;
+    if (document.hidden) return true;
+    // An action is saving, or a refresh is already in the air.
+    if (s.busy || this.refreshing) return true;
+    // A dialog, drawer, row menu or half-typed form. Moving the rows under any of these is
+    // worse than being a minute out of date.
+    if (s.cnt || s.pb || s.wo || s.am || s.finish || s.finKyc) return true;
+    if (s.custDetailsOpen || s.custEditing || s.stEditing || s.stConfirm || s.stPwOpen) return true;
+    if (s.sel != null || s.staffSel != null || s.cardSel != null) return true;
+    if (s.rowMenu || s.lgMenu || s.rmOpenCol != null || s.smConf != null) return true;
+    if (s.kycOpen || s.pcOpenS || s.mktModalOpen || (s.newCard && s.newCard.open)) return true;
+    // The onboarding wizard, once anything has been typed into it.
+    if (s.ob && s.ob.step > 1) return true;
+    return false;
+  }
+
+  /** One pulse. Reloads only if something actually moved since the last look. */
+  look() {
+    if (this.busyOnScreen()) return;
+    ZD.get('/api/pulse')
+      .then((now) => {
+        const seen = JSON.stringify(now);
+        const moved = this.pulse !== null && this.pulse !== seen;
+        this.pulse = seen;
+        // Nothing to say on the first look — that is just what the page already shows.
+        if (moved && !this.busyOnScreen()) return this.reload({ quiet: true });
+        return null;
+      })
+      // A failed pulse says nothing and changes nothing: it tries again in a minute, and the
+      // office is not shown an error about a refresh they never asked for.
+      .catch(() => {});
   }
 
   /**
@@ -285,7 +353,23 @@ class Component extends DCLogic {
    * that could never be satisfied. Now a failed call simply contributes nothing, the rest
    * of the screen is true, and the crumb names the part that is missing.
    */
-  reload() {
+  /**
+   * One pass over every endpoint this console shows.
+   *
+   * `quiet` is the background refresh: it must not write `apiError`, because a pass landing
+   * after a failed action would wipe the message the operator was meant to read, and a refresh
+   * nobody asked for has no business reporting its own failure. It tries again in a minute.
+   */
+  reload(options) {
+    const quiet = !!(options && options.quiet);
+    // Two passes racing would both write `api`, and the OLDER snapshot can land last — which
+    // looks exactly like a save undoing itself.
+    if (this.refreshing) {
+      // A quiet pass does not queue: it comes round again in a minute anyway.
+      // A deliberate one must never be dropped — a write has to be followed by a real refresh —
+      // so it waits for the pass in flight and then runs its own.
+      return quiet ? Promise.resolve() : this.refreshing.then(() => this.reload(options));
+    }
     const parts = [
       { label: 'the console basics', get: () => ZD.get('/api/bootstrap'),
         patch: (b) => {
@@ -315,24 +399,34 @@ class Component extends DCLogic {
       { label: 'messages', get: () => ZD.get('/api/messages'),
         patch: (m) => ({ messages: m.messages, msgStats: m.stats }) },
     ];
-    return Promise.allSettled(parts.map((p) => p.get())).then((results) => {
+    const pass = Promise.allSettled(parts.map((p) => p.get())).then((results) => {
       const patch = {};
       const missing = [];
       results.forEach((r, i) => {
         if (r.status === 'fulfilled') Object.assign(patch, parts[i].patch(r.value));
         else missing.push({ label: parts[i].label, message: (r.reason && r.reason.message) || '' });
       });
+      this.refreshing = false;
+      // A quiet pass that failed outright changes nothing at all: the screen keeps the figures
+      // it already had, which are a minute old rather than wrong.
+      if (quiet && missing.length === parts.length) return;
       this.patchApi(patch);
       // Bootstrap may be the call that failed, so fall back to who we already knew about.
       const me = patch.me || this.state.api.me;
       this.setState({
         loaded: true,
         role: me ? (me.is_super ? 'super' : 'admin') : this.state.role,
-        apiError: missing.length
-          ? 'Could not load ' + missing.map((m) => m.label).join(', ') + '. ' + missing[0].message
-          : '',
+        ...(quiet ? {} : {
+          apiError: missing.length
+            ? 'Could not load ' + missing.map((m) => m.label).join(', ') + '. ' + missing[0].message
+            : '',
+        }),
+        // What the office sees instead of wondering whether the screen is stale.
+        freshAt: new Date(),
       });
-    });
+    }, () => { this.refreshing = false; });
+    this.refreshing = pass;
+    return pass;
   }
 
   /** Run a write action, then refresh so every total on screen stays true. */
@@ -598,7 +692,7 @@ class Component extends DCLogic {
         isPending: c.status === 'pending', isDeclined: c.status === 'declined',
         hasKyc: !!c.has_kyc, capturedBy: c.captured_by || null,
         finish: () => {
-          this.setState({ rowMenu: null, finKyc: null, fin: {
+          this.setState({ rowMenu: null, finKyc: null, finish: {
             id: c.id, name: c.name, sentBy: c.collector || null, market: c.market || '',
             capturedBy: c.captured_by || null,
           full_name: c.name, phone: c.phone || '', email: c.email || '',
@@ -1499,8 +1593,8 @@ class Component extends DCLogic {
 
     // ---- finishing the onboarding of a saver a collector sent in.
     // Whatever the collector captured arrives pre-filled; the office adds what is missing.
-    const F = s.fin;
-    const setFin = (o) => this.setState({ fin: { ...s.fin, ...o } });
+    const F = s.finish;
+    const setFin = (o) => this.setState({ finish: { ...s.finish, ...o } });
     const finBlank = F ? ['email', 'stall', 'trade'].filter((k) => !String(F[k] || '').trim()) : [];
     const finDaily = F && F.daily !== '' ? +F.daily : 0;
     const finMin = +(s.api.settings.min_daily_amount || 200);
@@ -1541,21 +1635,21 @@ class Component extends DCLogic {
         ? 'Opens their first card at ' + ng(finDaily) + ' a day, in the same breath.'
         : 'Leave this blank to verify them now and open a card later.',
       finOk, finNotOk: !finOk,
-      finClose: () => this.setState({ fin: null }),
+      finClose: () => this.setState({ finish: null }),
       finVerify: () => {
         if (!finOk) return;
         const { id, name } = F;
         const body = { full_name: F.full_name, phone: F.phone, email: F.email,
           stall: F.stall, trade: F.trade };
         if (finDaily >= finMin) body.daily_amount = finDaily;
-        this.setState({ fin: null });
+        this.setState({ finish: null });
         this.act('cust' + id, () => ZD.post('/api/customers/' + id + '/verify', body),
           name + ' is verified and can start saving.'
           + (finDaily >= finMin ? ' Their first card is open at ' + ng(finDaily) + ' a day.' : ''));
       },
       finDecline: () => {
         const { id, name } = F;
-        this.setState({ fin: null });
+        this.setState({ finish: null });
         this.act('cust' + id, () => ZD.post('/api/customers/' + id + '/decline'), name + "'s request was declined.");
       },
       // the count
@@ -1636,6 +1730,12 @@ class Component extends DCLogic {
       lgRanged: !!(s.lgFrom || s.lgTo), lgBusy: !!s.lgBusy,
       lgClearRange: () => this.setState({ lgFrom: '', lgTo: '', lgMenu: null }),
       lgTabs: [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Declined'], ['reversed', 'Reversed']].map(([k, label]) => ({ label, count: String(lgByCol.filter((r) => k === 'all' || r.status === k).length), on: s.lgStat === k, off: s.lgStat !== k, pick: () => this.setState({ lgStat: k, lgMenu: null }) })),
+      // The console keeps itself up to date; this is how anyone can tell, so they stop
+      // reaching for the browser's refresh on spec.
+      freshAt: s.freshAt
+        ? 'Updated ' + s.freshAt.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })
+        : '',
+      hasFreshAt: !!s.freshAt,
       banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', completingCount: String((s.api.completing || []).length),
       loanReqCount: String(lnReqs.filter((q) => q.pending).length),
       kyc: { ...['cust', 'howHeard', 'dob', 'gender', 'address', 'state', 'nokName', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gName', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', frequency: 'weekly', ...K }, kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
@@ -2613,6 +2713,8 @@ export default createView(Component, (v) => (
 <div className="zd-h5388687"><div className="zd-ha4f557b"><header className="zd-h2aa6ee7"><button className="zd-only-narrow zd-adm-navtoggle" type="button" onClick={E(v.toggleNav)} aria-label={A(v.navLabel)} aria-expanded={A(v.navOpen)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
 <div className="zd-h2cbb78c"><h1 className="zd-hf49681d">{`${S(v.viewTitle)}`}</h1>
 <span className="zd-hbe2acbf">{`${S(v.crumb)}`}
+{T(v.hasFreshAt) ? (<>{" · "}
+<span className="zd-fresh-at" title="This screen keeps itself up to date">{`${S(v.freshAt)}`}</span></>) : null}
 {T(v.hasApiError) ? (<>{" · "}
 <span className="zd-h8613b0c">{`${S(v.apiError)}`}</span></>) : null}</span></div>
 <label className="zd-h1b6a92a"><span className="zd-h62c78e6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>

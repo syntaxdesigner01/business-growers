@@ -426,6 +426,43 @@ journey("someone who has left is removed, and their history stays put", async ()
   await context.close();
 });
 
+journey("a door you ask for opens, even when you are already signed in", async () => {
+  // The gap this covers: nothing ever visited a login page while signed in, so a guard that
+  // bounced every door to your own console went unnoticed until somebody tried to switch.
+  const { page, context, noise } = await signIn("super");
+
+  for (const door of ["/staff/login", "/collector/login", "/admin/login"]) {
+    await page.goto(BASE + door);
+    ok(new URL(page.url()).pathname === door, `${door} opens while signed in`, page.url());
+  }
+
+  await page.goto(BASE + "/staff/login");
+  const told = await page.evaluate(() => window.__dc?.renderVals().signedInAs ?? "");
+  ok(/Signed in as/.test(told), "and says who is already signed in", told);
+
+  // Signing in at the door you reached replaces the session you had.
+  await page.fill('input[type="email"]', DOORS.admin.email);
+  await page.fill('input[type="password"]', DOORS.admin.secret);
+  await page.getByRole("button", { name: /sign in/i }).first().click();
+  await page.waitForURL("**/admin", { timeout: 30000 }).catch(() => {});
+  const now = await get(page, "/api/session");
+  ok(now.ok && now.d.staff?.role === "admin", "and signing in there swaps who you are",
+    now.d?.staff?.role);
+
+  // The remembered door must never hijack a URL somebody typed. It is a convenience for being
+  // forwarded, which is what ?next= marks.
+  await page.evaluate(() => window.localStorage.setItem("bg-door", "/admin/login"));
+  await page.goto(BASE + "/staff/login");
+  ok(new URL(page.url()).pathname === "/staff/login",
+    "a typed door is respected even when this device last used another", page.url());
+  await page.goto(BASE + "/staff/login?next=%2Fadmin");
+  ok(new URL(page.url()).pathname === "/admin/login",
+    "but being forwarded still goes to the door this device uses", page.url());
+
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
+});
+
 // ─────────────────────────────────────────────────────── 4. the card
 journey("a card runs its 31 boxes, keeps one day and rolls", async () => {
   const { page, noise, context, allow } = await signIn("super");

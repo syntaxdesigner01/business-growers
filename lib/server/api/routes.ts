@@ -110,6 +110,9 @@ const routes = [
     const range = input.query("range");
     return dashboard.summary(new Store(), range === "days" || range === "year" ? range : "month");
   })),
+  // "Has anything moved?" — what the console's own one-minute refresh asks, so a full reload
+  // only happens when the answer changes. Aggregates only; see dashboard.pulse().
+  get("/pulse", admin(() => dashboard.pulse())),
   get("/badges", admin(() => dashboard.badges(new Store()))),
   get("/audit", admin(({ input }) => dashboard.listAudit(new Store(), input.queryInt("limit") ?? 100))),
 

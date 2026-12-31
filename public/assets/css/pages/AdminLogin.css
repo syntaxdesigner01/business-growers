@@ -30,3 +30,20 @@ input:focus,select:focus{outline:2px solid #E3B93C;outline-offset:1px} a{color:#
   box-sizing: border-box;
   padding-right: 54px;
 }
+
+/* A door is never barred now, so somebody already signed in can reach one. This says why they
+   are looking at a sign-in form, and offers the way back to where they were. */
+.zd-signed-in {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #FBF3D9;
+  border: 1px solid #EBD99A;
+  font-size: 13.5px;
+  color: #1A1205;
+}
+.zd-signed-in-who { font-weight: 700; }
+.zd-signed-in-go { font-weight: 700; color: #9A7410; }

@@ -6340,3 +6340,7 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   color: #1A1205;
   overflow-wrap: anywhere;
 }
+
+/* "Updated 14:32" beside the breadcrumb. The console refreshes itself every minute; without
+   something saying so, the office reaches for the browser's reload anyway. */
+.zd-fresh-at { color: #9A7410; font-weight: 600; }
