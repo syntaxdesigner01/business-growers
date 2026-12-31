@@ -3,7 +3,7 @@ import { db } from "@/lib/server/db";
 import type { Remittance, RemittancePayback } from "@/lib/server/data/types";
 import { Store } from "@/lib/server/data/store";
 import { findRemittance } from "@/lib/server/repositories/money";
-import { count, handIn, recordPayback } from "@/lib/server/services/remittances";
+import { count, handIn, recordPayback, writeOff } from "@/lib/server/services/remittances";
 import { openCard } from "@/lib/server/services/cards";
 import { approve, post } from "@/lib/server/services/savings";
 import { now, today } from "@/lib/server/time";
@@ -190,6 +190,79 @@ describe("money that comes back later", () => {
     // 2,000 returned is 6,000 against a round that only ever expected 5,000.
     await expect(count(r.id, 4_000, "disputed", OFFICE, null, SUPER))
       .rejects.toThrow(/comes to more than the round expected/);
+  });
+});
+
+describe("giving up on what is still owed", () => {
+  it("writes off the rest, settles the round and records who decided it", async () => {
+    const r = await aRound(5, 5_000);
+    await count(r.id, 3_000, "disputed", OFFICE, null, ADMIN);
+    await recordPayback(r.id, 500, "cash", today(), null, OFFICE);
+
+    await writeOff(r.id, OFFICE, "Three weeks, nothing back");
+    const done = await shaped(r.id);
+    expect(done).toMatchObject({ written_off: 1_500, outstanding: 0, status: "approved" });
+    // What was counted and what came back both stay exactly as they were.
+    expect(done).toMatchObject({ counted: 3_000, paid_back: 500, difference: -2_000 });
+    expect((await round()).writtenOffBy).toBe(OFFICE);
+    expect(await actions(r.id)).toContain("remittance.write_off");
+  });
+
+  it("refuses before anybody has counted", async () => {
+    const r = await aRound(5, 5_000);
+    await expect(writeOff(r.id, OFFICE, null)).rejects.toThrow(/Count the cash in hand first/);
+  });
+
+  it("refuses when there is nothing outstanding", async () => {
+    const r = await aRound(5, 5_000);
+    await count(r.id, 5_000, "approved", OFFICE, null, ADMIN);
+    await expect(writeOff(r.id, OFFICE, null)).rejects.toThrow(/nothing outstanding/);
+  });
+
+  it("refuses to write the same shortfall off twice", async () => {
+    const r = await aRound(5, 5_000);
+    await count(r.id, 3_000, "disputed", OFFICE, null, ADMIN);
+    await writeOff(r.id, OFFICE, null);
+    await expect(writeOff(r.id, OFFICE, null)).rejects.toThrow(/already written off/);
+  });
+
+  it("refuses money afterwards, and names the way round", async () => {
+    const r = await aRound(5, 5_000);
+    await count(r.id, 3_000, "disputed", OFFICE, null, ADMIN);
+    await writeOff(r.id, OFFICE, null);
+    // Taking it would mean un-booking a loss on a day that has already closed.
+    await expect(recordPayback(r.id, 500, "cash", today(), null, OFFICE))
+      .rejects.toThrow(/re-count the round/);
+  });
+
+  it("lets a super admin re-count it, which is that way round, and undoes the write-off", async () => {
+    const r = await aRound(5, 5_000);
+    await count(r.id, 3_000, "disputed", OFFICE, null, ADMIN);
+    await writeOff(r.id, OFFICE, null);
+    // Re-counting is the documented way back in, and it clears what was given up on.
+    await count(r.id, 3_500, "disputed", OFFICE, "He brought some after all", SUPER);
+    // The giving-up goes with it: the office is saying the figure it wrote off was wrong.
+    expect(await shaped(r.id)).toMatchObject({ counted: 3_500, written_off: 0, outstanding: 1_500 });
+    const rows = (await db().collection("audit_log").where("subject", "==", `remittance:${r.id}`).get())
+      .docs.map((d) => d.data());
+    expect(rows.some((a) => a.details?.write_off_undone === 2_000)).toBe(true);
+    // And money can go against it again.
+    await recordPayback(r.id, 500, "cash", today(), null, OFFICE);
+    expect(await shaped(r.id)).toMatchObject({ outstanding: 1_000 });
+  });
+});
+
+describe("counting more than the round expected", () => {
+  it("reports the surplus on its own, rather than leaving it to be inferred", async () => {
+    const r = await aRound(5, 5_000);
+    await count(r.id, 5_200, "approved", OFFICE, "Extra note in the bag", ADMIN);
+    expect(await shaped(r.id)).toMatchObject({ over: 200, difference: 200, outstanding: 0 });
+  });
+
+  it("reports no surplus on a round that came up short", async () => {
+    const r = await aRound(5, 5_000);
+    await count(r.id, 3_000, "disputed", OFFICE, null, ADMIN);
+    expect(await shaped(r.id)).toMatchObject({ over: 0, outstanding: 2_000 });
   });
 });
 

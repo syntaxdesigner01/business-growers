@@ -122,9 +122,23 @@ deleted. When the outstanding reaches zero the round becomes `approved` on its o
 says `remittance.reconciled`: the one thing the system decides for itself, because by then the
 arithmetic is complete and there is no judgement left in it.
 
-In the books, the shortage is booked on the day it was counted and each payback on the day it
-came back, rather than netting one off the other — the cash book works each day back from office
-cash, so changing a past day's figure would move a balance already reconciled to the safe.
+**A short round is a debt, not a loss.** The cash is not in the office, so office cash falls —
+but the collector owes it, and profit is untouched. Calling it a loss the moment it is counted
+would write off money that is usually walked back within a day or two, and would make every short
+round read like theft. What the collectors owe between them is its own figure on *Finance →
+Overview*.
+
+A **write-off** is where that stops: a super admin decides the money is not coming back, and only
+then does it reach profit. It moves no cash, because the cash already left when the round was
+counted. It is the one thing that can be undone, and only by re-counting the round — a deliberate,
+audited correction, never something that happens by itself.
+
+Each event is booked on its own day rather than netted off the one before — the cash book works
+each day back from office cash, so rewriting a past day would move a balance already reconciled
+against the safe.
+
+**Counting more than expected** is reported as its own figure (*over*), not left to be inferred
+from a positive difference and a zero outstanding.
 
 ### New savers from collectors
 A collector cannot activate a saver. *Add saver* in the collector app sends a **request**, taken

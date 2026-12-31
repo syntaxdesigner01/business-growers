@@ -52,6 +52,9 @@ export async function handIn(
       counted: null,
       countedBy: null,
       countedAt: null,
+      writtenOff: 0,
+      writtenOffBy: null,
+      writtenOffAt: null,
       confirmedBy: null,
       confirmedAt: null,
       note: text(note),
@@ -113,7 +116,7 @@ export async function count(
       throw HttpError.forbidden("That round is approved. A super admin has to re-open it to change the count.");
     }
     const paidBack = sum(await paybacksFor(tx, id), (p) => p.amount);
-    // A re-count that leaves the round owing less than it has already paid back is not a
+    // A re-count that leaves the round owing less than has already come back is not a
     // correction, it is two figures that cannot both be true.
     if (paidBack > 0 && amount + paidBack > row.expected) {
       throw HttpError.conflict(
@@ -130,6 +133,11 @@ export async function count(
       confirmedAt: stamp,
       status,
       note: kept ?? row.note,
+      // Re-counting a round somebody gave up on takes the giving-up back with it: the office is
+      // saying the figure it wrote off was wrong. This is the one thing that un-books a past
+      // day, and it is allowed for the same reason re-counting is — a deliberate, audited,
+      // super-admin correction of a mistake, not something that happens on its own.
+      ...(row.writtenOff > 0 ? { writtenOff: 0, writtenOffBy: null, writtenOffAt: null } : {}),
     });
     tx.audit(actorId, `remittance.${status}`, `remittance:${id}`, {
       reference: row.reference,
@@ -139,6 +147,48 @@ export async function count(
       status_was: row.status,
       difference: amount - row.expected,
       reopened: row.status === "approved",
+      ...(row.writtenOff > 0 ? { write_off_undone: row.writtenOff } : {}),
+    });
+  });
+}
+
+/**
+ * The office gives up on what a round still owes.
+ *
+ * This is the only point a shortfall reaches profit. Up to here it has been a debt — the cash
+ * left the books when the round was counted, but the collector owed it and the co-op had lost
+ * nothing. Writing it off is a person deciding that is no longer true, so it carries their name
+ * and is **super admin only**: it is strictly graver than approving a round, and re-counting an
+ * approved round already takes one.
+ *
+ * It is not reversible except by re-opening the round and counting it again — see concerns.md.
+ */
+export async function writeOff(id: number, actorId: number, note: string | null): Promise<void> {
+  const kept = text(note);
+  await transaction(async (tx) => {
+    const { slot, row } = await lockRound(tx, id);
+    if (row.counted === null) {
+      throw HttpError.conflict("Count the cash in hand first — there is no shortfall on record yet.");
+    }
+    if (row.writtenOff > 0) throw HttpError.conflict("That shortfall was already written off.");
+    const paidBack = sum(await paybacksFor(tx, id), (p) => p.amount);
+    const outstanding = Math.max(0, row.expected - row.counted - paidBack);
+    if (outstanding === 0) throw HttpError.conflict("There is nothing outstanding on that round.");
+
+    tx.update(slot, {
+      writtenOff: outstanding,
+      writtenOffBy: actorId,
+      writtenOffAt: now(),
+      // Nothing is owed any more, one way or the other, so the round is settled.
+      status: "approved",
+      note: kept ?? row.note,
+    });
+    tx.audit(actorId, "remittance.write_off", `remittance:${id}`, {
+      reference: row.reference,
+      expected: row.expected,
+      counted: row.counted,
+      paid_back: paidBack,
+      written_off: outstanding,
     });
   });
 }
@@ -163,6 +213,14 @@ export async function recordPayback(
     const { slot, row } = await lockRound(tx, id);
     if (row.counted === null) {
       throw HttpError.conflict("Count the cash in hand first — there is no shortfall on record yet.");
+    }
+    // Money cannot come back against a round the office has already given up on: the write-off
+    // is booked on the day it happened, and un-booking a past day is the one thing this design
+    // exists to avoid. The way round is to re-open the round and count it again.
+    if (row.writtenOff > 0) {
+      throw HttpError.conflict(
+        "That shortfall was written off. A super admin has to re-count the round before money can go against it.",
+      );
     }
     const paidBack = sum(await paybacksFor(tx, id), (p) => p.amount);
     const outstanding = Math.max(0, row.expected - row.counted - paidBack);

@@ -994,23 +994,38 @@ journey("the books count every naira exactly once", async () => {
   ok(!!books, "the books come through for a period", books && books.range.label);
   if (!books) { await context.close(); return; }
 
-  // What the co-op earned is the day kept plus loan interest — plus money a collector brought
-  // back after a short round, which is not earnings so much as a loss undone: the shortage took
-  // it off profit when it was counted, and the payback puts exactly that much back. These lists
-  // are deliberately exhaustive, so a new entry kind cannot leak into income unnoticed; if
+  // What the co-op earned is the day kept and loan interest, and nothing else. These lists are
+  // deliberately exhaustive, so a new entry kind cannot leak into income unnoticed; if
   // collections ever did, earnings would overstate about thirtyfold.
   const bk = (k) => (books.byKind[k] ? books.byKind[k].amount : 0);
   const kept = bk("commission");
   const interest = bk("interest");
   const back = bk("commission_back");
-  ok(books.earned === kept + interest + bk("payback"),
-    "earnings are the day kept, loan interest and recovered shortfalls, nothing else",
-    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)} + ${naira(bk("payback"))}`);
+  ok(books.earned === kept + interest, "earnings are the day kept and loan interest, nothing else",
+    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)}`);
 
-  // Cash in is collections, repayments and paybacks. A hand-in is the same money arriving at
-  // the office, so counting it would count every naira twice.
+  // Cash in is collections, repayments and money brought back after a short round. A hand-in is
+  // the same money arriving at the office, so counting it would count every naira twice.
   ok(books.cashIn === bk("collection") + bk("repayment") + bk("payback"),
     "cash in is collections, repayments and paybacks only", naira(books.cashIn));
+
+  // A short round is a DEBT, not a loss: the cash is gone but nobody has lost it yet, so it
+  // sits against what the collectors owe rather than against profit.
+  ok(books.owedByStaff === bk("shortage") - bk("payback") - bk("write_off"),
+    "a shortfall is owed, and comes off what is owed when it is paid back or written off",
+    `${naira(books.owedByStaff)} owed this period`);
+  ok(typeof books.owedByCollectors?.amount === "number",
+    "and what the collectors owe as things stand is reported on its own",
+    `${naira(books.owedByCollectors?.amount)} over ${books.owedByCollectors?.count} round(s)`);
+  // Writing one off is the one place a shortfall reaches profit — and it moves no cash, because
+  // the cash left when the round was counted. Only assert it where there is one to assert on.
+  const written = books.byKind.write_off;
+  if (written) {
+    ok(books.spent >= written.amount, "a write-off is counted against profit",
+      `${naira(written.amount)} of ${naira(books.spent)} spent`);
+    ok(books.cashOut === bk("payout") + bk("loan_out") + bk("expense") + bk("shortage") + bk("collection_back"),
+      "and moves no cash, because the cash left when the round was counted", naira(books.cashOut));
+  }
   ok(books.cashOut === bk("payout") + bk("loan_out") + bk("expense") + bk("shortage") + bk("collection_back"),
     "cash out is payouts, loans, expenses, shortfalls and reversals", naira(books.cashOut));
   ok(books.net === books.cashIn - books.cashOut, "and net is simply one less the other", naira(books.net));

@@ -20,8 +20,9 @@ export type EntryKind =
   | "interest" // what a loan will earn, charged when it went out
   | "repayment" // money came back
   | "remittance" // a collector's cash reached the office
-  | "shortage" // less was counted than the round said
+  | "shortage" // less was counted than the round said: the collector owes the difference
   | "payback" // the collector brought the missing money back later
+  | "write_off" // the office gave up on getting it back, so now it is a loss
   | "expense"; // the co-op spent
 
 export interface Entry {
@@ -42,7 +43,7 @@ export interface Entry {
   marketId: number | null;
   status: string;
 
-  // ---- the four effects, signed ----
+  // ---- the five effects, signed ----
   /** Money that actually changed hands. Only this moves a running balance. */
   cash: number;
   /** What the co-op earned, less what it spent. */
@@ -51,6 +52,8 @@ export interface Entry {
   heldForSavers: number;
   /** What borrowers owe it. */
   loansReceivable: number;
+  /** What a collector owes it, after handing in less than their round came to. */
+  owedByStaff: number;
 }
 
 /**
@@ -65,26 +68,40 @@ export interface Entry {
  *   end every loan negative by exactly the interest.
  * - **A remittance is a transfer**, not income — the same money going from a collector's pocket
  *   to the office safe. It shows in the stream and moves no total.
- * - **A short remittance is a loss**, booked on the day it was counted. Without its own kind the
- *   missing money simply vanishes.
- * - **A payback is that loss coming back**, booked on the day it came back — the exact mirror of
- *   a shortage. It is deliberately NOT netted off the original shortage: the cash book works
- *   each day back from `officeCash()`, so changing a past day's figure every time an instalment
- *   arrives would move a closing balance that has already been reconciled to the safe.
+ * - **A short round is a DEBT, not a loss.** The cash is not in the office, so cash falls — but
+ *   the collector owes it, so `owedByStaff` rises by the same amount and profit is untouched.
+ *   Calling it a loss the moment it is counted would write off money that is usually walked back
+ *   in the next day or two, and would make every short round look like theft.
+ * - **A payback pays that debt down**, booked on the day the money arrived: cash up, debt down,
+ *   and again no profit either way, because nothing was ever lost. Each event stays on its own
+ *   day rather than being netted off the original shortage — the cash book works each day back
+ *   from `officeCash()`, so rewriting a past day would move a closing balance that has already
+ *   been reconciled against the safe.
+ * - **Only a write-off is a loss**, and only when a person decides it is. It carries NO cash
+ *   effect: the money left the books when the shortage was counted, and taking it again here
+ *   would take it twice. This is the one place a shortfall reaches profit.
+ *
+ *   Not to be confused with the `written_off` EXPENSE category (`services/expenses.ts`), which is
+ *   an ordinary expense and does move cash. Writing a shortfall off that way would double-count
+ *   it. The two must stay apart.
  */
-export const EFFECTS: Record<EntryKind, Pick<Entry, "cash" | "income" | "heldForSavers" | "loansReceivable">> = {
-  collection: { cash: 1, income: 0, heldForSavers: 1, loansReceivable: 0 },
-  collection_back: { cash: -1, income: 0, heldForSavers: -1, loansReceivable: 0 },
-  commission: { cash: 0, income: 1, heldForSavers: -1, loansReceivable: 0 },
-  commission_back: { cash: 0, income: -1, heldForSavers: 1, loansReceivable: 0 },
-  payout: { cash: -1, income: 0, heldForSavers: -1, loansReceivable: 0 },
-  loan_out: { cash: -1, income: 0, heldForSavers: 0, loansReceivable: 1 },
-  interest: { cash: 0, income: 1, heldForSavers: 0, loansReceivable: 1 },
-  repayment: { cash: 1, income: 0, heldForSavers: 0, loansReceivable: -1 },
-  remittance: { cash: 0, income: 0, heldForSavers: 0, loansReceivable: 0 },
-  shortage: { cash: -1, income: -1, heldForSavers: 0, loansReceivable: 0 },
-  payback: { cash: 1, income: 1, heldForSavers: 0, loansReceivable: 0 },
-  expense: { cash: -1, income: -1, heldForSavers: 0, loansReceivable: 0 },
+export const EFFECTS: Record<
+  EntryKind,
+  Pick<Entry, "cash" | "income" | "heldForSavers" | "loansReceivable" | "owedByStaff">
+> = {
+  collection: { cash: 1, income: 0, heldForSavers: 1, loansReceivable: 0, owedByStaff: 0 },
+  collection_back: { cash: -1, income: 0, heldForSavers: -1, loansReceivable: 0, owedByStaff: 0 },
+  commission: { cash: 0, income: 1, heldForSavers: -1, loansReceivable: 0, owedByStaff: 0 },
+  commission_back: { cash: 0, income: -1, heldForSavers: 1, loansReceivable: 0, owedByStaff: 0 },
+  payout: { cash: -1, income: 0, heldForSavers: -1, loansReceivable: 0, owedByStaff: 0 },
+  loan_out: { cash: -1, income: 0, heldForSavers: 0, loansReceivable: 1, owedByStaff: 0 },
+  interest: { cash: 0, income: 1, heldForSavers: 0, loansReceivable: 1, owedByStaff: 0 },
+  repayment: { cash: 1, income: 0, heldForSavers: 0, loansReceivable: -1, owedByStaff: 0 },
+  remittance: { cash: 0, income: 0, heldForSavers: 0, loansReceivable: 0, owedByStaff: 0 },
+  shortage: { cash: -1, income: 0, heldForSavers: 0, loansReceivable: 0, owedByStaff: 1 },
+  payback: { cash: 1, income: 0, heldForSavers: 0, loansReceivable: 0, owedByStaff: -1 },
+  write_off: { cash: 0, income: -1, heldForSavers: 0, loansReceivable: 0, owedByStaff: -1 },
+  expense: { cash: -1, income: -1, heldForSavers: 0, loansReceivable: 0, owedByStaff: 0 },
 };
 
 /** What each kind is called on screen and in the export. */
@@ -100,6 +117,7 @@ export const KIND_LABELS: Record<EntryKind, string> = {
   remittance: "Hand-in",
   shortage: "Short",
   payback: "Paid back",
+  write_off: "Written off",
   expense: "Expense",
 };
 
@@ -110,7 +128,7 @@ export const KIND_LABELS: Record<EntryKind, string> = {
 export function entry(
   kind: EntryKind,
   amount: number,
-  rest: Omit<Entry, "kind" | "amount" | "cash" | "income" | "heldForSavers" | "loansReceivable">,
+  rest: Omit<Entry, "kind" | "amount" | "cash" | "income" | "heldForSavers" | "loansReceivable" | "owedByStaff">,
 ): Entry {
   const effect = EFFECTS[kind];
   const size = Math.abs(Math.round(amount));
@@ -122,6 +140,7 @@ export function entry(
     income: effect.income * size,
     heldForSavers: effect.heldForSavers * size,
     loansReceivable: effect.loansReceivable * size,
+    owedByStaff: effect.owedByStaff * size,
   };
 }
 
@@ -132,8 +151,8 @@ export function entry(
  * dropping or repeating a row.
  */
 const RANK: Record<EntryKind, number> = {
-  collection: 0, collection_back: 0.5, remittance: 1, shortage: 2, payback: 2.5, commission: 3,
-  commission_back: 4, repayment: 5, loan_out: 6, interest: 7, payout: 8, expense: 9,
+  collection: 0, collection_back: 0.5, remittance: 1, shortage: 2, payback: 2.5, write_off: 2.6,
+  commission: 3, commission_back: 4, repayment: 5, loan_out: 6, interest: 7, payout: 8, expense: 9,
 };
 
 export function compareEntries(a: Entry, b: Entry): number {
@@ -154,6 +173,8 @@ export interface Totals {
   profit: number;
   heldForSavers: number;
   loansReceivable: number;
+  /** How much more (or less) the collectors owe by the end of the period than at the start. */
+  owedByStaff: number;
   byKind: Record<string, { count: number; amount: number }>;
 }
 
@@ -162,7 +183,7 @@ export function totals(entries: Entry[]): Totals {
     entries: entries.length,
     cashIn: 0, cashOut: 0, net: 0,
     earned: 0, spent: 0, profit: 0,
-    heldForSavers: 0, loansReceivable: 0,
+    heldForSavers: 0, loansReceivable: 0, owedByStaff: 0,
     byKind: {},
   };
   for (const row of entries) {
@@ -172,6 +193,7 @@ export function totals(entries: Entry[]): Totals {
     if (row.income < 0) sums.spent -= row.income;
     sums.heldForSavers += row.heldForSavers;
     sums.loansReceivable += row.loansReceivable;
+    sums.owedByStaff += row.owedByStaff;
     const kind = (sums.byKind[row.kind] ??= { count: 0, amount: 0 });
     kind.count += 1;
     kind.amount += row.amount;

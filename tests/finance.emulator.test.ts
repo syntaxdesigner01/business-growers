@@ -5,10 +5,10 @@ import { Store } from "@/lib/server/data/store";
 import type { Posting } from "@/lib/server/data/types";
 import { totals } from "@/lib/server/finance/entries";
 import type { Range } from "@/lib/server/finance/range";
-import { books, cashBook, entriesFor, officeCash, reconciliation, stream } from "@/lib/server/repositories/finance";
+import { books, cashBook, entriesFor, officeCash, owedByCollectors, reconciliation, stream } from "@/lib/server/repositories/finance";
 import { openCard } from "@/lib/server/services/cards";
 import { recordExpense, voidExpense } from "@/lib/server/services/expenses";
-import { count, handIn, recordPayback } from "@/lib/server/services/remittances";
+import { count, handIn, recordPayback, writeOff } from "@/lib/server/services/remittances";
 import { approve, decline, post } from "@/lib/server/services/savings";
 import { addDays, now, today } from "@/lib/server/time";
 
@@ -119,7 +119,7 @@ describe("assembling the books", () => {
     expect(sums.heldForSavers).toBe(0);
   });
 
-  it("treats a hand-in as a transfer and a short count as a loss", async () => {
+  it("treats a hand-in as a transfer and a short count as a debt", async () => {
     const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
     await payIn(card.id, 10);
     const round = await handIn(COLLECTOR, 9_000, "cash", today(), null);
@@ -129,10 +129,31 @@ describe("assembling the books", () => {
     // The 10,000 was already counted when it was collected; handing it in adds nothing.
     expect(sums.cashIn).toBe(10_000);
     expect(sums.byKind.remittance.count).toBe(1);
-    // The 1,000 that did not arrive is a loss, against both cash and profit.
+    // The 1,000 that did not arrive is out of the safe, but the collector owes it — so it is
+    // money owed, not money lost, and profit is untouched until somebody says otherwise.
     expect(sums.byKind.shortage.amount).toBe(1_000);
     expect(sums.cashOut).toBe(1_000);
-    expect(sums.profit).toBe(-1_000);
+    expect(sums.owedByStaff).toBe(1_000);
+    expect(sums.profit).toBe(0);
+  });
+
+  it("only takes the loss when the office writes the shortfall off", async () => {
+    const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await payIn(card.id, 10);
+    const round = await handIn(COLLECTOR, 9_000, "cash", today(), null);
+    await count(round.id, 9_000, "disputed", OFFICE, null, false);
+
+    const owing = totals(await entriesFor(new Store(), ALL));
+    expect(owing.profit).toBe(0);
+    const before = await officeCash(new Store());
+
+    await writeOff(round.id, OFFICE, "Three weeks, nothing back");
+    const after = totals(await entriesFor(new Store(), ALL));
+    expect(after.byKind.write_off.amount).toBe(1_000);
+    expect(after.profit).toBe(-1_000);
+    expect(after.owedByStaff).toBe(0);
+    // The cash left when the round was counted. Writing it off must not take it again.
+    expect(await officeCash(new Store())).toBe(before);
   });
 
   it("books nothing at all for a round nobody has counted", async () => {
@@ -158,7 +179,21 @@ describe("assembling the books", () => {
     // The original shortage stays exactly as it was booked — a past day's figure never moves.
     expect(sums.byKind.shortage.amount).toBe(1_000);
     expect(sums.byKind.payback.amount).toBe(600);
-    expect(sums.profit).toBe(-400);
+    // Neither one is profit or loss; what changes is how much is still owed.
+    expect(sums.profit).toBe(0);
+    expect(sums.owedByStaff).toBe(400);
+  });
+
+  it("reports what the collectors owe as it stands, not as the period moved it", async () => {
+    const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await payIn(card.id, 10);
+    const round = await handIn(COLLECTOR, 9_000, "cash", today(), null);
+    await count(round.id, 9_000, "disputed", OFFICE, null, false);
+    await recordPayback(round.id, 600, "cash", today(), null, OFFICE);
+
+    expect(await owedByCollectors(new Store())).toMatchObject({ count: 1, amount: 400 });
+    await recordPayback(round.id, 400, "cash", today(), null, OFFICE);
+    expect(await owedByCollectors(new Store())).toMatchObject({ count: 0, amount: 0 });
   });
 
   it("picks an expense up, and drops it again when it is voided", async () => {

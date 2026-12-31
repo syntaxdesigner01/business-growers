@@ -263,6 +263,14 @@ export interface Remittance {
   counted: number | null;
   countedBy: number | null;
   countedAt: string | null;
+  /**
+   * What the office finally gave up on. A short round is money the collector OWES, not a loss,
+   * right up until someone decides otherwise — and this is that decision, with their name on it.
+   * Zero on every round nobody has given up on.
+   */
+  writtenOff: number;
+  writtenOffBy: number | null;
+  writtenOffAt: string | null;
   /** @deprecated Kept so old rows still read; `count()` writes these alongside `counted*`. */
   confirmedBy: number | null;
   confirmedAt: string | null;
@@ -297,7 +305,8 @@ export function normalise(r: Remittance): Remittance {
     (r.status as string) === "confirmed" ? "approved"
       : (r.status as string) === "short" ? "disputed"
         : r.status;
-  return { ...r, status, counted: r.counted ?? null };
+  // `writtenOff` post-dates the first release, so a row written before it says nothing at all.
+  return { ...r, status, counted: r.counted ?? null, writtenOff: r.writtenOff ?? 0 };
 }
 
 /** messages/{id} */

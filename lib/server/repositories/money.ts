@@ -107,11 +107,18 @@ export async function paybacksByRemittance(store: Store): Promise<Map<number, Re
  */
 export function derive(r: Remittance, paybacks: RemittancePayback[]) {
   const paidBack = sum(paybacks, (p) => p.amount);
-  if (r.counted === null) return { difference: null, paid_back: paidBack, outstanding: null };
+  const writtenOff = r.writtenOff ?? 0;
+  if (r.counted === null) {
+    return { difference: null, paid_back: paidBack, written_off: writtenOff, outstanding: null, over: null };
+  }
   return {
     difference: r.counted - r.expected,
     paid_back: paidBack,
-    outstanding: Math.max(0, r.expected - r.counted - paidBack),
+    written_off: writtenOff,
+    outstanding: Math.max(0, r.expected - r.counted - paidBack - writtenOff),
+    /** Counted MORE than the round came to. Reported on its own rather than left to be
+        inferred from a positive difference and a zero outstanding. */
+    over: Math.max(0, r.counted - r.expected),
   };
 }
 
@@ -131,6 +138,8 @@ async function shapeRemittance(store: Store, raw: Remittance, paybacks: Remittan
     counted: r.counted,
     counted_by: r.countedBy === null ? null : (staff.get(r.countedBy)?.fullName ?? null),
     counted_at: r.countedAt,
+    written_off_by: r.writtenOffBy == null ? null : (staff.get(r.writtenOffBy)?.fullName ?? null),
+    written_off_at: r.writtenOffAt ?? null,
     ...derive(r, paybacks),
     method: r.method,
     status: r.status,

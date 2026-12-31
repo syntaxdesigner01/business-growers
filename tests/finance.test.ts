@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byDay, compareEntries, entry, runningCash, totals, type Entry, type EntryKind } from "@/lib/server/finance/entries";
+import { byDay, compareEntries, EFFECTS, entry, runningCash, totals, type Entry, type EntryKind } from "@/lib/server/finance/entries";
 import { csvField, csvFilename, entriesCsv, MAX_ROWS } from "@/lib/server/finance/csv";
 
 // The books, checked as arithmetic. Every one of these is a mistake that would be invisible on
@@ -60,13 +60,32 @@ describe("what each kind does to the books", () => {
 
   it("moves nothing at all for a hand-in", () => {
     const row = make("remittance", 48_200);
-    expect([row.cash, row.income, row.heldForSavers, row.loansReceivable]).toEqual([0, 0, 0, 0]);
+    expect([row.cash, row.income, row.heldForSavers, row.loansReceivable, row.owedByStaff])
+      .toEqual([0, 0, 0, 0, 0]);
   });
 
-  it("treats a short hand-in as money gone", () => {
+  it("treats a short count as a debt, not a loss", () => {
     const row = make("shortage", 1_400);
+    // The cash is not in the office...
     expect(row.cash).toBe(-1_400);
+    // ...but the collector owes it, so nothing has been lost yet.
+    expect(row.owedByStaff).toBe(1_400);
+    expect(row.income).toBe(0);
+  });
+
+  it("pays the debt down when the money comes back, still touching no profit", () => {
+    const row = make("payback", 1_400);
+    expect(row.cash).toBe(1_400);
+    expect(row.owedByStaff).toBe(-1_400);
+    expect(row.income).toBe(0);
+  });
+
+  it("only turns it into a loss when the office writes it off, and moves no cash doing so", () => {
+    const row = make("write_off", 1_400);
     expect(row.income).toBe(-1_400);
+    expect(row.owedByStaff).toBe(-1_400);
+    // The money left when the shortage was counted. Taking it again would take it twice.
+    expect(row.cash).toBe(0);
   });
 
   it("takes an expense off both the cash and the profit", () => {
@@ -147,9 +166,19 @@ describe("profit", () => {
     expect(thin.profit).toBe(-59_000);
   });
 
-  it("counts a shortage against profit as well as against cash", () => {
+  it("leaves profit alone for a shortage, and books it as owed instead", () => {
     const sums = totals([make("commission", 10_000), make("shortage", 1_400)]);
+    expect(sums.profit).toBe(10_000);
+    expect(sums.owedByStaff).toBe(1_400);
+    // The cash is still gone, whatever anybody owes.
+    expect(sums.cashOut).toBe(1_400);
+  });
+
+  it("counts a written-off shortfall against profit", () => {
+    const sums = totals([make("commission", 10_000), make("shortage", 1_400), make("write_off", 1_400)]);
     expect(sums.profit).toBe(8_600);
+    expect(sums.owedByStaff).toBe(0);
+    // And the cash only ever left once.
     expect(sums.cashOut).toBe(1_400);
   });
 });
@@ -228,16 +257,26 @@ describe("the cash book", () => {
 
 describe("the effects table", () => {
   it("covers every kind, so a new one cannot be added without deciding what it does", () => {
-    const kinds: EntryKind[] = ["collection", "collection_back", "commission", "commission_back",
-      "payout", "loan_out", "interest", "repayment", "remittance", "shortage", "payback", "expense"];
-    for (const kind of kinds) expect(make(kind, 100).amount).toBe(100);
+    // Derived from the table itself, not written out by hand: a list typed out here would let a
+    // new kind be added without anybody deciding what it does.
+    for (const kind of Object.keys(EFFECTS) as EntryKind[]) expect(make(kind, 100).amount).toBe(100);
+    expect(Object.keys(EFFECTS)).toHaveLength(13);
   });
 
   it("makes a payback the exact mirror of the shortage it answers", () => {
     const sums = totals([make("shortage", 1_400), make("payback", 1_400)]);
     expect(sums.profit).toBe(0);
+    expect(sums.owedByStaff).toBe(0);
     expect(sums.cashIn).toBe(1_400);
     expect(sums.cashOut).toBe(1_400);
+  });
+
+  it("makes a write-off the other way the same debt ends", () => {
+    const sums = totals([make("shortage", 1_400), make("write_off", 1_400)]);
+    // The debt is cleared either way; the difference is who ends up out of pocket.
+    expect(sums.owedByStaff).toBe(0);
+    expect(sums.profit).toBe(-1_400);
+    expect(sums.cashIn).toBe(0);
   });
 });
 

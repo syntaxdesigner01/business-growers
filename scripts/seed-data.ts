@@ -489,6 +489,11 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   // actually waiting on it — and so "nobody has counted this" has a row of its own to render.
   const openKey = done.length > 0 ? done[done.length - 1][0] : null;
 
+  // An older round the office eventually gave up on, so the write-off has data: the ledger kind,
+  // the "Owed by collectors" figure and the settled-either-way state all need one to render.
+  const writtenKey = done.filter(([key, r]) => key !== shortKey && key !== openKey
+    && r.amount >= 4_000 && r.day < recent).sort((a, b) => b[1].amount - a[1].amount)[0]?.[0] ?? null;
+
   const marketOf = new Map(STAFF.map((person) => [person.id, person.market]));
   let remitNo = 0;
   let shortId = 0;
@@ -496,9 +501,10 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   for (const [key, round] of done) {
     remitNo += 1;
     const short = key === shortKey;
-    const open = key === openKey && !short;
-    const missing = short ? Math.min(2_000, Math.floor(round.amount / 10)) : 0;
-    const countedAt = open ? null : at(round.day, short ? "17:45:00" : "17:30:00");
+    const written = key === writtenKey;
+    const open = key === openKey && !short && !written;
+    const missing = short || written ? Math.min(2_000, Math.floor(round.amount / 10)) : 0;
+    const countedAt = open ? null : at(round.day, missing > 0 ? "17:45:00" : "17:30:00");
     if (short) { shortId = remitNo; shortMissing = missing; }
     put("remittances", key, {
       id: remitNo,
@@ -513,11 +519,16 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       counted: open ? null : round.amount - missing,
       countedBy: open ? null : 2,
       countedAt,
+      // Given up on: the money never came back, so it stopped being a debt and became a loss.
+      writtenOff: written ? missing : 0,
+      writtenOffBy: written ? 1 : null,
+      writtenOffAt: written ? at(back(round.day, -10), "09:15:00") : null,
       method: "cash",
       status: open ? "pending" : short ? "disputed" : "approved",
       confirmedBy: open ? null : 2,
       confirmedAt: countedAt,
-      note: short ? `\u20a6${missing.toLocaleString("en-US")} short \u2014 collector checking.` : null,
+      note: short ? `\u20a6${missing.toLocaleString("en-US")} short \u2014 collector checking.`
+        : written ? `\u20a6${missing.toLocaleString("en-US")} never came back. Written off.` : null,
       createdAt: at(round.day, "17:20:00"),
     });
   }

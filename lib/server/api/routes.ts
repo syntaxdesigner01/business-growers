@@ -534,6 +534,12 @@ const routes = [
       );
       return money.findRemittance(new Store(), (r) => r.id === id);
     })),
+  // Giving up on money the co-op is owed. Graver than approving a round, so a super admin only.
+  post("/remittances/:id/write-off", superAdmin(async ({ params, input, actor }) => {
+    const id = Number(params.id);
+    await remittances.writeOff(id, actor.id, input.string("note"));
+    return money.findRemittance(new Store(), (r) => r.id === id);
+  })),
   post("/remittances/:id/payback", staffRoute({ roles: ADMIN, permission: "confirm_remittance" },
     async ({ params, input, actor }) => {
       const id = Number(params.id);
