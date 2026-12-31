@@ -437,6 +437,10 @@ journey("a door you ask for opens, even when you are already signed in", async (
   }
 
   await page.goto(BASE + "/staff/login");
+  // The banner is filled in from an async look-up, so give it the same beat the other login
+  // journeys give this screen.
+  await page.waitForSelector('input[type="email"]');
+  await page.waitForTimeout(2500);
   const told = await page.evaluate(() => window.__dc?.renderVals().signedInAs ?? "");
   ok(/Signed in as/.test(told), "and says who is already signed in", told);
 
@@ -445,9 +449,14 @@ journey("a door you ask for opens, even when you are already signed in", async (
   await page.fill('input[type="password"]', DOORS.admin.secret);
   await page.getByRole("button", { name: /sign in/i }).first().click();
   await page.waitForURL("**/admin", { timeout: 30000 }).catch(() => {});
-  const now = await get(page, "/api/session");
-  ok(now.ok && now.d.staff?.role === "admin", "and signing in there swaps who you are",
-    now.d?.staff?.role);
+  await page.waitForTimeout(2500);
+  // Read straight from the endpoint rather than through window.ZD, which is not up yet on a
+  // page that has only just navigated.
+  const role = await page.evaluate(async () => {
+    const r = await (await fetch("/api/session", { headers: { Accept: "application/json" } })).json();
+    return r?.data?.staff?.role ?? null;
+  });
+  ok(role === "admin", "and signing in there swaps who you are", String(role));
 
   // The remembered door must never hijack a URL somebody typed. It is a convenience for being
   // forwarded, which is what ?next= marks.
