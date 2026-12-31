@@ -15,10 +15,13 @@ class Component extends DCLogic {
  super(props);
  const resetToken = new URLSearchParams(location.search).get('reset');
  this.state = { step: resetToken ? 'setPassword' : 'login', showPw: false, email: '', password: '', error: '', busy: false,
-   resetToken, fpEmail: '', fpError: '', fpBusy: false, spPassword: '', spConfirm: '', spError: '', canInstall: false };
+   resetToken, fpEmail: '', fpError: '', fpBusy: false, spPassword: '', spConfirm: '', spError: '', canInstall: false,
+   // Who is already signed in on this browser, if anyone — see lib/server/pages.ts.
+   who: null };
  }
  componentDidMount() {
  ZD.pwa.registerServiceWorker();
+ ZD.whoami().then((me) => { if (me && me.staff) this.setState({ who: me.staff }); }).catch(() => {});
  // Fires once, well before any render — captured globally in zd-api.ts too, but this listener
  // is what makes the button actually appear once the browser decides the app is installable.
  this._onInstallable = () => this.setState({ canInstall: true });
@@ -63,7 +66,12 @@ class Component extends DCLogic {
  const segColor = strength.score <= 1 ? '#E2533B' : strength.score <= 3 ? '#F2B233' : '#1F8A3B';
  // iOS gives no install event at all, ever — the only way there is Safari's own Share sheet.
  const isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
+ const who = this.state.who;
  return {
+ signedIn: !!who,
+ signedInAs: who ? 'Signed in as ' + who.name + '.' : '',
+ signedInNote: who ? 'Continue to your own screen, or sign in below as someone else.' : '',
+ signedInHome: who ? (who.role === 'collector' ? '/collector' : '/admin') : '',
  showInstall: s.canInstall || isIOS,
  installLabel: isIOS ? 'Install: Share → Add to Home Screen' : 'Install app',
  installApp: isIOS ? null : () => ZD.pwa.promptInstall().then(() => this.setState({ canInstall: false })),
@@ -132,7 +140,10 @@ export default createView(Component, (v) => (
 {"Staff sign in"}</span>
 <h1 className="zd-h70d27d4">{"Welcome "}
 <span className="zd-ink-green">{"back"}</span></h1>
-<p className="zd-he96c39b">{`${S(v.intro)}`}</p></div>
+<p className="zd-he96c39b">{`${S(v.intro)}`}</p>
+{T(v.signedIn) ? (<><div className="zd-signed-in" role="note"><span className="zd-signed-in-who">{`${S(v.signedInAs)}`}</span>
+<span>{`${S(v.signedInNote)}`}</span>
+<a className="zd-signed-in-go" href={A(v.signedInHome)}>{"Continue"}</a></div></>) : null}</div>
 <div className="zd-h4fdf40a"><label className="zd-h00f3e4a">{"Email address"}
 <span className="zd-hfa11101"><span className="zd-hba79876"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
 <path d="m3 7 9 6 9-6"></path></svg></span>

@@ -15,7 +15,10 @@ class Component extends DCLogic {
       cmAud: 'one', cmTpl: { sms: 'received', email: 'statement' }, cmLang: 'en', cmEdit: {}, cmWhen: 'now', cmAt: '', cmMarket: '', cmSent: { sms: [], email: [] }, cmToast: '',
       kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false, lnExtra: [], lnToast: '', stOver: {}, stSusp: {}, stDel: {}, stEditing: false, stDraft: null, stConfirm: false, stToast: '', stUndo: null, pcOpenS: false, pc: {}, pcQ: '', pcList: false, lgNew: [], lgToast: '', hov: {}, rowMenu: null, lnPay: {}, rmCol: 'all', lgSt: {}, lgMenu: null, lgCol: 'all', lgStat: 'all', lnTab: 'req', lnSt: {}, lnMo: {}, rem: {},
       custDetailsOpen: false, custDetails: null, custEditing: false, custDraft: null, custBusy: false, custError: '',
-      staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} }, fin: null,
+      staffTab: 'all', staffSel: null, ob: { step: 1, type: 'customer', pkg: 'none', mk: {} },
+      // `finish`, not `fin`: `fin` is the Finance period filter below, and two different things
+      // under one key meant this dialog was permanently open and the period object got clobbered.
+      finish: null,
       cardFilter: 'all', cardSel: null, cardBoxes: null, boxSel: null,
       newCard: { open: false, customerId: null, q: '', listOpen: false, amount: '' }, cardToast: '',
       navOpen: false,
@@ -27,12 +30,13 @@ class Component extends DCLogic {
       payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
-      am: null, cnt: null, pb: null, rmOpenCol: null, finKyc: null,
+      am: null, cnt: null, pb: null, rmOpenCol: null, rmPayMenu: null, rmPayNote: null, finKyc: null,
       stKyc: null, stKycBusy: false, stKycError: '',
       // The day a round is looked at, and the ledger's range. Read server-side, so each is a
       // real filter and not a label: see componentDidUpdate.
       rmDate: ZD.today(), day: null, dayBusy: false,
       lgFrom: '', lgTo: '', lgRange: null, lgBusy: false,
+      freshAt: null,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -51,6 +55,71 @@ class Component extends DCLogic {
     // having just moved to it.
     this.was = this.watched();
     this.reload();
+    this.startWatching();
+  }
+
+  componentWillUnmount() {
+    this.stopWatching();
+  }
+
+  /**
+   * The console keeps itself up to date, so a collection posted in the market turns up on its
+   * own. A collector's work is invisible here otherwise until somebody reloads the browser —
+   * and because nothing says it is stale, they reload constantly on spec.
+   *
+   * It asks GET /api/pulse, which is count aggregates and one timestamp, and only does the real
+   * reload when that answer changes. A reload is ten endpoints that read most of the database
+   * whole; running THAT every minute, on every open tab, all day, is not a refresh, it is a bill.
+   */
+  startWatching() {
+    this.pulse = null;
+    this.tick = setInterval(() => this.look(), 60_000);
+    // Coming back to the tab is the moment somebody actually wants to know, so do not make them
+    // wait up to a minute for it.
+    this.onShow = () => { if (!document.hidden) this.look(); };
+    document.addEventListener('visibilitychange', this.onShow);
+  }
+
+  stopWatching() {
+    if (this.tick) clearInterval(this.tick);
+    this.tick = null;
+    if (this.onShow) document.removeEventListener('visibilitychange', this.onShow);
+  }
+
+  /** Everything that means "not now": the screen is busy, or nobody is looking at it. */
+  busyOnScreen() {
+    const s = this.state;
+    if (document.hidden) return true;
+    // An action is saving, or a refresh is already in the air.
+    if (s.busy || this.refreshing) return true;
+    // A dialog, drawer, row menu or half-typed form. Moving the rows under any of these is
+    // worse than being a minute out of date.
+    if (s.cnt || s.pb || s.wo || s.am || s.finish || s.finKyc) return true;
+    if (s.custDetailsOpen || s.custEditing || s.stEditing || s.stConfirm || s.stPwOpen) return true;
+    if (s.sel != null || s.staffSel != null || s.cardSel != null) return true;
+    if (s.rowMenu || s.lgMenu || s.rmOpenCol != null || s.smConf != null) return true;
+    if (s.rmPayMenu != null || s.rmPayNote) return true;
+    if (s.kycOpen || s.pcOpenS || s.mktModalOpen || (s.newCard && s.newCard.open)) return true;
+    // The onboarding wizard, once anything has been typed into it.
+    if (s.ob && s.ob.step > 1) return true;
+    return false;
+  }
+
+  /** One pulse. Reloads only if something actually moved since the last look. */
+  look() {
+    if (this.busyOnScreen()) return;
+    ZD.get('/api/pulse')
+      .then((now) => {
+        const seen = JSON.stringify(now);
+        const moved = this.pulse !== null && this.pulse !== seen;
+        this.pulse = seen;
+        // Nothing to say on the first look — that is just what the page already shows.
+        if (moved && !this.busyOnScreen()) return this.reload({ quiet: true });
+        return null;
+      })
+      // A failed pulse says nothing and changes nothing: it tries again in a minute, and the
+      // office is not shown an error about a refresh they never asked for.
+      .catch(() => {});
   }
 
   /**
@@ -110,6 +179,13 @@ class Component extends DCLogic {
     const arrivedRecon = onRecon && (was.sub !== 'recon' || was.sec !== 'finance');
     if (onRecon && (arrivedRecon || moved || now.recon === null)) this.loadReconciliation();
     // The day a round is looked at, and the ledger's range. Both are read server-side.
+    // Marketer remittance is its own read, same as Finance above: fetch on arrival, not only
+    // when the date changes — otherwise a day never touched since the last visit sits there
+    // showing every collector's activity as empty, even though the totals beside it (read from
+    // elsewhere) are current.
+    const onRemittance = now.sub === 'remittance';
+    const arrivedRemittance = onRemittance && was.sub !== 'remittance';
+    if (onRemittance && !now.dayBusy && (arrivedRemittance || now.day === null)) this.loadDay();
     if (was.rmDate !== now.rmDate) this.loadDay();
     if (was.lgFrom !== now.lgFrom || was.lgTo !== now.lgTo) this.loadLedger();
   }
@@ -285,7 +361,23 @@ class Component extends DCLogic {
    * that could never be satisfied. Now a failed call simply contributes nothing, the rest
    * of the screen is true, and the crumb names the part that is missing.
    */
-  reload() {
+  /**
+   * One pass over every endpoint this console shows.
+   *
+   * `quiet` is the background refresh: it must not write `apiError`, because a pass landing
+   * after a failed action would wipe the message the operator was meant to read, and a refresh
+   * nobody asked for has no business reporting its own failure. It tries again in a minute.
+   */
+  reload(options) {
+    const quiet = !!(options && options.quiet);
+    // Two passes racing would both write `api`, and the OLDER snapshot can land last — which
+    // looks exactly like a save undoing itself.
+    if (this.refreshing) {
+      // A quiet pass does not queue: it comes round again in a minute anyway.
+      // A deliberate one must never be dropped — a write has to be followed by a real refresh —
+      // so it waits for the pass in flight and then runs its own.
+      return quiet ? Promise.resolve() : this.refreshing.then(() => this.reload(options));
+    }
     const parts = [
       { label: 'the console basics', get: () => ZD.get('/api/bootstrap'),
         patch: (b) => {
@@ -315,24 +407,34 @@ class Component extends DCLogic {
       { label: 'messages', get: () => ZD.get('/api/messages'),
         patch: (m) => ({ messages: m.messages, msgStats: m.stats }) },
     ];
-    return Promise.allSettled(parts.map((p) => p.get())).then((results) => {
+    const pass = Promise.allSettled(parts.map((p) => p.get())).then((results) => {
       const patch = {};
       const missing = [];
       results.forEach((r, i) => {
         if (r.status === 'fulfilled') Object.assign(patch, parts[i].patch(r.value));
         else missing.push({ label: parts[i].label, message: (r.reason && r.reason.message) || '' });
       });
+      this.refreshing = false;
+      // A quiet pass that failed outright changes nothing at all: the screen keeps the figures
+      // it already had, which are a minute old rather than wrong.
+      if (quiet && missing.length === parts.length) return;
       this.patchApi(patch);
       // Bootstrap may be the call that failed, so fall back to who we already knew about.
       const me = patch.me || this.state.api.me;
       this.setState({
         loaded: true,
         role: me ? (me.is_super ? 'super' : 'admin') : this.state.role,
-        apiError: missing.length
-          ? 'Could not load ' + missing.map((m) => m.label).join(', ') + '. ' + missing[0].message
-          : '',
+        ...(quiet ? {} : {
+          apiError: missing.length
+            ? 'Could not load ' + missing.map((m) => m.label).join(', ') + '. ' + missing[0].message
+            : '',
+        }),
+        // What the office sees instead of wondering whether the screen is stale.
+        freshAt: new Date(),
       });
-    });
+    }, () => { this.refreshing = false; });
+    this.refreshing = pass;
+    return pass;
   }
 
   /** Run a write action, then refresh so every total on screen stays true. */
@@ -552,10 +654,13 @@ class Component extends DCLogic {
         ringC: d > 20 ? '#E3B93C' : (d > 14 ? '#F2B233' : '#9A7410'),
         isPending: p.status === 'pending', isApproved: p.status === 'approved',
         isDeclined: p.status === 'declined', isReversed: p.status === 'reversed',
+        // A flag is a note for a second look, not a verdict — it never touches status.
+        flagged: !!p.flag_note, flagNote: p.flag_note || '',
         approve: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/approve'), 'Posting ' + p.reference + ' approved.'),
         decline: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/decline'), 'Posting ' + p.reference + ' declined.'),
         reverse: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/reverse'), 'Posting ' + p.reference + ' reversed.'),
         restore: () => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/restore'), ng(p.amount) + ' put back on ' + p.customer + "'s card."),
+        flag: (note) => this.act('post' + p.id, () => ZD.post('/api/postings/' + p.id + '/flag', { note }), 'Flagged ' + p.reference + ' for a second look.'),
         amend: () => this.setState({ rowMenu: null, am: { id: p.id, ref: p.reference, cust: p.customer, days: String(p.days ?? ''), was: p.days ?? 0, daily: p.daily_amount || 0, note: '' } }),
         // Every state has a way out. A declined posting is approved like any other — nothing
         // was unwound — while a reversed one is restored, which is its own deliberate act.
@@ -598,7 +703,7 @@ class Component extends DCLogic {
         isPending: c.status === 'pending', isDeclined: c.status === 'declined',
         hasKyc: !!c.has_kyc, capturedBy: c.captured_by || null,
         finish: () => {
-          this.setState({ rowMenu: null, finKyc: null, fin: {
+          this.setState({ rowMenu: null, finKyc: null, finish: {
             id: c.id, name: c.name, sentBy: c.collector || null, market: c.market || '',
             capturedBy: c.captured_by || null,
           full_name: c.name, phone: c.phone || '', email: c.email || '',
@@ -1075,6 +1180,34 @@ class Component extends DCLogic {
       disputed: ['Disputed', '#FDECEA', '#B42318'],
     };
     const canReopen = (s.api.me || {}).role === 'super_admin';
+    // One payment's menu open at a time, and one note being composed at a time — same idea as
+    // rowMenu() above, but a flag needs a second step (why), not just a single click.
+    const rmPayMenuFor = (p) => {
+      const open = s.rmPayMenu === p.id;
+      const noting = open && !!s.rmPayNote && s.rmPayNote.id === p.id;
+      const verdicts = p.isPending
+        ? [{ label: 'Approve', cls: '', fn: p.approve }, { label: 'Decline', cls: 'zd-rm-danger', fn: p.decline }]
+        : p.isApproved
+          ? [{ label: 'Decline', cls: 'zd-rm-danger', fn: p.decline }, { label: 'Reverse', cls: '', fn: p.reverse }]
+          : p.isDeclined
+            ? [{ label: 'Approve', cls: '', fn: p.approve }]
+            : [{ label: 'Restore', cls: '', fn: p.restore }];
+      return { ...p,
+        rmMenuOpen: open, rmNoting: noting,
+        rmVerdicts: verdicts.map((v) => ({ ...v, run: () => { this.setState({ rmPayMenu: null }); v.fn(); } })),
+        rmToggle: () => this.setState({ rmPayMenu: open ? null : p.id, rmPayNote: null }),
+        rmOpenFlag: () => this.setState({ rmPayNote: { id: p.id, text: p.flagNote } }),
+        rmNoteVal: noting ? s.rmPayNote.text : '',
+        rmOnNote: (e) => this.setState({ rmPayNote: { id: p.id, text: e.target.value } }),
+        rmCancelFlag: () => this.setState({ rmPayNote: null }),
+        rmFlagReady: noting && !!(s.rmPayNote.text || '').trim(),
+        rmSaveFlag: () => {
+          const noteText = (s.rmPayNote.text || '').trim();
+          if (!noteText) return;
+          this.setState({ rmPayMenu: null, rmPayNote: null });
+          p.flag(noteText);
+        } };
+    };
     const rmRows = rmBase.map((x) => {
       const r = x.rem;
       // Null until a person has counted. Everything derived from it is null too.
@@ -1100,7 +1233,7 @@ class Component extends DCLogic {
         expandLabel: (isOpen ? 'Hide' : 'Show') + " what " + x.name.split(' ')[0] + ' took',
         expandIcon: isOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6',
         toggleRow: () => this.setState({ rmOpenCol: isOpen ? null : x.id, rowMenu: null }),
-        payments: mine.map(row),
+        payments: mine.map(row).map(rmPayMenuFor),
         // A collector who did nothing is shown saying so, rather than quietly left out.
         noneToday: mine.length === 0,
         paymentCount: mine.length + (mine.length === 1 ? ' payment' : ' payments'),
@@ -1499,8 +1632,8 @@ class Component extends DCLogic {
 
     // ---- finishing the onboarding of a saver a collector sent in.
     // Whatever the collector captured arrives pre-filled; the office adds what is missing.
-    const F = s.fin;
-    const setFin = (o) => this.setState({ fin: { ...s.fin, ...o } });
+    const F = s.finish;
+    const setFin = (o) => this.setState({ finish: { ...s.finish, ...o } });
     const finBlank = F ? ['email', 'stall', 'trade'].filter((k) => !String(F[k] || '').trim()) : [];
     const finDaily = F && F.daily !== '' ? +F.daily : 0;
     const finMin = +(s.api.settings.min_daily_amount || 200);
@@ -1541,21 +1674,21 @@ class Component extends DCLogic {
         ? 'Opens their first card at ' + ng(finDaily) + ' a day, in the same breath.'
         : 'Leave this blank to verify them now and open a card later.',
       finOk, finNotOk: !finOk,
-      finClose: () => this.setState({ fin: null }),
+      finClose: () => this.setState({ finish: null }),
       finVerify: () => {
         if (!finOk) return;
         const { id, name } = F;
         const body = { full_name: F.full_name, phone: F.phone, email: F.email,
           stall: F.stall, trade: F.trade };
         if (finDaily >= finMin) body.daily_amount = finDaily;
-        this.setState({ fin: null });
+        this.setState({ finish: null });
         this.act('cust' + id, () => ZD.post('/api/customers/' + id + '/verify', body),
           name + ' is verified and can start saving.'
           + (finDaily >= finMin ? ' Their first card is open at ' + ng(finDaily) + ' a day.' : ''));
       },
       finDecline: () => {
         const { id, name } = F;
-        this.setState({ fin: null });
+        this.setState({ finish: null });
         this.act('cust' + id, () => ZD.post('/api/customers/' + id + '/decline'), name + "'s request was declined.");
       },
       // the count
@@ -1575,13 +1708,19 @@ class Component extends DCLogic {
       cntOk: cnAmt !== null, cntNotOk: cnAmt === null,
       cntClose: () => this.setState({ cnt: null }),
       cntSave: (status) => () => {
-        if (cnAmt === null) return;
+        if (cnAmt === null || this.state.busy) return;
         const { id, name } = CN;
-        this.setState({ cnt: null });
-        this.act('rm' + id, () => ZD.post('/api/remittances/' + id + '/count', { counted: cnAmt, status, note: CN.note }),
-          status === 'approved'
-            ? ng(cnAmt) + ' counted and ' + name + "'s round approved."
-            : ng(cnAmt) + ' counted. ' + name + "'s round is disputed.");
+        this.setState({ cnt: null, busy: 'rm' + id, apiError: '', rowMenu: null });
+        ZD.post('/api/remittances/' + id + '/count', { counted: cnAmt, status, note: CN.note })
+          .then(() => {
+            this.setState({ busy: '', toast: status === 'approved'
+              ? ng(cnAmt) + ' counted and ' + name + "'s round approved."
+              : ng(cnAmt) + ' counted. ' + name + "'s round is disputed." });
+            // Not this.act/this.reload: the day's own read (what each collector handed in
+            // and the payments their total is made of) is separate from the bulk api.
+            return Promise.all([this.loadDay(), this.reload()]);
+          })
+          .catch((e) => this.setState({ busy: '', apiError: e.message }));
       },
       // the payback
       pbOpen: !!PB, pbName: PB ? PB.name : '', pbOutstanding: PB ? ng(PB.outstanding) : '',
@@ -1598,14 +1737,19 @@ class Component extends DCLogic {
       pbOk, pbNotOk: !pbOk,
       pbClose: () => this.setState({ pb: null }),
       pbSave: () => {
-        if (!pbOk) return;
+        if (!pbOk || this.state.busy) return;
         const { id, name } = PB;
         const clears = pbLeft === 0;
-        this.setState({ pb: null });
-        this.act('rm' + id, () => ZD.post('/api/remittances/' + id + '/payback',
-          { amount: pbAmt, method: PB.method === 'Transfer' ? 'transfer' : 'cash', paid_on: PB.paidOn, note: PB.note }),
-          clears ? ng(pbAmt) + ' from ' + name + ' clears the round. It is approved.'
-                 : ng(pbAmt) + ' recorded. ' + ng(pbLeft) + ' still outstanding.');
+        this.setState({ pb: null, busy: 'rm' + id, apiError: '', rowMenu: null });
+        ZD.post('/api/remittances/' + id + '/payback',
+          { amount: pbAmt, method: PB.method === 'Transfer' ? 'transfer' : 'cash', paid_on: PB.paidOn, note: PB.note })
+          .then(() => {
+            this.setState({ busy: '', toast: clears ? ng(pbAmt) + ' from ' + name + ' clears the round. It is approved.'
+              : ng(pbAmt) + ' recorded. ' + ng(pbLeft) + ' still outstanding.' });
+            // Not this.act/this.reload: see cntSave above.
+            return Promise.all([this.loadDay(), this.reload()]);
+          })
+          .catch((e) => this.setState({ busy: '', apiError: e.message }));
       },
       amOpen: !!AM,
       amCust: AM ? AM.cust : '', amRef: AM ? AM.ref : '',
@@ -1636,6 +1780,12 @@ class Component extends DCLogic {
       lgRanged: !!(s.lgFrom || s.lgTo), lgBusy: !!s.lgBusy,
       lgClearRange: () => this.setState({ lgFrom: '', lgTo: '', lgMenu: null }),
       lgTabs: [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Declined'], ['reversed', 'Reversed']].map(([k, label]) => ({ label, count: String(lgByCol.filter((r) => k === 'all' || r.status === k).length), on: s.lgStat === k, off: s.lgStat !== k, pick: () => this.setState({ lgStat: k, lgMenu: null }) })),
+      // The console keeps itself up to date; this is how anyone can tell, so they stop
+      // reaching for the browser's refresh on spec.
+      freshAt: s.freshAt
+        ? 'Updated ' + s.freshAt.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })
+        : '',
+      hasFreshAt: !!s.freshAt,
       banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', completingCount: String((s.api.completing || []).length),
       loanReqCount: String(lnReqs.filter((q) => q.pending).length),
       kyc: { ...['cust', 'howHeard', 'dob', 'gender', 'address', 'state', 'nokName', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gName', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', frequency: 'weekly', ...K }, kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
@@ -2613,6 +2763,8 @@ export default createView(Component, (v) => (
 <div className="zd-h5388687"><div className="zd-ha4f557b"><header className="zd-h2aa6ee7"><button className="zd-only-narrow zd-adm-navtoggle" type="button" onClick={E(v.toggleNav)} aria-label={A(v.navLabel)} aria-expanded={A(v.navOpen)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
 <div className="zd-h2cbb78c"><h1 className="zd-hf49681d">{`${S(v.viewTitle)}`}</h1>
 <span className="zd-hbe2acbf">{`${S(v.crumb)}`}
+{T(v.hasFreshAt) ? (<>{" · "}
+<span className="zd-fresh-at" title="This screen keeps itself up to date">{`${S(v.freshAt)}`}</span></>) : null}
 {T(v.hasApiError) ? (<>{" · "}
 <span className="zd-h8613b0c">{`${S(v.apiError)}`}</span></>) : null}</span></div>
 <label className="zd-h1b6a92a"><span className="zd-h62c78e6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
@@ -3181,67 +3333,13 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.finNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Add their name and phone"}</button></>) : null}</span></div></div></div></>) : null}
 {" "}
-{T(v.cntOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="cntTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="cntTitle" className="zd-serif zd-h7180e3c">{`${S(v.cntTitle)}`}</span>
-<span className="zd-he85b53a">{"Type what you actually counted, then say whether the round is settled. A short count is not a verdict on its own."}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.cntClose)} aria-label="Close">{"\u00d7"}</button></div>
-<div className="zd-h0183573"><div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collector"}</span>
-<span className="zd-h8ce5991">{`${S(v.cntName)}`}</span>
-<span className="zd-label-sm">{`${S(v.cntMarket)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Expected from postings"}</span>
-<span className="zd-h8ce5991">{`${S(v.cntExpected)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Declared on the phone"}</span>
-<span className="zd-h8ce5991">{`${S(v.cntDeclared)}`}</span></div></div>
-<label className="zd-hd25955b">{"Cash in hand"}
-<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.cntAmount)} onChange={E(v.onCntAmount)} placeholder={A(v.cntPlaceholder)} /></label>
-{T(v.cntHasDiff) ? (<><span style={css(`font-size: 13px; font-weight: 600; color: ${S(v.cntDiffFg)}`)}>{`${S(v.cntDiff)}`}</span></>) : null}
-<label className="zd-hd25955b">{"Note (optional)"}
-<input className="zd-h064139a" type="text" value={V(v.cntNote)} onChange={E(v.onCntNote)} placeholder="e.g. Two notes missing, collector checking" /></label></div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6">{"The verdict is yours, not the arithmetic\u2019s."}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.cntClose)}>{"Cancel"}</button>
-{" "}
-{T(v.cntOk) ? (<><button className="zd-h5881cf3" type="button" onClick={E(v.cntSave('disputed'))}>{"Flag as disputed"}</button>
-{" "}
-<button className="zd-h250eedc" type="button" onClick={E(v.cntSave('approved'))}>{"Approve round"}</button></>) : null}
-{" "}
-{T(v.cntNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Type what you counted"}</button></>) : null}</span></div></div></div></>) : null}
-{" "}
-{T(v.pbOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="pbTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="pbTitle" className="zd-serif zd-h7180e3c">{"Record a payback"}</span>
-<span className="zd-he85b53a">{"Money the collector has brought back since. Each instalment is its own record \u2014 nothing here is ever rewritten."}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.pbClose)} aria-label="Close">{"\u00d7"}</button></div>
-<div className="zd-h0183573"><div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collector"}</span>
-<span className="zd-h8ce5991">{`${S(v.pbName)}`}</span></div>
-<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Outstanding"}</span>
-<span className="zd-h8ce5991">{`${S(v.pbOutstanding)}`}</span></div></div>
-<label className="zd-hd25955b">{"How much came back?"}
-<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.pbAmount)} onChange={E(v.onPbAmount)} placeholder="0" /></label>
-<label className="zd-hd25955b">{"On what day?"}
-<input className="zd-h064139a" type="date" value={V(v.pbDate)} onChange={E(v.onPbDate)} /></label>
-<div className="zd-hd25955b">{"How?"}
-<div className="zd-h87afb81" role="group" aria-label="How it came back">{L(v.pbMethods).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div>
-<label className="zd-hd25955b">{"Note (optional)"}
-<input className="zd-h064139a" type="text" value={V(v.pbNote)} onChange={E(v.onPbNote)} placeholder="e.g. Brought the rest on Monday" /></label></div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.pbNote2)}`}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.pbClose)}>{"Cancel"}</button>
-{" "}
-{T(v.pbOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.pbSave)}>{"Record payback"}</button></>) : null}
-{" "}
-{T(v.pbNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Record payback"}</button></>) : null}</span></div></div></div></>) : null}
-{" "}
 {T(v.amOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="amTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
 {" "}
 <span className="zd-h460c9bc"><span id="amTitle" className="zd-serif zd-h7180e3c">{"Correct the days and approve"}</span>
 <span className="zd-he85b53a">{"The collector marked the wrong number of boxes. Put it right here \u2014 the money follows the card\u2019s daily amount."}</span></span>
 {" "}
 <button className="zd-h6eb3be1" type="button" onClick={E(v.amClose)} aria-label="Close">{"\u00d7"}</button></div>
-<div className="zd-h0183573"><div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Saver"}</span>
+<div className="zd-h0183573"><div className="zd-facts-2"><div className="zd-h3717111"><span className="zd-hab9f819">{"Saver"}</span>
 <span className="zd-h8ce5991">{`${S(v.amCust)}`}</span></div>
 <div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"On record"}</span>
 <span className="zd-h8ce5991">{`${S(v.amWasMoney)}`}</span>
@@ -4252,10 +4350,9 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"HOW"}</th>
 <th className="zd-th">{"CHECK"}</th>
 <th className="zd-h42cc44c"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
-<tbody>{L(v.rmShown).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="COLLECTOR"><button type="button" onClick={E(_r?.toggleRow)} aria-expanded={A(_r?.expandOpen ? 'true' : 'false')} aria-label={A(_r?.expandLabel)} className="zd-rm-open"><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
+<tbody>{L(v.rmShown).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="COLLECTOR"><button type="button" onClick={E(_r?.toggleRow)} aria-expanded={A(_r?.expandOpen ? 'true' : 'false')} aria-label={A(_r?.expandLabel)} className="zd-rm-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_r?.expandIcon)}></path></svg><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
 <span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
-<span className="zd-label-sm">{`${S(_r?.market)}`}</span></span>
-<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_r?.expandIcon)}></path></svg></button></td>
+<span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></button></td>
 <td className="zd-hb5400c2" data-l="COLLECTED">{`${S(_r?.got)}`}</td>
 <td data-fig="" style={css(`padding: 12px 8px; border-bottom: 1px solid #F4F6F8; text-align: right; font-weight: 700; color: ${S(_r?.countedFg)}`)} data-l="CASH IN HAND">{`${S(_r?.counted)}`}</td>
 <td data-fig="" style={css(`padding: 12px 8px; border-bottom: 1px solid #F4F6F8; text-align: right; font-weight: 700; color: ${S(_r?.outFg)}`)} data-l="OUTSTANDING">{`${S(_r?.outstanding)}`}</td>
@@ -4270,17 +4367,78 @@ export default createView(Component, (v) => (
 <div className="zd-h10f0292"></div>
 <button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr>
 {T(_r?.expandOpen) ? (<><tr className="zd-rm-detail-row"><td className="zd-rm-detail" colSpan={7}>{T(_r?.noneToday) ? (<><span className="zd-rm-none">{"No activity on this day."}</span></>) : null}
-{T(_r?.payments?.length) ? (<><div className="zd-rm-list">{L(_r?.payments).map((_p, $index) => (<Fragment key={$index}><div className="zd-rm-pay"><span className="zd-h655aac2">{`${S(_p?.iniCust)}`}</span>
+{T(_r?.payments?.length) ? (<><div className="zd-rm-list">{L(_r?.payments).map((_p, $index) => (<Fragment key={$index}><div className="zd-rm-row"><div className="zd-rm-rail"><span className="zd-rm-node"></span></div>
+<div className="zd-rm-item"><span className="zd-h655aac2">{`${S(_p?.iniCust)}`}</span>
 <span className="zd-col"><span className="zd-fw-600">{`${S(_p?.cust)}`}</span>
-<span className="zd-label-sm">{`${S(_p?.ref)} \u00b7 ${S(_p?.method)}`}</span></span>
-<span className="zd-rm-pay-amt" data-fig="">{`${S(_p?.amt)}`}</span>
+<span className="zd-rm-item-ref">{`${S(_p?.ref)} \u00b7 ${S(_p?.method)}`}</span></span>
+<span className="zd-rm-item-amt">{`${S(_p?.amt)}`}</span>
 <span style={css(`font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; background: ${S(_p?.sBg)}; color: ${S(_p?.sFg)}`)}>{`${S(_p?.label)}`}</span>
-<span className="zd-rm-pay-acts">{T(_p?.isPending) ? (<><button className="zd-h250eedc" type="button" onClick={E(_p?.approve)}>{"Approve"}</button>
-<button className="zd-h9988270" type="button" onClick={E(_p?.decline)}>{"Decline"}</button></>) : null}
-{T(_p?.isApproved) ? (<><button className="zd-h9988270" type="button" onClick={E(_p?.reverse)}>{"Reverse"}</button></>) : null}
-{T(_p?.isDeclined) ? (<><button className="zd-h250eedc" type="button" onClick={E(_p?.approve)}>{"Approve"}</button></>) : null}
-{T(_p?.isReversed) ? (<><button className="zd-h250eedc" type="button" onClick={E(_p?.restore)}>{"Restore"}</button></>) : null}</span></div></Fragment>))}</div>
-<span className="zd-rm-none">{`${S(_r?.paymentCount)} \u00b7 declined and reversed are shown but do not count towards the total.`}</span></>) : null}</td></tr></>) : null}</Fragment>))}</tbody></table></div></div></>) : null}
+{T(_p?.flagged) ? (<><span className="zd-rm-flag-chip" title={A(_p?.flagNote)}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3v18M5 4h11l-2.5 4L16 12H5"></path></svg>{"Flagged"}</span></>) : null}
+<span className="zd-rm-payacts"><button className="zd-rm-kebab" type="button" aria-haspopup="menu" aria-expanded={A(_p?.rmMenuOpen ? 'true' : 'false')} aria-label={`Actions for ${S(_p?.cust)}`} onClick={E(_p?.rmToggle)}><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="12" cy="19" r="1.7"></circle></svg></button>
+{T(_p?.rmMenuOpen) ? (<><div className={_p?.rmNoting ? 'zd-rm-menu zd-rm-noting' : 'zd-rm-menu'} role="menu">
+{T(!_p?.rmNoting) ? (<><div className="zd-rm-menu-list">{L(_p?.rmVerdicts).map((_v, $vi) => (<Fragment key={$vi}><button className={_v?.cls ? `zd-rm-menu-item ${_v.cls}` : 'zd-rm-menu-item'} type="button" role="menuitem" onClick={E(_v?.run)}>{`${S(_v?.label)}`}</button></Fragment>))}
+<div className="zd-rm-divider"></div>
+<button className="zd-rm-menu-item zd-rm-flag" type="button" role="menuitem" onClick={E(_p?.rmOpenFlag)}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3v18M5 4h11l-2.5 4L16 12H5"></path></svg>{"Flag transaction"}</button></div></>) : null}
+{T(_p?.rmNoting) ? (<><div className="zd-rm-note"><span className="zd-rm-note-label">{"What happened, and why?"}</span>
+<textarea value={V(_p?.rmNoteVal)} onChange={E(_p?.rmOnNote)} placeholder={"e.g. Saver disputes the amount \u2014 following up Thursday"}></textarea>
+<div className="zd-rm-note-acts"><button className="zd-rm-btn-ghost" type="button" onClick={E(_p?.rmCancelFlag)}>{"Cancel"}</button>
+<button className="zd-rm-btn-flag" type="button" disabled={B(!_p?.rmFlagReady)} onClick={E(_p?.rmSaveFlag)}>{"Flag transaction"}</button></div></div></>) : null}
+</div></>) : null}</span></div></div></Fragment>))}</div>
+<span className="zd-rm-none">{`${S(_r?.paymentCount)} \u00b7 declined and reversed are shown but do not count towards the total. Flagging one leaves its status untouched \u2014 it only adds the note.`}</span></>) : null}</td></tr></>) : null}</Fragment>))}</tbody></table></div></div></>) : null}
+{T(v.cntOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="cntTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="cntTitle" className="zd-serif zd-h7180e3c">{`${S(v.cntTitle)}`}</span>
+<span className="zd-he85b53a">{"Type what you actually counted, then say whether the round is settled. A short count is not a verdict on its own."}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.cntClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><div className="zd-facts-3"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collector"}</span>
+<span className="zd-h8ce5991">{`${S(v.cntName)}`}</span>
+<span className="zd-label-sm">{`${S(v.cntMarket)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Expected from postings"}</span>
+<span className="zd-h8ce5991">{`${S(v.cntExpected)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Declared on the phone"}</span>
+<span className="zd-h8ce5991">{`${S(v.cntDeclared)}`}</span></div></div>
+<label className="zd-hd25955b">{"Cash in hand"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.cntAmount)} onChange={E(v.onCntAmount)} placeholder={A(v.cntPlaceholder)} /></label>
+{T(v.cntHasDiff) ? (<><span style={css(`font-size: 13px; font-weight: 600; color: ${S(v.cntDiffFg)}`)}>{`${S(v.cntDiff)}`}</span></>) : null}
+<label className="zd-hd25955b">{"Note (optional)"}
+<input className="zd-h064139a" type="text" value={V(v.cntNote)} onChange={E(v.onCntNote)} placeholder="e.g. Two notes missing, collector checking" /></label></div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{"The verdict is yours, not the arithmetic\u2019s."}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.cntClose)}>{"Cancel"}</button>
+{" "}
+{T(v.cntOk) ? (<><button className="zd-h5881cf3" type="button" onClick={E(v.cntSave('disputed'))}>{"Flag as disputed"}</button>
+{" "}
+<button className="zd-h250eedc" type="button" onClick={E(v.cntSave('approved'))}>{"Approve round"}</button></>) : null}
+{" "}
+{T(v.cntNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Type what you counted"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
+{T(v.pbOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="pbTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="pbTitle" className="zd-serif zd-h7180e3c">{"Record a payback"}</span>
+<span className="zd-he85b53a">{"Money the collector has brought back since. Each instalment is its own record \u2014 nothing here is ever rewritten."}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.pbClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><div className="zd-facts-2"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collector"}</span>
+<span className="zd-h8ce5991">{`${S(v.pbName)}`}</span></div>
+<div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Outstanding"}</span>
+<span className="zd-h8ce5991">{`${S(v.pbOutstanding)}`}</span></div></div>
+<label className="zd-hd25955b">{"How much came back?"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.pbAmount)} onChange={E(v.onPbAmount)} placeholder="0" /></label>
+<label className="zd-hd25955b">{"On what day?"}
+<input className="zd-h064139a" type="date" value={V(v.pbDate)} onChange={E(v.onPbDate)} /></label>
+<div className="zd-hd25955b">{"How?"}
+<div className="zd-h87afb81" role="group" aria-label="How it came back">{L(v.pbMethods).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div>
+<label className="zd-hd25955b">{"Note (optional)"}
+<input className="zd-h064139a" type="text" value={V(v.pbNote)} onChange={E(v.onPbNote)} placeholder="e.g. Brought the rest on Monday" /></label></div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.pbNote2)}`}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.pbClose)}>{"Cancel"}</button>
+{" "}
+{T(v.pbOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.pbSave)}>{"Record payback"}</button></>) : null}
+{" "}
+{T(v.pbNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Record payback"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
 {" "}
 {" "}
 {T(v.cmOn) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Communication"}</span>

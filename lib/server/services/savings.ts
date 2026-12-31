@@ -8,7 +8,7 @@ import { bigId, reference as newReference } from "../ids";
 import { queueEmail } from "../mail/queue";
 import { savingPosted } from "../mail/templates";
 import { now } from "../time";
-import { isId, mustExist, text } from "../validate";
+import { isId, mustExist, requiredText, text } from "../validate";
 import { completeWithin, lockCard, rollForSpillWithin } from "./cards";
 
 // Postings: marking boxes on a card. A posting says which card and HOW MANY DAYS; the amount
@@ -66,6 +66,9 @@ function entry(card: Card, days: number, reference: string, data: NewPosting): P
     approvedBy: null,
     decidedAt: null,
     note: text(data.note),
+    flagNote: null,
+    flaggedBy: null,
+    flaggedAt: null,
   };
 }
 
@@ -314,5 +317,18 @@ export async function reverse(postingId: number, actorId: number, note: string |
     }
     await takeBack(tx, posting, "reversed", actorId, kept);
     tx.audit(actorId, "posting.reverse", `posting:${postingId}`, { reference: posting.reference, note: kept });
+  });
+}
+
+/**
+ * A note for a second look, not a verdict: flagging never touches `status`, so a flagged
+ * posting still waits for — or keeps — whatever approve, decline or reverse already decided.
+ */
+export async function flag(postingId: number, note: string, actorId: number): Promise<void> {
+  const kept = requiredText(note, 500);
+  await transaction(async (tx) => {
+    const posting = await lockPosting(tx, postingId);
+    tx.update(refs.postings().doc(posting.reference), { flagNote: kept, flaggedBy: actorId, flaggedAt: now() });
+    tx.audit(actorId, "posting.flag", `posting:${postingId}`, { reference: posting.reference, note: kept });
   });
 }

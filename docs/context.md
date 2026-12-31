@@ -192,6 +192,18 @@ remittance on that date, and mark them *(removed)*. `staffById()` deliberately d
 the flag at all, so old records still show who acted. After adding any soft-delete flag, check
 every query that reads it and ask: is this a question about now, or about a date?
 
+### The three doors
+`/admin/login` is the owner's, `/staff/login` the office's, `/collector/login` the collector's.
+**A door you ask for, you get** — including while already signed in, because reaching somebody
+else's door is the only way to sign in as them. The screen says who is signed in and offers the
+way back to their console; signing in replaces the session, which sign-in has always done.
+
+The browser remembers the door that last worked, and uses it when somebody is *forwarded* — a
+signed-out visitor to `/admin` cannot be told apart until they sign in. That forwarding fires
+only when `?next=` is present, which `requireRole` adds precisely when it bounced someone. A
+URL typed by hand is always respected, and the memory is forgotten on sign-out so a shared
+office machine does not steer whoever sits down next.
+
 ### Collector app
 - Must work **offline**: postings queue on the device and sync later (`postings.synced_at`). The design shows an offline banner and a queued count.
 - Every card has a daily amount, so a round **does** have a target: the sum of the daily

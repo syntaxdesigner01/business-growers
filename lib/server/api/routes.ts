@@ -110,6 +110,9 @@ const routes = [
     const range = input.query("range");
     return dashboard.summary(new Store(), range === "days" || range === "year" ? range : "month");
   })),
+  // "Has anything moved?" — what the console's own one-minute refresh asks, so a full reload
+  // only happens when the answer changes. Aggregates only; see dashboard.pulse().
+  get("/pulse", admin(() => dashboard.pulse())),
   get("/badges", admin(() => dashboard.badges(new Store()))),
   get("/audit", admin(({ input }) => dashboard.listAudit(new Store(), input.queryInt("limit") ?? 100))),
 
@@ -432,6 +435,12 @@ const routes = [
   })),
   post("/postings/:id/reverse", admin(async ({ params, input, actor }) => {
     await savings.reverse(Number(params.id), actor.id, input.string("note"));
+    return postingReads.findPosting(new Store(), Number(params.id));
+  })),
+  // A flag is a note for a second look, not a verdict — it never touches status, so it carries
+  // no role restriction beyond "an admin can see this posting at all".
+  post("/postings/:id/flag", admin(async ({ params, input, actor }) => {
+    await savings.flag(Number(params.id), input.required("note"), actor.id);
     return postingReads.findPosting(new Store(), Number(params.id));
   })),
 

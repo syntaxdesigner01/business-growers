@@ -14,15 +14,28 @@ class Component extends DCLogic {
  // One screen, two doors. The path says whose: /admin/login is the owner's, /staff/login the
  // office's. The server checks the same thing again and refuses a mismatch.
  const superAdmin = location.pathname.indexOf('/admin/login') === 0;
- // A signed-out visitor to /admin is sent to the staff door, because the server cannot know
- // whose account it is. If this device last signed in through the owner's door, move them on.
- // Only from the staff door, only with no reset token, so it can never bounce.
- if (!superAdmin && !resetToken && ZD.lastDoor() === '/admin/login') {
+ // A signed-out visitor to /admin is SENT to the staff door, because the server cannot know
+ // whose account it is; if this device last signed in through the owner's door, move them on.
+ //
+ // Only when they were sent here — `?next=` is added by requireRole precisely when it bounced
+ // somebody, so it is what tells "you were forwarded" from "you typed this". Without that test
+ // the rewrite hijacked a deliberate /staff/login forever, on a key nothing ever cleared, which
+ // is what made the address bar look stuck.
+ const sentHere = new URLSearchParams(location.search).has('next');
+ if (!superAdmin && sentHere && !resetToken && ZD.lastDoor() === '/admin/login') {
  location.replace('/admin/login' + location.search);
  }
  this.state = { step: resetToken ? 'setPassword' : 'login', role: superAdmin ? 'super_admin' : 'admin', showPw: false, email: '', password: '', phone: '', pin: ['', '', '', ''], error: '', busy: false,
-   resetToken, fpEmail: '', fpError: '', fpBusy: false, spPassword: '', spConfirm: '', spError: '' };
+   resetToken, fpEmail: '', fpError: '', fpBusy: false, spPassword: '', spConfirm: '', spError: '',
+   // Who is already signed in on this browser, if anyone. A door is never barred now, so the
+   // screen has to say why it is showing a sign-in form to somebody who is already in.
+   who: null };
  this.boxes = [];
+ }
+ componentDidMount() {
+ ZD.whoami()
+   .then((me) => { if (me && me.staff) this.setState({ who: me.staff }); })
+   .catch(() => {});
  }
  // Admins sign in with email + password, collectors with phone + PIN.
  submit() {
@@ -84,7 +97,14 @@ class Component extends DCLogic {
  if (e.key === 'Backspace' && !s.pin[i] && this.boxes[i - 1]) this.boxes[i - 1].focus();
  if (e.key === 'Enter') this.submit();
  };
+ // A door is never barred now, so somebody already signed in can reach one. Say so, rather
+ // than showing them a sign-in form with no explanation.
+ const who = s.who;
  return {
+ signedIn: !!who,
+ signedInAs: who ? 'Signed in as ' + who.name + '.' : '',
+ signedInNote: who ? 'Continue to your console, or sign in below as someone else.' : '',
+ signedInHome: who ? (who.role === 'collector' ? '/collector' : '/admin') : '',
  isLogin: s.step === 'login', isForgot: s.step === 'forgot', isSent: s.step === 'sent', isDone: s.step === 'done',
  isSetPassword: s.step === 'setPassword', isPasswordSet: s.step === 'passwordSet',
  isAdmin: admin, isCollector: !admin,
@@ -158,7 +178,10 @@ export default createView(Component, (v) => (
 {`${S(v.eyebrow)}`}</span>
 <h1 className="zd-h70d27d4">{"Welcome "}
 <span className="zd-ink-green">{"back"}</span></h1>
-<p className="zd-he96c39b">{`${S(v.intro)}`}</p></div>
+<p className="zd-he96c39b">{`${S(v.intro)}`}</p>
+{T(v.signedIn) ? (<><div className="zd-signed-in" role="note"><span className="zd-signed-in-who">{`${S(v.signedInAs)}`}</span>
+<span>{`${S(v.signedInNote)}`}</span>
+<a className="zd-signed-in-go" href={A(v.signedInHome)}>{"Continue to your console"}</a></div></>) : null}</div>
 <div className="zd-h4fdf40a"><label className="zd-h00f3e4a">{"Email address"}
 <span className="zd-hfa11101"><span className="zd-hba79876"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect>
 <path d="m3 7 9 6 9-6"></path></svg></span>
