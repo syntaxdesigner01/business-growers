@@ -35,6 +35,9 @@ async function shape(store: Store, p: Posting) {
     synced_at: p.syncedAt,
     status: p.status,
     note: p.note,
+    flag_note: p.flagNote,
+    flagged_by: p.flaggedBy === null ? null : (await store.staffById()).get(p.flaggedBy)?.fullName ?? null,
+    flagged_at: p.flaggedAt,
   };
 }
 

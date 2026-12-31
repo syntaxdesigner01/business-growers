@@ -437,6 +437,12 @@ const routes = [
     await savings.reverse(Number(params.id), actor.id, input.string("note"));
     return postingReads.findPosting(new Store(), Number(params.id));
   })),
+  // A flag is a note for a second look, not a verdict — it never touches status, so it carries
+  // no role restriction beyond "an admin can see this posting at all".
+  post("/postings/:id/flag", admin(async ({ params, input, actor }) => {
+    await savings.flag(Number(params.id), input.required("note"), actor.id);
+    return postingReads.findPosting(new Store(), Number(params.id));
+  })),
 
   // ---------- money out ----------
   get("/withdrawals", admin(async ({ input }) => {

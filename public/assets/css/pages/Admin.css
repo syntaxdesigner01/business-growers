@@ -1837,6 +1837,22 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   gap: 16px;
 }
 
+/* .zd-h6c8f9e4 genuinely means 4 columns where it is used for four facts
+   (savings overview, the remittance day's own tiles). Count cash in hand,
+   record a payback and amend postings share its look but not its count —
+   forced into four equal columns, "Collector" squeezes a whole name into
+   a quarter-width box and wraps three lines deep. Same rule, right count. */
+.zd-facts-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.zd-facts-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
 .zd-h6c912f5 {
   padding: 13px 8px;
   border-bottom: 1px solid #F4F6F8;
@@ -5336,7 +5352,7 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 .zd-h2ab2265, .zd-h3042955, .zd-h589f7ba, .zd-h6552271, .zd-h6c8f9e4,
 .zd-h77a1770, .zd-h8244a26, .zd-ha0ad942, .zd-hab98f62,
 .zd-hc2c0e3b, .zd-hcdc2600, .zd-hcde52ea, .zd-hcf323d7, .zd-hdc083ad,
-.zd-he36de96, .zd-hf462304, .zd-hfa53f18 {
+.zd-he36de96, .zd-hf462304, .zd-hfa53f18, .zd-facts-3, .zd-facts-2 {
   grid-template-columns: 1fr;
 }
 
@@ -5627,10 +5643,10 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 
   /* Every other grid goes back to its designed column count. */
   .zd-h2ab2265, .zd-h589f7ba, .zd-h6552271, .zd-h8244a26, .zd-ha0ad942,
-  .zd-hab98f62, .zd-hc2c0e3b, .zd-hcf323d7 { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .zd-hab98f62, .zd-hc2c0e3b, .zd-hcf323d7, .zd-facts-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   .zd-h3042955, .zd-h950c7e9, .zd-hdc083ad { grid-template-columns: 1fr 1fr }
   .zd-h6c8f9e4, .zd-hcde52ea { grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .zd-h77a1770, .zd-hcdc2600, .zd-hf462304 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .zd-h77a1770, .zd-hcdc2600, .zd-hf462304, .zd-facts-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .zd-he36de96, .zd-hfa53f18 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) }
 
   /* The ledger date filters sit on one line, pushed right, as designed. */
@@ -6241,26 +6257,160 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 .zd-rm-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin-bottom: 8px;
 }
-.zd-rm-pay {
+
+/* One thread out of the collector's own chevron, a node at every payment —
+   each row branches off it instead of sitting in its own disconnected card. */
+.zd-rm-row { display: flex; align-items: stretch; gap: 2px; }
+.zd-rm-rail { flex: none; width: 34px; position: relative; }
+.zd-rm-rail::before,
+.zd-rm-rail::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  width: 2px;
+  background: #D9CCA3;
+}
+.zd-rm-rail::before { top: 0; height: 50%; }
+.zd-rm-rail::after { top: 50%; height: 50%; }
+.zd-rm-row:first-child .zd-rm-rail::before { top: -10px; height: calc(50% + 10px); }
+.zd-rm-row:last-child .zd-rm-rail::after { display: none; }
+.zd-rm-node {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2px solid #C7A94F;
+  transform: translate(-50%, -50%);
+}
+
+.zd-rm-item {
+  flex: 1;
+  min-width: 0;
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 9px;
+  margin: 7px 0;
+  padding: 11px 13px;
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  background: #FFFFFF;
-  border: 1px solid #E8ECEF;
-  border-radius: 12px;
-  padding: 10px 12px;
 }
-.zd-rm-pay-amt {
-  margin-left: auto;
-  font-weight: 700;
+.zd-rm-item .zd-h655aac2 { width: 32px; height: 32px; font-size: 12px; background: #FAF7EE; color: #64748B; }
+.zd-rm-item .zd-col { min-width: 0; flex: 1; }
+.zd-rm-item-ref {
+  font-family: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #94A3B8;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.zd-rm-pay-acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.zd-rm-pay-acts button { min-height: 36px; padding: 6px 14px; font-size: 13px; width: auto; }
+.zd-rm-item-amt {
+  flex: none;
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+.zd-rm-flag-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #E5E9EF;
+  color: #64748B;
+  background: #FAF7EE;
+}
+.zd-rm-flag-chip svg { flex: none; }
+
+/* a single 3-dot menu per payment — what it offers depends on where that
+   payment is, and Flag transaction is always the last line in it */
+.zd-rm-payacts { flex: none; position: relative; }
+.zd-rm-kebab {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid #E5E9EF;
+  background: transparent;
+  color: #64748B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.zd-rm-kebab[aria-expanded="true"] { background: #FBF3D9; border-color: #E3B93C; color: #9A7410; }
+.zd-rm-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 176px;
+  background: #FFFFFF;
+  border: 1px solid #E5E9EF;
+  border-radius: 9px;
+  box-shadow: 0 8px 20px rgba(26, 18, 5, .08);
+  padding: 5px;
+  z-index: 5;
+}
+.zd-rm-menu.zd-rm-noting { width: 234px; }
+.zd-rm-menu-list { display: flex; flex-direction: column; gap: 1px; }
+.zd-rm-menu-item {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: #1A1205;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.zd-rm-menu-item:hover, .zd-rm-menu-item:focus-visible { background: #FAF7EE; outline: none; }
+.zd-rm-menu-item.zd-rm-danger { color: #B42318; }
+.zd-rm-menu-item.zd-rm-flag { color: #64748B; }
+.zd-rm-menu-item.zd-rm-flag svg { flex: none; }
+.zd-rm-divider { height: 1px; background: #E5E9EF; margin: 4px 2px; }
+
+.zd-rm-note { display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.zd-rm-note-label { font-size: 11.5px; color: #94A3B8; padding: 0 2px; }
+.zd-rm-note textarea {
+  font: inherit;
+  font-size: 12.5px;
+  color: #1A1205;
+  background: #FAF7EE;
+  border: 1px solid #E5E9EF;
+  border-radius: 7px;
+  padding: 8px;
+  min-height: 64px;
+  resize: vertical;
+  width: 100%;
+}
+.zd-rm-note-acts { display: flex; justify-content: flex-end; gap: 6px; }
+.zd-rm-btn-ghost, .zd-rm-btn-flag {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.zd-rm-btn-ghost { background: transparent; border: 1px solid #E5E9EF; color: #64748B; }
+.zd-rm-btn-flag { background: #E3B93C; border: 1px solid #E3B93C; color: #1A1205; }
+
 .zd-rm-none { font-size: 13px; color: #64748B; }
 
 /* Removing someone who has left: the one question that has to be answered, and the sentence

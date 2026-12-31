@@ -133,3 +133,27 @@ describe("correcting what the collector marked", () => {
     expect(await auditFor(id)).not.toContain("posting.amend");
   });
 });
+
+describe("a flag is a note, not a verdict", () => {
+  it("leaves status untouched and is readable back, approved or not", async () => {
+    const { id, reference } = await pending(2);
+    const flagged = await office.post(`/postings/${id}/flag`, { note: "Saver disputes the amount" });
+    expect(flagged.status).toBe(200);
+    expect(flagged.data.status).toBe("pending");
+    expect(flagged.data.flag_note).toBe("Saver disputes the amount");
+    expect(flagged.data.flagged_by).toBe("Admin Super");
+    expect(await auditFor(id)).toContain("posting.flag");
+
+    // Approving afterward does not clear it — flagging and deciding are different questions.
+    expect((await office.post(`/postings/${id}/approve`)).status).toBe(200);
+    const after = await posting(reference);
+    expect(after.status).toBe("approved");
+    expect(after.flagNote).toBe("Saver disputes the amount");
+  });
+
+  it("refuses an empty note", async () => {
+    const { id } = await pending(2);
+    const no = await office.post(`/postings/${id}/flag`, { note: "" });
+    expect(no.status).toBe(400);
+  });
+});
