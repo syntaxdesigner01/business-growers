@@ -24,6 +24,15 @@ The files were generated from the original `.html` design files by a one-off con
 
 Public pages (`/`, `/about`, `/contact`, `/privacy`) are rendered on the server and hydrated. The signed-in screens and the sign-in forms are built in the browser only (`components/screens.tsx`, `dynamic(..., { ssr: false })`): they read the clock, the device and local storage.
 
+**The console keeps itself up to date.** `Admin.tsx` asks `GET /api/pulse` every 60 seconds —
+count aggregates and one timestamp — and only runs a full `reload()` when that answer changes.
+Polling `reload()` itself would be the obvious thing and the wrong one: it is ten endpoints which
+between them read most of the database whole, several times per pass, so on a console left open
+all day it is not a refresh, it is a bill. The tick holds off while a dialog or row menu is open,
+while an action is saving, and while the tab is in the background; coming back to the tab checks
+immediately. A background pass never writes `apiError` — a refresh nobody asked for has no
+business reporting its own failure over the message an operator was meant to read.
+
 Page guards live in the route files (`lib/server/pages.ts`: `requireRole`, `skipIfSignedIn`); the browser also sends a 401 back to the right login (`ZD.loginPath`).
 
 

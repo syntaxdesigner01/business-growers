@@ -98,6 +98,37 @@ export async function badges(store: Store) {
   };
 }
 
+/**
+ * "Has anything moved?", as cheaply as it can be asked.
+ *
+ * The console refreshes itself every minute, and a full reload is ten endpoints that between
+ * them read `customers`, `cards`, `staff`, `withdrawals`, `loans` and `remittances` whole,
+ * several times over — far too much to repeat on a timer against a console left open all day.
+ * So the timer asks this instead, and only reloads when the answer changes.
+ *
+ * **Count aggregates and one newest-timestamp only.** Firestore bills a `count()` as a handful
+ * of reads whatever the collection holds, where a `get()` is billed per document. Nothing here
+ * may become a full read without the timer's cost being rethought.
+ */
+export async function pulse() {
+  const newest = await refs.postings().orderBy("postedAt", "desc").limit(1).get();
+  const count = async (query: ReturnType<typeof refs.postings>) => (await query.count().get()).data().count;
+  const [pending, withdrawals, remittances, savers] = await Promise.all([
+    pendingCount(),
+    count(refs.withdrawals().where("status", "==", "pending") as never),
+    count(refs.remittances().where("status", "==", "pending") as never),
+    count(refs.customers().where("status", "==", "pending") as never),
+  ]);
+  return {
+    // The one value that moves whenever a collector posts, which is the case this exists for.
+    latest: newest.empty ? null : newest.docs[0].data().postedAt,
+    pending,
+    withdrawals,
+    remittances,
+    savers,
+  };
+}
+
 // Any admin can read these bodies. That is safe only because queueEmail() (mail/queue.ts) stores
 // every PIN and reset link as "[hidden]". Never write a message with a raw secret in its body;
 // tests/messages.emulator.test.ts fails if one gets through.

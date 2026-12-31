@@ -138,7 +138,10 @@ function send(method: string, path: string, body?: unknown, params?: Record<stri
       // A session that timed out: take the user back to the right sign-in page. A failed login
       // is also a 401, but it is bad credentials, not an expired session.
       if (response.status === 401 && path.indexOf("/api/login/") !== 0) {
-        const login = ZD.loginPath || document.body.dataset.login || lastDoor();
+        // `ZD.loginPath` is set by whichever console is open; otherwise fall back to the door this
+    // device last used. (A `document.body.dataset.login` was read here and never written
+    // anywhere in the app — a middle term that could only ever be undefined.)
+    const login = ZD.loginPath || lastDoor();
         if (location.pathname !== login) location.href = login;
       }
       throw failed(response, payload);
@@ -350,6 +353,14 @@ const queue = {
 const DOOR_KEY = "bg-door";
 const DOORS = ["/admin/login", "/staff/login", "/collector/login"];
 
+function forgetDoor(): void {
+  try {
+    window.localStorage.removeItem(DOOR_KEY);
+  } catch {
+    // Private mode, or storage turned off. There was nothing to forget.
+  }
+}
+
 function lastDoor(): string {
   try {
     const kept = window.localStorage.getItem(DOOR_KEY);
@@ -402,6 +413,9 @@ export const ZD = {
   loginPath: "",
   pwa,
 
+  /** Called on sign-out. The memory is a convenience, never a rule — see lastDoor(). */
+  forgetDoor,
+
   /** Called once a sign-in has actually succeeded, never on a failed attempt. */
   rememberDoor(path: string): void {
     try {
@@ -436,6 +450,9 @@ export const ZD = {
     const data = await ZD.post("/api/logout");
     csrf = null;
     sessionPromise = null;
+    // Forget which door this device used. Remembering it past a sign-out steers whoever sits
+    // down next — on a shared office machine that is somebody else.
+    forgetDoor();
     location.href = data.redirect;
   },
 

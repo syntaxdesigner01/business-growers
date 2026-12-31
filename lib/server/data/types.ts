@@ -176,6 +176,14 @@ export interface Posting {
    */
   decidedAt: string | null;
   note: string | null;
+  /**
+   * A flag is a note for a second look, not a verdict — it never changes `status`. Null until
+   * someone flags it; `flagNote` stays even if the posting is later approved, declined, or
+   * reversed, since flagging and deciding are two different questions.
+   */
+  flagNote: string | null;
+  flaggedBy: number | null;
+  flaggedAt: string | null;
 }
 
 /** withdrawals/{id} */
