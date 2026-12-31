@@ -941,19 +941,23 @@ journey("the books count every naira exactly once", async () => {
   ok(!!books, "the books come through for a period", books && books.range.label);
   if (!books) { await context.close(); return; }
 
-  // What the co-op earned is the day kept plus loan interest, and nothing else. If collections
-  // ever leaked into income it would overstate earnings about thirtyfold.
-  const kept = books.byKind.commission ? books.byKind.commission.amount : 0;
-  const interest = books.byKind.interest ? books.byKind.interest.amount : 0;
-  const back = books.byKind.commission_back ? books.byKind.commission_back.amount : 0;
-  ok(books.earned === kept + interest, "earnings are the day kept plus loan interest, nothing else",
-    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)}`);
-
-  // Cash in is collections and repayments. A hand-in is the same money arriving at the office,
-  // so counting it would count every naira twice.
+  // What the co-op earned is the day kept plus loan interest — plus money a collector brought
+  // back after a short round, which is not earnings so much as a loss undone: the shortage took
+  // it off profit when it was counted, and the payback puts exactly that much back. These lists
+  // are deliberately exhaustive, so a new entry kind cannot leak into income unnoticed; if
+  // collections ever did, earnings would overstate about thirtyfold.
   const bk = (k) => (books.byKind[k] ? books.byKind[k].amount : 0);
-  ok(books.cashIn === bk("collection") + bk("repayment"),
-    "cash in is collections and repayments only", naira(books.cashIn));
+  const kept = bk("commission");
+  const interest = bk("interest");
+  const back = bk("commission_back");
+  ok(books.earned === kept + interest + bk("payback"),
+    "earnings are the day kept, loan interest and recovered shortfalls, nothing else",
+    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)} + ${naira(bk("payback"))}`);
+
+  // Cash in is collections, repayments and paybacks. A hand-in is the same money arriving at
+  // the office, so counting it would count every naira twice.
+  ok(books.cashIn === bk("collection") + bk("repayment") + bk("payback"),
+    "cash in is collections, repayments and paybacks only", naira(books.cashIn));
   ok(books.cashOut === bk("payout") + bk("loan_out") + bk("expense") + bk("shortage") + bk("collection_back"),
     "cash out is payouts, loans, expenses, shortfalls and reversals", naira(books.cashOut));
   ok(books.net === books.cashIn - books.cashOut, "and net is simply one less the other", naira(books.net));
