@@ -204,3 +204,43 @@ describe("paying twice", () => {
     expect((await card(id)).withdrawnAmount).toBe(4000);
   });
 });
+
+describe("a collector raising a request", () => {
+  const OTHER_COLLECTOR = 3;
+
+  it("raises it for a saver on their own round, and it waits for the office", async () => {
+    const id = await cardWith(10);
+    const asked = await requestWithdrawal(
+      { cardId: id, amount: 4000, method: "cash", bankName: null, bankAccountNo: null },
+      COLLECTOR,
+      COLLECTOR,
+    );
+    expect(asked).toMatchObject({ amount: 4000, kind: "partial" });
+    // Raising is not approving: the office still has to decide, and only then can it be paid.
+    expect((await withdrawal(asked.id)).status).toBe("pending");
+    await expect(pay(asked.id, OFFICE)).rejects.toThrow(/Approve the request/);
+  });
+
+  it("cannot reach a saver on someone else's round", async () => {
+    const id = await cardWith(10);
+    await expect(
+      requestWithdrawal(
+        { cardId: id, amount: 4000, method: "cash", bankName: null, bankAccountNo: null },
+        OTHER_COLLECTOR,
+        OTHER_COLLECTOR,
+      ),
+    ).rejects.toThrow(/not on your round/);
+    expect((await db().collection("withdrawals").get()).size).toBe(0);
+  });
+
+  it("is held to what the card actually has on it", async () => {
+    const id = await cardWith(3);
+    await expect(
+      requestWithdrawal(
+        { cardId: id, amount: 3000, method: "cash", bankName: null, bankAccountNo: null },
+        COLLECTOR,
+        COLLECTOR,
+      ),
+    ).rejects.toThrow(/₦2,000 on it to take/);
+  });
+});

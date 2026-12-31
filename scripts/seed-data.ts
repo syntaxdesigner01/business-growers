@@ -63,7 +63,7 @@ const PERMISSIONS: Record<string, Record<string, boolean>> = {
     approve_loans: false, approve_postings: true, approve_withdrawals: true, confirm_remittance: true,
     edit_settings: false, manage_staff: false, open_cards: true, send_messages: true, verify_savers: true,
   },
-  collector: { hand_in_cash: true, open_cards: false, post_collections: true, request_new_saver: true },
+  collector: { hand_in_cash: true, open_cards: false, post_collections: true, request_new_saver: true, request_withdrawals: true },
 };
 
 const SAVERS = [
@@ -142,7 +142,7 @@ const CARDS: { saver: number; daily: number; daysPaid: number; note?: string; ro
  */
 const OWNED = [
   "audit_log", "cards", "commissions", "counters", "customer_kyc", "customers", "expenses", "loans",
-  "markets", "messages", "postings", "remittances", "role_permissions", "salary_payments",
+  "markets", "messages", "postings", "remittances", "remittance_paybacks", "role_permissions", "salary_payments",
   "sessions", "settings", "staff", "staff_kyc", "uniques", "withdrawals",
 ];
 
@@ -195,9 +195,16 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     });
     put("uniques", uniqueKey("staff-email", email), { staffId: person.id });
     put("uniques", uniqueKey("staff-phone", person.phone), { staffId: person.id });
+    // Filled in, not blank: a section that always reads empty looks broken rather than empty.
+    const origin = ["Lagos", "Anambra", "Oyo", "Kano", "Enugu"][person.id % 5];
     put("staff_kyc", person.id, {
-      staff_id: person.id, nin: null, state_of_origin: "Lagos", lga_of_origin: null,
-      state_of_residence: "Lagos", home_address: null, photo_path: null,
+      staff_id: person.id,
+      nin: String(10_000_000_000 + person.id * 37).slice(0, 11),
+      state_of_origin: origin,
+      lga_of_origin: { Lagos: "Ikeja", Anambra: "Awka North", Oyo: "Ibadan North", Kano: "Nassarawa", Enugu: "Enugu East" }[origin],
+      state_of_residence: "Lagos",
+      home_address: `${person.id * 7} Market Road, Lagos`,
+      photo_path: null,
     });
   }
 
@@ -218,6 +225,8 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       collectorId: saver.collector,
       status: saver.pending ? "pending" : "active",
       requestedBy: saver.pending ? saver.collector : null,
+      // The device's idempotency key. Only a request sent from the market carries one.
+      requestRef: saver.pending ? `SVR-${asOf.replaceAll("-", "").slice(2)}-SEED${String(id).padStart(4, "0")}` : null,
       approvedBy: saver.pending ? null : 2,
       approvedAt: saver.pending ? null : stamp,
       createdAt: stamp,
@@ -476,12 +485,21 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
   const shortKey = done.filter(([, r]) => r.amount >= 4_000 && r.day >= recent)
     .sort((a, b) => b[1].amount - a[1].amount)[0]?.[0] ?? null;
 
+  // The newest finished round is left uncounted, so the office opens the screen with something
+  // actually waiting on it — and so "nobody has counted this" has a row of its own to render.
+  const openKey = done.length > 0 ? done[done.length - 1][0] : null;
+
   const marketOf = new Map(STAFF.map((person) => [person.id, person.market]));
   let remitNo = 0;
+  let shortId = 0;
+  let shortMissing = 0;
   for (const [key, round] of done) {
     remitNo += 1;
     const short = key === shortKey;
+    const open = key === openKey && !short;
     const missing = short ? Math.min(2_000, Math.floor(round.amount / 10)) : 0;
+    const countedAt = open ? null : at(round.day, short ? "17:45:00" : "17:30:00");
+    if (short) { shortId = remitNo; shortMissing = missing; }
     put("remittances", key, {
       id: remitNo,
       reference: reference("REM", round.day, remitNo),
@@ -489,12 +507,36 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
       marketId: marketOf.get(round.collector) ?? null,
       roundDate: round.day,
       expected: round.amount,
+      // What the collector declared on the phone, kept even once the office's count supersedes it.
       handedIn: round.amount - missing,
+      // Null until a person counts it, which is not the same as counting zero.
+      counted: open ? null : round.amount - missing,
+      countedBy: open ? null : 2,
+      countedAt,
       method: "cash",
-      status: short ? "short" : "confirmed",
-      confirmedBy: 2,
-      confirmedAt: at(round.day, short ? "17:45:00" : "17:30:00"),
+      status: open ? "pending" : short ? "disputed" : "approved",
+      confirmedBy: open ? null : 2,
+      confirmedAt: countedAt,
       note: short ? `\u20a6${missing.toLocaleString("en-US")} short \u2014 collector checking.` : null,
+      createdAt: at(round.day, "17:20:00"),
+    });
+  }
+
+  // Part of the short round came back the next week, so the payback path has data and the
+  // disputed round carries a real outstanding figure rather than the whole gap.
+  let paybackNo = 0;
+  if (shortId > 0 && shortMissing > 1) {
+    const round = done.find(([key]) => key === shortKey)![1];
+    paybackNo += 1;
+    put("remittance_paybacks", paybackNo, {
+      id: paybackNo,
+      remittanceId: shortId,
+      amount: Math.floor(shortMissing / 2),
+      paidOn: round.day < back(asOf, 3) ? back(asOf, 2) : asOf,
+      method: "cash",
+      note: "Brought part of it back.",
+      recordedBy: 2,
+      createdAt: at(round.day < back(asOf, 3) ? back(asOf, 2) : asOf, "11:00:00"),
     });
   }
 
@@ -574,6 +616,7 @@ export async function seed(db: Firestore, asOf = lagosToday()): Promise<string> 
     expenses: expenseNo, // every expense written above, payroll included — not EXPENSES.length
     withdrawals: 0,
     remittances: remitNo,
+    remittance_paybacks: paybackNo,
   };
   for (const [name, last] of Object.entries(counters)) put("counters", name, { last });
 

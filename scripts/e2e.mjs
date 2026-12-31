@@ -331,24 +331,99 @@ journey("the office onboards a saver and opens their first card", async () => {
   await context.close();
 });
 
-journey("a saver a collector sent in waits for the office", async () => {
+journey("a saver a collector sent in waits for the office, then is onboarded", async () => {
   const { page, context } = await signIn("agent");
   const phone = "0806" + String(Date.now()).slice(-7);
   const asked = await post(page, "/api/customers", { full_name: "E2E Pending", phone, market_id: 1, collector_id: 3 });
   ok(asked.ok, "a collector can request a new saver", asked.ok ? asked.d.code : asked.e);
+
+  // The full record, taken down in the market and sent through the queue — twice, because a
+  // phone that re-sends must not make a second saver.
+  const ref = `SVR-E2E-${String(Date.now()).slice(-8)}`;
+  const queued = {
+    request_ref: ref, full_name: "E2E Captured", phone: "0809" + String(Date.now()).slice(-7),
+    stall: "K14", trade: "Pepper",
+    kyc: { bvn: "12345678901", state_of_origin: "Lagos", lga_of_origin: "Ikeja", home_address: "1 Test Road" },
+  };
+  const sent = await post(page, "/api/sync", { postings: [], savers: [queued] });
+  ok(sent.ok && sent.d.savers.accepted.length === 1, "a saver captured in the market reaches the office",
+    sent.e || JSON.stringify(sent.d?.savers));
+  const resent = await post(page, "/api/sync", { postings: [], savers: [queued] });
+  ok(resent.ok && resent.d.savers.duplicates.length === 1 && resent.d.savers.accepted.length === 0,
+    "and re-sending the queue makes no second record", JSON.stringify(resent.d?.savers));
 
   const cardTried = await post(page, "/api/cards", { customer_id: asked.ok ? asked.d.id : 2, daily_amount: 500 });
   ok(!cardTried.ok, "but a collector cannot open a card", cardTried.e);
   await context.close();
 
   const office = await signIn("super");
+  office.allow("POST /api/customers/*"); // the verified-twice refusal
+  // The office sees that a record came from the field, and who took it down — without the
+  // identity fields themselves travelling on the bulk list.
+  const queue = await get(office.page, "/api/customers?status=pending");
+  const captured = queue.ok ? queue.d.customers.find((c) => c.name === "E2E Captured") : null;
+  ok(!!captured && captured.has_kyc === true && !!captured.captured_by,
+    "a field-captured record is marked as such, with the capturer named", captured?.captured_by);
+  ok(!!captured && !("bvn" in captured), "and no identity field rides along on the list");
+
   const row = await get(office.page, `/api/customers/${asked.d.id}`);
   ok(row.ok && row.d.status === "pending", "the saver sits as pending", row.ok ? row.d.status : row.e);
 
-  const verified = await post(office.page, `/api/customers/${asked.d.id}/verify`);
+  // The office finishes the record and opens the first card in the same breath.
+  const verified = await post(office.page, `/api/customers/${asked.d.id}/verify`, {
+    email: "e2e.pending@example.com", trade: "Tomatoes", stall: "", daily_amount: 500,
+  });
   ok(verified.ok && verified.d.status === "active", "until the office verifies them",
     verified.ok ? verified.d.status : verified.e);
+
+  // Reload, because a handler that only set local state would have looked identical here.
+  const back = await get(office.page, `/api/customers/${asked.d.id}`);
+  ok(back.ok && back.d.status === "active", "and they are still verified after a reload",
+    back.ok ? back.d.status : back.e);
+  ok(back.ok && back.d.email === "e2e.pending@example.com",
+    "with what the office filled in saved against them", back.d?.email);
+  ok(back.ok && back.d.cards === 1, "and their first card open", String(back.d?.cards));
+
+  const twice = await post(office.page, `/api/customers/${asked.d.id}/verify`);
+  ok(!twice.ok && /already been verified/i.test(twice.e), "verifying twice is refused", twice.e);
   await office.context.close();
+});
+
+journey("someone who has left is removed, and their history stays put", async () => {
+  const { page, noise, context, allow } = await signIn("super");
+  allow("POST /api/staff/*"); // the own-account refusal
+
+  // A collector hired and worked, so there is something to preserve.
+  const made = await post(page, "/api/staff", {
+    full_name: "E2E Leaver", phone: "0807" + String(Date.now()).slice(-7),
+    email: `leaver.${Date.now()}@example.com`, role: "collector", market_id: 1, daily_target: 1000,
+  });
+  if (!ok(made.ok, "a collector is hired", made.e)) { await context.close(); return; }
+  const id = made.d.id;
+
+  const saver = await post(page, "/api/customers", {
+    full_name: "E2E Leaver Saver", phone: "0808" + String(Date.now()).slice(-7),
+    market_id: 1, collector_id: id,
+  });
+  ok(saver.ok, "and picks up a saver", saver.e);
+
+  const removed = await post(page, `/api/staff/${id}/offboard`, { to: null });
+  ok(removed.ok && removed.d.removed === true, "removing them completes", removed.e);
+  ok(removed.ok && removed.d.savers >= 1, "and releases their savers", String(removed.d?.savers));
+
+  // Either answer completes it, and the saver is now waiting to be assigned.
+  const loose = await get(page, `/api/customers/${saver.d.id}`);
+  ok(loose.ok && loose.d.collector_id === null, "the saver shows as having no collector",
+    String(loose.d?.collector_id));
+
+  // Off the roster, and off every picker built from it.
+  const roster = await get(page, "/api/staff?role=collector");
+  ok(roster.ok && !roster.d.staff.some((x) => x.id === id), "they are off the roster");
+
+  const own = await post(page, "/api/staff/1/offboard", { to: null });
+  ok(!own.ok, "and nobody can remove their own account", own.e);
+  ok(noise.length === 0, "no console errors or failed requests", noise.join(" | "));
+  await context.close();
 });
 
 // ─────────────────────────────────────────────────────── 4. the card
@@ -424,7 +499,7 @@ journey("paying ahead spills onto the next card", async () => {
   await context.close();
 });
 
-journey("a posting can be declined and a mistake reversed", async () => {
+journey("every posting decision has a way back, and none is confused for another", async () => {
   const { page, context } = await signIn("super");
   const opened = await post(page, "/api/cards", { customer_id: 4, daily_amount: 300 });
   const id = opened.d.id;
@@ -441,6 +516,24 @@ journey("a posting can be declined and a mistake reversed", async () => {
   const reversed = await post(page, `/api/postings/${good.d.id}/reverse`, { note: "Keyed twice" });
   ok(reversed.ok && reversed.d.status === "reversed", "it can be reversed", reversed.e || reversed.d.status);
   ok((await get(page, `/api/cards/${id}`)).d.days_paid === 0, "and the boxes empty again");
+
+  // Neither decision is a dead end, and the two are never confused for one another.
+  const notReversed = await post(page, `/api/postings/${bad.d.id}/reverse`);
+  ok(!notReversed.ok && /no money moved/i.test(notReversed.e),
+    "a declined posting cannot be reversed — nothing moved", notReversed.e);
+  const notApproved = await post(page, `/api/postings/${good.d.id}/approve`);
+  ok(!notApproved.ok && /Restore it instead/i.test(notApproved.e),
+    "and a reversed one is restored, not approved", notApproved.e);
+
+  const restored = await post(page, `/api/postings/${good.d.id}/restore`);
+  ok(restored.ok && restored.d.status === "approved", "restoring puts the money back", restored.e || restored.d.status);
+  ok((await get(page, `/api/cards/${id}`)).d.days_paid === 4, "and the four boxes with it");
+
+  // The collector marked the wrong number of boxes; the office corrects it on the way in.
+  const amended = await post(page, `/api/postings/${bad.d.id}/approve`, { days: 5, note: "Saver paid 5" });
+  ok(amended.ok && amended.d.days === 5 && amended.d.amount === 5 * 300,
+    "a declined posting is approved with the days corrected, and the money follows",
+    amended.e || `${amended.d?.days} days, ${naira(amended.d?.amount)}`);
   await context.close();
 });
 
@@ -538,7 +631,7 @@ journey("a collection taken with no network reaches the office when it comes bac
   await office.context.close();
 });
 
-journey("the collector hands in the cash and the office confirms it", async () => {
+journey("the collector hands in the cash and the office counts it", async () => {
   const agent = await signIn("agent");
   agent.allow("POST /api/remittances"); // the one-hand-in-per-round refusal
 
@@ -565,21 +658,54 @@ journey("the collector hands in the cash and the office confirms it", async () =
   if (!reference) return;
 
   const office = await signIn("super");
-  office.allow("POST /api/remittances/*"); // the already-settled refusal
+  office.allow("POST /api/remittances/*"); // the refusals below
   const list = await get(office.page, "/api/remittances?status=pending");
   const row = list.ok ? list.d.remittances.find((r) => r.reference === reference) : null;
   ok(!!row, "the office sees it waiting", reference);
   if (!row) { await office.context.close(); return; }
-  ok(typeof row.expected === "number" && row.difference === row.handed_in - row.expected,
-    "with what was expected beside what came in",
-    `${naira(row.handed_in)} against ${naira(row.expected)} expected`);
+  // Until a person counts it there is no verdict to report — not a zero, nothing.
+  ok(row.counted === null && row.difference === null && row.outstanding === null,
+    "and reports no difference at all until somebody counts it",
+    `counted=${row.counted} difference=${row.difference}`);
+  const tooSoon = await post(office.page, `/api/remittances/${row.id}/payback`, { amount: 100 });
+  ok(!tooSoon.ok && /Count the cash in hand first/i.test(tooSoon.e),
+    "a payback is refused while there is no shortfall on record", tooSoon.e);
 
-  const confirmed = await post(office.page, `/api/remittances/${row.id}/decide`, { status: "confirmed" });
-  ok(confirmed.ok && confirmed.d.status === "confirmed", "the office confirms it", confirmed.e || confirmed.d.status);
-  ok(confirmed.ok && !!confirmed.d.confirmed_by, "recording who confirmed it", confirmed.d?.confirmed_by);
-  // Settling a round is final: a second decision would move cash that has already been counted.
-  const again = await post(office.page, `/api/remittances/${row.id}/decide`, { status: "short" });
-  ok(!again.ok && /already settled/i.test(again.e), "and a settled round cannot be decided twice", again.e);
+  // The office counts short, and chooses the verdict itself.
+  const short = row.expected - 1000 > 0 ? row.expected - 1000 : 0;
+  const counted = await post(office.page, `/api/remittances/${row.id}/count`, { counted: short, status: "disputed", note: "E2E count" });
+  ok(counted.ok && counted.d.status === "disputed" && counted.d.counted === short,
+    "the office counts the cash and flags the round", counted.e || `${naira(counted.d?.counted)} / ${counted.d?.status}`);
+  ok(counted.ok && counted.d.handed_in === 5000,
+    "keeping what the collector declared beside it", naira(counted.d?.handed_in));
+  ok(counted.ok && counted.d.outstanding === row.expected - short,
+    "with the gap reported as an outstanding figure", naira(counted.d?.outstanding));
+
+  // A count is editable, and the round is not a one-way door.
+  const again = await post(office.page, `/api/remittances/${row.id}/count`, { counted: short + 100, status: "disputed" });
+  ok(again.ok && again.d.counted === short + 100, "and the count can be corrected", again.e || naira(again.d?.counted));
+
+  const owed = again.ok ? again.d.outstanding : 0;
+  if (owed > 0) {
+    const over = await post(office.page, `/api/remittances/${row.id}/payback`, { amount: owed + 1 });
+    ok(!over.ok && /more than the round still owes/i.test(over.e), "a payback over the outstanding is refused", over.e);
+    const paid = await post(office.page, `/api/remittances/${row.id}/payback`, { amount: owed });
+    ok(paid.ok && paid.d.outstanding === 0 && paid.d.status === "approved",
+      "and clearing the balance reconciles the round on its own",
+      paid.e || `${naira(paid.d?.outstanding)} / ${paid.d?.status}`);
+  }
+  // The day's rows open to show what the total is actually made of.
+  const day = await get(office.page, `/api/remittances/day?date=${new Date().toISOString().slice(0, 10)}`);
+  ok(day.ok && Array.isArray(day.d.postings), "the day carries the payments behind its totals",
+    day.e || `${day.d?.postings?.length} rows`);
+  if (day.ok) {
+    const mine = day.d.postings.filter((p) => p.collector_id === day.d.collectors[0]?.id);
+    const standing = mine.filter((p) => p.status === "pending" || p.status === "approved")
+      .reduce((a, p) => a + p.amount, 0);
+    ok(standing === (day.d.collectors[0]?.collected ?? 0),
+      "and the breakdown adds up to exactly the figure on the row",
+      `${naira(standing)} vs ${naira(day.d.collectors[0]?.collected)}`);
+  }
   ok(office.noise.length === 0, "no console errors or failed requests", office.noise.join(" | "));
   await office.context.close();
 });
@@ -815,19 +941,23 @@ journey("the books count every naira exactly once", async () => {
   ok(!!books, "the books come through for a period", books && books.range.label);
   if (!books) { await context.close(); return; }
 
-  // What the co-op earned is the day kept plus loan interest, and nothing else. If collections
-  // ever leaked into income it would overstate earnings about thirtyfold.
-  const kept = books.byKind.commission ? books.byKind.commission.amount : 0;
-  const interest = books.byKind.interest ? books.byKind.interest.amount : 0;
-  const back = books.byKind.commission_back ? books.byKind.commission_back.amount : 0;
-  ok(books.earned === kept + interest, "earnings are the day kept plus loan interest, nothing else",
-    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)}`);
-
-  // Cash in is collections and repayments. A hand-in is the same money arriving at the office,
-  // so counting it would count every naira twice.
+  // What the co-op earned is the day kept plus loan interest — plus money a collector brought
+  // back after a short round, which is not earnings so much as a loss undone: the shortage took
+  // it off profit when it was counted, and the payback puts exactly that much back. These lists
+  // are deliberately exhaustive, so a new entry kind cannot leak into income unnoticed; if
+  // collections ever did, earnings would overstate about thirtyfold.
   const bk = (k) => (books.byKind[k] ? books.byKind[k].amount : 0);
-  ok(books.cashIn === bk("collection") + bk("repayment"),
-    "cash in is collections and repayments only", naira(books.cashIn));
+  const kept = bk("commission");
+  const interest = bk("interest");
+  const back = bk("commission_back");
+  ok(books.earned === kept + interest + bk("payback"),
+    "earnings are the day kept, loan interest and recovered shortfalls, nothing else",
+    `${naira(books.earned)} = ${naira(kept)} + ${naira(interest)} + ${naira(bk("payback"))}`);
+
+  // Cash in is collections, repayments and paybacks. A hand-in is the same money arriving at
+  // the office, so counting it would count every naira twice.
+  ok(books.cashIn === bk("collection") + bk("repayment") + bk("payback"),
+    "cash in is collections, repayments and paybacks only", naira(books.cashIn));
   ok(books.cashOut === bk("payout") + bk("loan_out") + bk("expense") + bk("shortage") + bk("collection_back"),
     "cash out is payouts, loans, expenses, shortfalls and reversals", naira(books.cashOut));
   ok(books.net === books.cashIn - books.cashOut, "and net is simply one less the other", naira(books.net));
@@ -1127,18 +1257,26 @@ journey("reconciliation puts what a collector marked beside what they handed in"
   ok(first.ready && first.rows > 0, "reconciliation renders a round for every collector who worked",
     JSON.stringify(first));
 
-  // A round that came up short reads as a loss, not as a neutral figure.
-  const short = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Short')");
+  // A round the office counted short reads as a loss, not as a neutral figure.
+  const short = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Disputed')");
   if (short) {
-    ok(short.difference.startsWith("\u2212"), "a short round's difference reads negative", short.difference);
+    ok(short.difference.startsWith("\u2212"), "a disputed round's difference reads negative", short.difference);
     ok(short.sFg === "#B42318", "and its status pill reads as trouble, not as routine", short.sFg);
+    ok(short.outstanding !== "\u2014", "with what is still owed reported as its own figure", short.outstanding);
   }
 
-  // A round with no hand-in at all is distinguished from one the office has simply not
-  // confirmed yet — both are real states, not the same thing worded differently.
+  // Three states that are genuinely different, and none of them invented from arithmetic:
+  // never handed in, handed in but not counted, and counted.
   const open = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Not handed in')");
   if (open) {
-    ok(open.handedIn === "\u2014", "a round never handed in shows no figure for it, not a zero", open.handedIn);
+    ok(open.counted === "\u2014", "a round never handed in shows no figure for it, not a zero", open.counted);
+    ok(open.difference === "\u2014", "and no difference either — nobody has counted anything", open.difference);
+  }
+  const waiting = await vals(page, "(v) => v.reconRows.find((r) => r.status === 'Not counted yet')");
+  if (waiting) {
+    ok(waiting.counted === "\u2014" && waiting.difference === "\u2014",
+      "a round handed in but not counted reports nothing either",
+      `${waiting.counted} / ${waiting.difference}`);
   }
 
   // The footer's totals are the sum of exactly the rows shown, not a separate server figure

@@ -26,7 +26,7 @@ import * as remittances from "../services/remittances";
 import * as savings from "../services/savings";
 import * as settings from "../services/settings";
 import * as staff from "../services/staff";
-import { snapshot, syncPostings, takenAt } from "../services/sync";
+import { snapshot, syncPostings, syncSavers, takenAt } from "../services/sync";
 import * as withdrawals from "../services/withdrawals";
 import { findStaff, publicStaff } from "../staff/staff";
 import { isDate, parseWhen, today } from "../time";
@@ -138,13 +138,17 @@ const routes = [
     return {
       ...customer,
       postings: await postingReads.listPostings(store, { customerId: id, limit: 20 }),
-      // Identity documents are for the office only.
+      // Identity documents are for the office only — including from the collector who took
+      // them down. Deliberate, and checked: the LIST endpoint scopes collectors to their own
+      // round, and this one applies the same scope rather than treating the id as permission
+      // in itself. Whenever a list is scoped, check the detail endpoint beside it.
       kyc: own ? null : shapeKyc("customer", id, (await refs.byId(refs.customerKyc, id).get()).data()),
     };
   })),
   post("/customers", staffRoute({ roles: ["admin", "super_admin", "collector"] }, async (context) => {
     const { input, actor } = context;
     if (actor.role === "collector") await requirePermission(actor, "request_new_saver", "Your role cannot add savers.");
+    const kyc = object(input.value("kyc"));
     return created(await customers.createCustomer({
       fullName: input.required("full_name"),
       nickname: input.string("nickname"),
@@ -155,14 +159,19 @@ const routes = [
       trade: input.string("trade"),
       collectorId: input.optionalInt("collector_id"),
       card: openingCard(input),
+      // Made on the device before sending, so a re-send is safe.
+      requestRef: input.string("request_ref"),
+      kyc: kyc as Parameters<typeof customers.createCustomer>[0]["kyc"],
     }, actor));
   })),
   patch("/customers/:id", admin(async ({ params, input, actor }) => {
     await customers.updateCustomer(Number(params.id), input.all(), actor.id);
     return customerReads.findCustomer(new Store(), Number(params.id));
   })),
-  post("/customers/:id/verify", admin(async ({ params, actor }) => {
-    await customers.verifyCustomer(Number(params.id), actor.id);
+  // Verifying may carry the details the office filled in while looking at the request, and the
+  // first card's daily amount, so the record and its first product open together.
+  post("/customers/:id/verify", admin(async ({ params, input, actor }) => {
+    await customers.verifyCustomer(Number(params.id), actor.id, input.all(), input.optionalInt("daily_amount"));
     return customerReads.findCustomer(new Store(), Number(params.id));
   })),
   post("/customers/:id/decline", admin(async ({ params, actor }) => {
@@ -293,12 +302,20 @@ const routes = [
       markets: await staffReads.listMarkets(store),
     };
   })),
-  get("/staff/:id", admin(async ({ params }) => {
+  get("/staff/:id", admin(async ({ params, actor }) => {
     const store = new Store();
     const id = Number(params.id);
     const member = await staffReads.findStaffRow(store, id);
     if (!member) throw HttpError.notFound("That staff member does not exist.");
-    return { ...member, postings: await postingReads.listPostings(store, { collectorId: id, limit: 10 }) };
+    return {
+      ...member,
+      postings: await postingReads.listPostings(store, { collectorId: id, limit: 10 }),
+      // Staff identity documents are the super admin's to see, matching /photos/staff/:id —
+      // and loaded here rather than on the bulk list, which has no business carrying a NIN.
+      kyc: actor.role === "super_admin"
+        ? shapeKyc("staff", id, (await refs.byId(refs.staffKyc, id).get()).data())
+        : null,
+    };
   })),
   post("/staff", superAdmin(async ({ input, actor }) => {
     const photo = await photoFrom(input, "staff");
@@ -342,6 +359,15 @@ const routes = [
     await staff.resetCredential(Number(params.id), input.string("secret"), actor.id);
     return { reset: true };
   })),
+  // Someone has left: the account goes, the history stays. `to` says who takes their savers,
+  // or null to release the round and decide later — either answer completes the removal.
+  post("/staff/:id/offboard", superAdmin(async ({ params, input, actor }) => {
+    const moved = await staff.offboard(Number(params.id), input.optionalInt("to"), actor.id);
+    return { removed: true, ...moved };
+  })),
+  // Moving a round on its own, for someone who has merely changed market.
+  post("/staff/:id/reassign", superAdmin(async ({ params, input, actor }) =>
+    staff.reassignRound(Number(params.id), input.optionalInt("to"), actor.id))),
   del("/staff/:id", superAdmin(async ({ params, actor }) => {
     await staff.deleteStaff(Number(params.id), actor.id);
     return { deleted: true };
@@ -366,6 +392,8 @@ const routes = [
       customerId: input.queryInt("customer"),
       cardId: input.queryInt("card"),
       date: input.query("date"),
+      from: input.query("from"),
+      to: input.query("to"),
       limit: input.queryInt("limit"),
     }),
     pending: await postingReads.pendingCount(),
@@ -387,8 +415,15 @@ const routes = [
       reference: input.string("reference"),
     }, actor.id));
   })),
-  post("/postings/:id/approve", admin(async ({ params, actor }) => {
-    await savings.approve(Number(params.id), actor.id);
+  // `days` corrects what the collector marked; the amount follows from the card's daily amount.
+  // Only reachable while no money has moved — an approved posting has to be reversed first.
+  post("/postings/:id/approve", admin(async ({ params, input, actor }) => {
+    await savings.approve(Number(params.id), actor.id, input.optionalInt("days"), input.string("note"));
+    return postingReads.findPosting(new Store(), Number(params.id));
+  })),
+  // Its own verb, not an approval: this puts back money that was deliberately taken off a card.
+  post("/postings/:id/restore", admin(async ({ params, input, actor }) => {
+    await savings.restore(Number(params.id), actor.id, input.string("note"));
     return postingReads.findPosting(new Store(), Number(params.id));
   })),
   post("/postings/:id/decline", admin(async ({ params, input, actor }) => {
@@ -410,13 +445,20 @@ const routes = [
       owed_to_savers: await money.owedToSavers(store),
     };
   })),
-  post("/withdrawals", admin(async ({ input, actor }) => created(await withdrawals.requestWithdrawal({
-    cardId: input.requiredInt("card_id", 1),
-    amount: input.requiredInt("amount", 1),
-    method: input.oneOf("method", ["cash", "transfer"]) ?? "cash",
-    bankName: input.string("bank_name"),
-    bankAccountNo: input.string("account_no"),
-  }, actor.id)))),
+  // The office raises a request, and so may a collector for a saver on their own round — the
+  // saver asks at the stall. Either way it only ever lands as pending: the office approves and pays.
+  post("/withdrawals", staffRoute({ roles: [...ADMIN, "collector"] }, async ({ input, actor }) => {
+    if (actor.role === "collector") {
+      await requirePermission(actor, "request_withdrawals", "Your role cannot request withdrawals.");
+    }
+    return created(await withdrawals.requestWithdrawal({
+      cardId: input.requiredInt("card_id", 1),
+      amount: input.requiredInt("amount", 1),
+      method: input.oneOf("method", ["cash", "transfer"]) ?? "cash",
+      bankName: input.string("bank_name"),
+      bankAccountNo: input.string("account_no"),
+    }, actor.id, actor.role === "collector" ? actor.id : undefined));
+  })),
   ...(["approve", "decline", "pay", "reopen"] as const).map((action) =>
     // Deciding a payout is gated by the roles matrix, not just by being an admin.
     post(`/withdrawals/:id/${action}`, staffRoute({ roles: ADMIN, permission: "approve_withdrawals" },
@@ -432,6 +474,24 @@ const routes = [
       }))),
 
   // ---------- remittance ----------
+  // One day, read server-side. Registered before anything that could swallow `day` as an :id.
+  // The date comes off the QUERY STRING: on a GET there is no body to read it from, and a
+  // silently defaulted date makes every day look identical.
+  get("/remittances/day", admin(async ({ input }) => {
+    const asked = input.query("date");
+    const date = asked && isDate(asked) ? asked : today();
+    const store = new Store();
+    return {
+      date,
+      collectors: await staffReads.collectorPerformance(store, date),
+      submissions: await money.submissionsOn(store, date),
+      remittances: await money.listRemittances(store, null, null, date),
+      // What the day's total is actually made of, so a figure that looks wrong can be opened
+      // rather than chased on another screen. Declined and reversed come too: the office needs
+      // to see them even though they do not count.
+      postings: await postingReads.listPostings(store, { date, limit: 500 }),
+    };
+  })),
   get("/remittances", signedIn(async ({ input, actor }) => {
     const store = new Store();
     return {
@@ -446,12 +506,38 @@ const routes = [
     input.string("round_date"),
     input.string("note"),
   )))),
-  post("/remittances/:id/decide", admin(async ({ params, input, actor }) => {
-    const id = Number(params.id);
-    await remittances.decideRemittance(
-      id, input.oneOf("status", ["confirmed", "short", "disputed"]), actor.id, input.string("note"));
-    return money.findRemittance(new Store(), (r) => r.id === id);
-  })),
+  // Counting the cash and approving the round are the same act, and the verdict is passed in:
+  // a count short of what was expected is a number, not a decision.
+  post("/remittances/:id/count", staffRoute({ roles: ADMIN, permission: "confirm_remittance" },
+    async ({ params, input, actor }) => {
+      const id = Number(params.id);
+      await remittances.count(
+        id,
+        // Deliberately no floor here. requiredInt's own refusal reads "`counted` must be at
+        // least 0", which is true and is not written for the person reading it; the service
+        // says "A count cannot be negative."
+        input.requiredInt("counted", Number.MIN_SAFE_INTEGER),
+        input.oneOf("status", ["approved", "disputed"]) ?? "approved",
+        actor.id,
+        input.string("note"),
+        // Re-opening a round the office already approved is a super admin's call.
+        actor.role === "super_admin",
+      );
+      return money.findRemittance(new Store(), (r) => r.id === id);
+    })),
+  post("/remittances/:id/payback", staffRoute({ roles: ADMIN, permission: "confirm_remittance" },
+    async ({ params, input, actor }) => {
+      const id = Number(params.id);
+      await remittances.recordPayback(
+        id,
+        input.requiredInt("amount", 1),
+        input.oneOf("method", ["cash", "transfer"]) ?? "cash",
+        input.string("paid_on"),
+        input.string("note"),
+        actor.id,
+      );
+      return money.findRemittance(new Store(), (r) => r.id === id);
+    })),
 
   // ---------- loans ----------
   get("/loans", admin(async ({ input }) => {
@@ -647,11 +733,16 @@ const routes = [
   })),
   post("/sync", collector(async ({ input, actor }) => {
     const queued = input.value("postings") ?? [];
+    const queuedSavers = input.value("savers") ?? [];
     if (!Array.isArray(queued)) throw HttpError.badRequest("Send the queued postings as a list.");
+    if (!Array.isArray(queuedSavers)) throw HttpError.badRequest("Send the queued savers as a list.");
     if (queued.length > 200) throw HttpError.badRequest("Send at most 200 postings in one batch.");
+    if (queuedSavers.length > 200) throw HttpError.badRequest("Send at most 200 savers in one batch.");
     const entries = queued.map(object).filter((entry) => entry !== null);
     const result = await syncPostings(entries, actor.id);
-    return { ...result, round: (await snapshot(new Store(), actor.id, today())).round };
+    // Both kinds in one call, answered per kind: accepted / duplicates / failed for each.
+    const savers = await syncSavers(queuedSavers.map(object).filter((entry) => entry !== null), actor);
+    return { ...result, savers, round: (await snapshot(new Store(), actor.id, today())).round };
   })),
 ];
 

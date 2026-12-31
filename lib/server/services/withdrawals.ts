@@ -27,11 +27,23 @@ export interface WithdrawalRequest {
   bankAccountNo: string | null;
 }
 
-export async function requestWithdrawal(data: WithdrawalRequest, actorId: number) {
+/**
+ * A collector may raise a request for a saver on their own round — the saver asks at the stall,
+ * so the ask is taken where it happens. It is only ever a request: the office still approves and
+ * pays, exactly as it does for one the office typed in itself. Pass the collector's id to hold
+ * them to their own round; the office passes nothing.
+ */
+export async function requestWithdrawal(data: WithdrawalRequest, actorId: number, onlyCollectorId?: number) {
   const noticeDays = await withdrawalNoticeDays();
   return transaction(async (tx) => {
     if (!isId(data.cardId)) throw HttpError.badRequest("Choose which card the money comes off.");
     const card = await lockCard(tx, data.cardId);
+    if (onlyCollectorId !== undefined) {
+      const saver = await tx.get(byId(refs.customers, card.customerId));
+      if (!saver || saver.collectorId !== onlyCollectorId) {
+        throw HttpError.forbidden("That saver is not on your round.");
+      }
+    }
     if (card.status !== "active" && card.status !== "completed") {
       throw HttpError.badRequest("That card is already closed.");
     }

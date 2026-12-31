@@ -55,6 +55,36 @@ Legend: ✅ done and checked · ⚠️ done but not verified · ⬜ not done
 - ✅ Two bugs found and fixed while testing: a literal "\\u00b7" in the collect sheet, and (on desktop) the offline notice and toasts covering the sheet's confirm button.
 - ✅ `npm run test:emulator`: 5 files, 55 tests pass.
 - ⬜ Still not checked: a 3-dot action on every table (only the ledger was run); phone-width (390) visual check of each admin tab beyond "fits and console clean"; hover/tap markers on every other chart; tap (touch) markers.
+- ✅ Raising a withdrawal: the office's *New request* form and the collector's *Ask for a payout*
+  both post to `POST /api/withdrawals`. Until this was added the endpoint existed but no screen
+  ever called it, so a request could only be decided, never made. Covered by
+  `tests/withdrawals.emulator.test.ts` ("a collector raising a request") and checked by hand
+  against the running app.
+- ⬜ A collector-raised payout request is not visible in the collector app after sending — only
+  the confirmation screen and, later, *To deliver* once the office approves it. A "waiting on
+  the office" list would close the loop.
+- ⬜ The collector app's error banner sits under the full-screen overlays (`zd-h9d03002` is
+  `position: absolute; inset: 0`), so a failure inside Collect / Hand in / Add saver is silent.
+  The payout overlay says its own errors; the other three still do not.
+- ✅ Date controls are bound to real refetches: the remittance Day (which also now reads a
+  server-totalled day, `GET /api/remittances/day`), the ledger From/To (a server-side range on
+  `GET /api/postings`), the Post-a-collection Date, and the schedule-a-message time. All four were
+  `defaultValue="2026-10-29"` with no handler — controls that were really labels.
+- ✅ `componentDidUpdate` no longer trusts the `prevState` React passes; see design_architecture.md.
+  Every Finance read in the console was refetching on each render.
+- ⬜ Scheduling a message still refuses ("needs the SMS provider to be set up first"). The time
+  control is bound and the preview honest, but nothing sends later yet.
+- ✅ The "Needs verification" queue's Verify button calls the API. It used to flip a local flag
+  keyed by the saver's NAME, paint the word "Verified" and stop — reload and the request was
+  pending again, and the same fake flag fed the hub-card count. Every request anyone had ever
+  sent in was sitting there untouched while the endpoint behind it had worked the whole time.
+- ✅ All nine features of `feature.md` are in: posting state machine, date-scoped views, the
+  office's cash count and paybacks, the day ledger's breakdown, the onboarding queue,
+  impersonation, offboarding, the field-captured record, and the staff dialog. Each has its
+  own emulator test file where the rule is non-trivial.
+- ⬜ `window.prompt` is gone from the staff drawer, but the reset still sets a password the
+  office types rather than sending the person a link. A self-service reset flow exists for
+  sign-in; reusing it here would be better.
 - ⬜ Side-by-side visual comparison with the PHP pages (they are only in git history now).
 - ⬜ Admin view is one 367 KB file (about 4 min to compile); split into smaller typed components later.
 - ⬜ Generated views still use `// @ts-nocheck`; type them properly later.

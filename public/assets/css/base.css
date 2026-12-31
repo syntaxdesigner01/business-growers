@@ -1521,3 +1521,6 @@
   color: #64748B;
   margin: 0;
 }
+
+/* A short red note under a field: too many days on a card, too much off a card. */
+.zd-days-bad { font-size: 13px; font-weight: 600; color: #B42318; }

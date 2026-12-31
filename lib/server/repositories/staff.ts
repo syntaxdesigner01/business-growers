@@ -64,13 +64,24 @@ export async function collectorPerformance(store: Store, date: string) {
   }
   const savers = await activeSavers(store);
   const markets = await store.marketsById();
-  return (await store.staff())
+  // Who counts as being on THIS day, which is a different question from who is on the roster
+  // now. Someone who has left must stay exactly where they are in the record: filtering on
+  // `deletedAt` alone would quietly take last Tuesday's row away, and their totals with it —
+  // the opposite of the point of a soft delete. See context.md §Removing someone.
+  const workedToday = new Set<number>(collected.keys());
+  for (const r of await store.remittances()) if (r.roundDate === date) workedToday.add(r.collectorId);
+
+  return [...(await store.staffById()).values()]
     .filter((person) => person.role === "collector")
+    .filter((person) => person.deletedAt === null || workedToday.has(person.id))
+    .sort((a, b) => compareText(a.fullName, b.fullName) || a.id - b.id)
     .map((person) => ({
       id: person.id,
       name: person.fullName,
       market: (person.marketId === null ? undefined : markets.get(person.marketId))?.name ?? null,
       status: person.status,
+      /** They have left, but they were here on this day. */
+      removed: person.deletedAt !== null,
       target: person.dailyTarget,
       collected: collected.get(person.id) ?? 0,
       savers: savers.get(person.id) ?? 0,

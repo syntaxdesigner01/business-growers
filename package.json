@@ -23,6 +23,8 @@
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.ts",
     "prebootstrap:config": "node scripts/node-version.mjs",
     "bootstrap:config": "node --env-file=.env.local scripts/bootstrap-config.ts",
+    "prebackfill:remittances": "node scripts/node-version.mjs",
+    "backfill:remittances": "node --env-file=.env.local scripts/backfill-remittances.ts",
     "prebootstrap:config:live": "node scripts/node-version.mjs",
     "bootstrap:config:live": "node --env-file=.env.local --env-file=.env.firebase.local scripts/bootstrap-config.ts --force",
     "prebootstrap:admin:live": "node scripts/node-version.mjs",

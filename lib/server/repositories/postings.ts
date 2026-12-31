@@ -44,6 +44,9 @@ export interface PostingFilters {
   customerId?: number | null;
   cardId?: number | null;
   date?: string | null;
+  /** A range of days, both ends included. Ignored when `date` names a single one. */
+  from?: string | null;
+  to?: string | null;
   limit?: number | null;
 }
 
@@ -54,8 +57,13 @@ export async function listPostings(store: Store, filters: PostingFilters = {}) {
   if (filters.customerId) query = query.where("customerId", "==", filters.customerId);
   if (filters.cardId) query = query.where("cardId", "==", filters.cardId);
   if (filters.date) query = query.where("postedDay", "==", filters.date);
+  // A range is an inequality, and Firestore then insists the first ordering is the same field.
+  const ranged = !filters.date && (!!filters.from || !!filters.to);
+  if (ranged && filters.from) query = query.where("postedDay", ">=", filters.from);
+  if (ranged && filters.to) query = query.where("postedDay", "<=", filters.to);
   const limit = Math.max(1, Math.min(filters.limit ?? 200, 1000));
-  const found = await query.orderBy("postedAt", "desc").orderBy("id", "desc").limit(limit).get();
+  const ordered = ranged ? query.orderBy("postedDay", "desc") : query;
+  const found = await ordered.orderBy("postedAt", "desc").orderBy("id", "desc").limit(limit).get();
   return Promise.all(found.docs.map((doc) => shape(store, doc.data())));
 }
 

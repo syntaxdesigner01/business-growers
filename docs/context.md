@@ -87,11 +87,110 @@ approve it straight away, and a **super admin may waive the notice** and have it
 **made**, so the figure the saver is quoted is the figure they are paid; declining a request
 puts it back.
 
+A request is raised either by the office (*Transactions → Withdrawals → New request*) or by a
+**collector**, from the saver's card in the collector app — the saver asks at the stall, so the
+ask is taken where it happens. A collector raising one changes nothing about who decides: it
+lands `pending` like any other, the office approves it, and only then can it be paid. A
+collector is held to the savers on their own round, and needs `request_withdrawals` in the
+roles matrix. Who asked is shown on the office's list.
+
+### Postings: approve, decline, reverse, restore
+Four states, and none of them a dead end. **Declined** means turned down before it counted — no
+money moved — so approving it later is the ordinary way back, and there is nothing to reverse.
+**Reversed** means it counted and was then pulled back, so putting it back is **restore**: its own
+verb and its own audit row, because re-crediting a saver should never happen by accident while
+clicking down a list. Approving may carry a corrected **days** figure; the amount follows from the
+card's daily amount, and it is only reachable while no money has moved. A correction is audited as
+`posting.amend` with what it was and what it became.
+
+### Counting the cash
+A round is `pending`, `approved` or `disputed`. **A shortfall is not a status, it is a number.**
+
+`expected` is what the collector's standing postings add up to; `handedIn` is what they declared
+on their own phone; `counted` is what the office actually counted and is **null until a person
+types it**. Everything derived from it — the difference, what is still outstanding — is null too,
+so a round nobody has looked at reports nothing at all and no screen can print a verdict it
+worked out from arithmetic.
+
+The verdict is always passed in by the person counting. A count short of what was expected may
+be an honest round the collector is coming back to settle, and only a person can tell. The count
+stays editable while the round is pending or disputed; re-opening one already approved is
+re-opening a settled decision, so it takes a super admin, and the audit row says `reopened`.
+
+Money brought back later is a **payback** — one row per instalment, never updated and never
+deleted. When the outstanding reaches zero the round becomes `approved` on its own and the audit
+says `remittance.reconciled`: the one thing the system decides for itself, because by then the
+arithmetic is complete and there is no judgement left in it.
+
+In the books, the shortage is booked on the day it was counted and each payback on the day it
+came back, rather than netting one off the other — the cash book works each day back from office
+cash, so changing a past day's figure would move a balance already reconciled to the safe.
+
 ### New savers from collectors
-A collector cannot activate a saver. *Add saver* in the collector app sends a **request**.
+A collector cannot activate a saver. *Add saver* in the collector app sends a **request**, taken
+down in a four-step wizard — Who, Identity, Where, Check and send — while standing in front of
+the person, so the office checks a record rather than re-typing one it was read over the phone.
+**Every KYC field is optional**: a trader with no BVN to hand must still be sendable, and a
+required field here is a saver nobody can onboard. BVN and NIN are validated as 11 digits when
+present, and states against the one canonical list (`lib/client/geo.ts` on the device,
+`config.ts` `STATES` on the server).
+
+The request carries a `request_ref` **made on the device before sending**, which is what makes
+"just re-send the queue" safe: the create path looks it up first and returns the saver already
+made rather than a second one. It queues in its own IndexedDB store — the market is exactly
+where there is no signal — and `POST /sync` takes postings and savers in one call, answering
+`accepted` / `duplicates` / `failed` **per kind**. One bad row never blocks the batch, and a
+rejected row stays on the device so the collector can see why. The collector and market always
+come from the session, never the payload. The **photograph waits for network** and stays its own
+call; the wizard says so rather than failing quietly.
 The saver shows as `pending` until an admin verifies it in *Users → Onboarding / Needs
-verification*. Opening a card is a separate step — a collector cannot do it; only the office
-can, from *Users → Onboarding* or *Users → Cards*, where the daily amount is set.
+verification*. Verifying opens a **Finish onboarding** dialog: whatever the collector captured
+arrives pre-filled, the office adds what is missing, and the first card can be opened in the
+same breath — one transaction, so nobody is ever left active with their details half-saved or a
+card half-opened. A field left blank on that form is **left alone, never written**: the office
+edits what it has in front of it, and a detail the collector took down must not be wiped by a
+form that simply did not repeat it. What is still blank is named on screen, along with the fact
+that it does not block anything.
+
+### Viewing a collector's app
+A super admin can open a collector's own app, **read-only**, so the office can see what the
+collector is looking at when they phone in. The session is the only moving part: the collector's
+id goes into the normal key and the admin's into `impersonatorId`. Everything else is untouched —
+every guard, every repository scope, every own-round filter already behaves correctly, because
+the system genuinely believes it is that collector. There is no second code path to drift out of
+step with the first.
+
+Read-only is **one rule in one place**: `guardImpersonation` in `lib/server/api/route.ts`,
+beside the CSRF check that every write already passes through, so a handler written next year
+cannot forget it. Leaving is the single exception, because leaving is itself a write. The
+buttons are hidden too, so nothing invites a click that would fail — but the server rule is what
+makes it true.
+
+Super admin only; the target must be an active collector; **nesting is refused**, so the way
+back stays unambiguous; and a suspended account is refused by name, because the session layer
+would otherwise sign the admin straight out at a login screen with no explanation. Both
+`impersonate.start` and `impersonate.stop` are audited, naming both people.
+
+### Removing someone who has left
+A staff record is never hard-deleted once it has any activity: `postings.collectorId` and
+`remittances.collectorId` are not nullable, because *"posted by X"* has to keep resolving.
+**Remove** sets `deletedAt`, suspends the account and nulls the password hash, so the
+credentials cannot be used even if the row were ever brought back.
+
+Only the **current pointers** move — `customers.collectorId` and `cards.collectorId`. The
+schema already draws that line: those columns are nullable because they are meant to change
+hands, while the history columns are not. The round moves in the same transaction as the
+removal, so it can never move without the removal landing with it. Naming nobody releases the
+round instead — savers show as having no collector, with their own tab under *Users → Customers*
+— and **either answer completes the removal**: an urgent one must never wait on an org-chart
+decision.
+
+**The trap.** Every live query already filtered `deletedAt`, so setting it would have erased the
+person from *past days* — the opposite of the point. A day's roster asks about the **date**, not
+the flag: keep someone on a given day when `deletedAt` is null **or** they have a posting or a
+remittance on that date, and mark them *(removed)*. `staffById()` deliberately does not filter
+the flag at all, so old records still show who acted. After adding any soft-delete flag, check
+every query that reads it and ask: is this a question about now, or about a date?
 
 ### Collector app
 - Must work **offline**: postings queue on the device and sync later (`postings.synced_at`). The design shows an offline banner and a queued count.
@@ -99,7 +198,12 @@ can, from *Users → Onboarding* or *Users → Cards*, where the daily amount is
   amounts of the cards the collector is responsible for. The home ring shows cash collected
   and savers seen today against it. A saver who has not paid is not "behind" — they simply
   have not filled a box — so never word it that way on screen.
-- *Hand in cash* creates a remittance for the round. The office confirms it, or marks it *short* or *disputed*.
+- *Hand in cash* creates a remittance for the round. What the collector types is their own
+  claim; the office then **counts the cash** and says whether the round is *approved* or
+  *disputed*. See §Counting the cash.
+- *Ask for a payout* on a saver's card sends a **withdrawal request** to the office. It is never
+  queued on the device — money leaving the co-op has to be seen by the office — and it is only a
+  request: see §Withdrawals. Once approved and the notice is up, it appears under *To deliver*.
 
 ### Loans
 - Only existing savers can apply, for **micro credit** or **business goal**. The rate comes

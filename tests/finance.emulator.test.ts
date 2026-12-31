@@ -8,7 +8,7 @@ import type { Range } from "@/lib/server/finance/range";
 import { books, cashBook, entriesFor, officeCash, reconciliation, stream } from "@/lib/server/repositories/finance";
 import { openCard } from "@/lib/server/services/cards";
 import { recordExpense, voidExpense } from "@/lib/server/services/expenses";
-import { handIn, decideRemittance } from "@/lib/server/services/remittances";
+import { count, handIn, recordPayback } from "@/lib/server/services/remittances";
 import { approve, decline, post } from "@/lib/server/services/savings";
 import { addDays, now, today } from "@/lib/server/time";
 
@@ -119,11 +119,11 @@ describe("assembling the books", () => {
     expect(sums.heldForSavers).toBe(0);
   });
 
-  it("treats a hand-in as a transfer and a short one as a loss", async () => {
+  it("treats a hand-in as a transfer and a short count as a loss", async () => {
     const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
     await payIn(card.id, 10);
     const round = await handIn(COLLECTOR, 9_000, "cash", today(), null);
-    await decideRemittance(round.id, "short", OFFICE, "Counted short");
+    await count(round.id, 9_000, "disputed", OFFICE, "Counted short", false);
 
     const sums = totals(await entriesFor(new Store(), ALL));
     // The 10,000 was already counted when it was collected; handing it in adds nothing.
@@ -133,6 +133,32 @@ describe("assembling the books", () => {
     expect(sums.byKind.shortage.amount).toBe(1_000);
     expect(sums.cashOut).toBe(1_000);
     expect(sums.profit).toBe(-1_000);
+  });
+
+  it("books nothing at all for a round nobody has counted", async () => {
+    const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await payIn(card.id, 10);
+    await handIn(COLLECTOR, 9_000, "cash", today(), null);
+
+    // The collector says they brought 9,000. Until someone counts it, it is not in the office
+    // and the books must not pretend either that it arrived or that 1,000 went missing.
+    const entries = await entriesFor(new Store(), ALL);
+    expect(entries.some((e) => e.kind === "remittance" || e.kind === "shortage")).toBe(false);
+    expect(totals(entries).profit).toBe(0);
+  });
+
+  it("books money brought back later on the day it came back", async () => {
+    const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await payIn(card.id, 10);
+    const round = await handIn(COLLECTOR, 9_000, "cash", today(), null);
+    await count(round.id, 9_000, "disputed", OFFICE, null, false);
+    await recordPayback(round.id, 600, "cash", today(), null, OFFICE);
+
+    const sums = totals(await entriesFor(new Store(), ALL));
+    // The original shortage stays exactly as it was booked — a past day's figure never moves.
+    expect(sums.byKind.shortage.amount).toBe(1_000);
+    expect(sums.byKind.payback.amount).toBe(600);
+    expect(sums.profit).toBe(-400);
   });
 
   it("picks an expense up, and drops it again when it is voided", async () => {
@@ -204,17 +230,28 @@ describe("assembling the books", () => {
     expect(book.days[0].closing).toBe(await officeCash(new Store()));
   });
 
-  it("puts what a collector marked beside what they handed in", async () => {
+  it("puts what a collector marked beside what the office counted", async () => {
     const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
     await payIn(card.id, 8);
     const round = await handIn(COLLECTOR, 7_000, "cash", today(), null);
-    await decideRemittance(round.id, "short", OFFICE, null);
+    await count(round.id, 7_000, "disputed", OFFICE, null, false);
 
     const rounds = await reconciliation(new Store(), ALL);
     expect(rounds).toHaveLength(1);
     expect(rounds[0]).toMatchObject({
-      collector: "Ifunanya", collected: 8_000, handedIn: 7_000, difference: -1_000, status: "short",
+      collector: "Ifunanya", collected: 8_000, counted: 7_000, difference: -1_000,
+      outstanding: 1_000, paidBack: 0, status: "disputed",
     });
+  });
+
+  it("reports no difference at all on a round nobody has counted", async () => {
+    const card = await openCard({ customerId: SAVER, dailyAmount: 1_000 }, OFFICE);
+    await payIn(card.id, 8);
+    await handIn(COLLECTOR, 7_000, "cash", today(), null);
+
+    const rounds = await reconciliation(new Store(), ALL);
+    // Not -1,000, and not zero: nobody has looked at it, so there is no figure to report.
+    expect(rounds[0]).toMatchObject({ counted: null, difference: null, outstanding: null, status: "pending" });
   });
 
   it("shows a round nobody handed in at all", async () => {
@@ -223,8 +260,9 @@ describe("assembling the books", () => {
 
     const rounds = await reconciliation(new Store(), ALL);
     expect(rounds).toHaveLength(1);
-    expect(rounds[0]).toMatchObject({ collected: 5_000, handedIn: null, status: "not_handed_in" });
-    expect(rounds[0].difference).toBe(-5_000);
+    expect(rounds[0]).toMatchObject({ collected: 5_000, counted: null, status: "not_handed_in" });
+    // It used to read as a full 5,000 shortfall, worked out from a figure that was never there.
+    expect(rounds[0].difference).toBe(null);
   });
 
   it("compares the period against the one before it", async () => {

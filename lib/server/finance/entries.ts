@@ -20,7 +20,8 @@ export type EntryKind =
   | "interest" // what a loan will earn, charged when it went out
   | "repayment" // money came back
   | "remittance" // a collector's cash reached the office
-  | "shortage" // less came in than the round said
+  | "shortage" // less was counted than the round said
+  | "payback" // the collector brought the missing money back later
   | "expense"; // the co-op spent
 
 export interface Entry {
@@ -64,7 +65,12 @@ export interface Entry {
  *   end every loan negative by exactly the interest.
  * - **A remittance is a transfer**, not income — the same money going from a collector's pocket
  *   to the office safe. It shows in the stream and moves no total.
- * - **A short remittance is a loss.** Without its own kind the missing money simply vanishes.
+ * - **A short remittance is a loss**, booked on the day it was counted. Without its own kind the
+ *   missing money simply vanishes.
+ * - **A payback is that loss coming back**, booked on the day it came back — the exact mirror of
+ *   a shortage. It is deliberately NOT netted off the original shortage: the cash book works
+ *   each day back from `officeCash()`, so changing a past day's figure every time an instalment
+ *   arrives would move a closing balance that has already been reconciled to the safe.
  */
 export const EFFECTS: Record<EntryKind, Pick<Entry, "cash" | "income" | "heldForSavers" | "loansReceivable">> = {
   collection: { cash: 1, income: 0, heldForSavers: 1, loansReceivable: 0 },
@@ -77,6 +83,7 @@ export const EFFECTS: Record<EntryKind, Pick<Entry, "cash" | "income" | "heldFor
   repayment: { cash: 1, income: 0, heldForSavers: 0, loansReceivable: -1 },
   remittance: { cash: 0, income: 0, heldForSavers: 0, loansReceivable: 0 },
   shortage: { cash: -1, income: -1, heldForSavers: 0, loansReceivable: 0 },
+  payback: { cash: 1, income: 1, heldForSavers: 0, loansReceivable: 0 },
   expense: { cash: -1, income: -1, heldForSavers: 0, loansReceivable: 0 },
 };
 
@@ -92,6 +99,7 @@ export const KIND_LABELS: Record<EntryKind, string> = {
   repayment: "Repayment",
   remittance: "Hand-in",
   shortage: "Short",
+  payback: "Paid back",
   expense: "Expense",
 };
 
@@ -124,8 +132,8 @@ export function entry(
  * dropping or repeating a row.
  */
 const RANK: Record<EntryKind, number> = {
-  collection: 0, collection_back: 0.5, remittance: 1, shortage: 2, commission: 3, commission_back: 4,
-  repayment: 5, loan_out: 6, interest: 7, payout: 8, expense: 9,
+  collection: 0, collection_back: 0.5, remittance: 1, shortage: 2, payback: 2.5, commission: 3,
+  commission_back: 4, repayment: 5, loan_out: 6, interest: 7, payout: 8, expense: 9,
 };
 
 export function compareEntries(a: Entry, b: Entry): number {

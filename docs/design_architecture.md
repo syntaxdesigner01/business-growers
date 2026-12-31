@@ -84,6 +84,15 @@ The views are React now, but the template was converted one to one: `{{x}}` beca
 - **State lives in the component** (`this.state`). Data comes from the API: `componentDidMount` loads it into `this.state.api`, and `renderVals()` shapes it for the markup. Write actions go through `this.act(...)`, which calls PHP, reloads, and shows a confirmation.
 - `componentDidMount`, `componentDidUpdate` and `componentWillUnmount` are available (Main/Mobile use them for count-up stats).
 
+**`componentDidUpdate` receives no usable previous state.** `DCLogic` keeps its own state and
+bypasses React's (`get state()` returns `this.__state`), so the `prevState` React passes is the
+object built in the constructor and it never advances. A guard written in the React idiom —
+`if (prevState.date !== this.state.date) refetch()` — is therefore not comparing with the previous
+value but with the *first* one, which does not mean "never fires": it means "fires forever once you
+move off the initial value". Admin's Finance reads were refetching on every render because of it.
+Keep what you need to compare on the instance instead (`Admin.tsx`'s `watched()` / `this.was`), and
+take no arguments, so nobody is tempted by them again.
+
 ## 2. Design tokens
 
 All values below are the ones actually used across the views.

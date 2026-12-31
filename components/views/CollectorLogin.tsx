@@ -103,10 +103,10 @@ export default createView(Component, (v) => (
 <span className="zd-he2344b8"><span className="zd-haae3dfb">{"Business Growers"}</span>
 <span className="zd-h96d0152">{"Thrift & Credit Co-op"}</span></span></a>
 {" "}
+<div className="zd-header-right">{T(v.showInstall) ? (<><button className="zd-install-btn" type="button" onClick={E(v.installApp)} disabled={B(!v.installApp)} title={A(v.installLabel)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg>
+{`${S(v.installLabel)}`}</button></>) : null}
 <a className="zd-h3a80d4f" href="/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
-{"Website"}</a></header>
-{T(v.showInstall) ? (<><div className="zd-install-banner" role="note"><span>{"Add this to your home screen to open it like an app."}</span>
-{T(v.installApp) ? (<><button type="button" onClick={E(v.installApp)}>{`${S(v.installLabel)}`}</button></>) : (<><span className="zd-install-hint">{`${S(v.installLabel)}`}</span></>)}</div></>) : null}
+{"Website"}</a></div></header>
 <div className="zd-only-narrow zd-h9245659"><img className="zd-h2562547" src="/assets/img/market-woman-stall.jpg" alt="Market woman arranging pepper and tomatoes at her stall" />
 {" "}
 <span className="zd-hb265047">{"500+ savers · 15 markets"}</span></div>

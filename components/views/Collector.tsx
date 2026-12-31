@@ -10,13 +10,17 @@ import "@/lib/client/zd-charts";
 class Component extends DCLogic {
  constructor(props) {
  super(props);
- this.state = { tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { name: '', phone: '', stall: '', sent: false }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
+ this.state = { viewing: null, tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { step: 0, name: '', phone: '', stall: '', trade: '', bvn: '', nin: '',
+ origin: '', lga: '', residence: '', address: '', sent: false, offline: false, ref: '' }, wdr: { sid: null, aid: null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
  api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [] } },
  queued: [], error: '', busy: false };
  }
 
  componentDidMount() {
  ZD.pwa.registerServiceWorker();
+ // Whether the office is looking over this app's shoulder. The server is what makes the view
+ // read-only; this only tells the screen, so the write affordances can be hidden too.
+ ZD.whoami().then((me) => this.setState({ viewing: (me && me.viewing_as) || null })).catch(() => {});
  this.reload();
  // The round carries on with no network: postings queue on the device and sync later.
  this.onOnline = () => { this.setState({ offline: false }); this.flush(); };
@@ -105,6 +109,10 @@ class Component extends DCLogic {
  // The ring is just paid-today, not a cycle-progress dial any more.
  paidDash: paid ? '56.5 57' : '0 57',
  open: () => set({ sheet: i }), openSav: () => set({ tab: 'savers', sheet: i }),
+ // A saver can only be paid out of money already on a card, so there is nothing to ask for
+ // until one of their cards holds something.
+ canWdr: accts.some((a) => a.available> 0),
+ askWdr: () => set({ ov: 'wdr', sheet: null, wdr: { sid: i, aid: (accts.find((a) => a.available> 0) || {}).id || null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' } }),
  collect: () => set({ ov: 'collect', sheet: null, col: { step: 'amount', sid: i, aid: accts.length ? accts[0].id : null, q: '', days: '1' } }) };
  });
  // Savers this collector sent in that the office has not verified yet.
@@ -211,9 +219,42 @@ class Component extends DCLogic {
  });
  const payLeft = payouts.length;
 
- // ---- add saver
+ // ---- ask for a payout (POST /api/withdrawals)
+ // A collector only ever raises a REQUEST: it lands pending and the office approves and pays
+ // it, the same as one the office typed in itself. See context.md §Withdrawals.
+ const W = s.wdr; const setWdr = (o) => set({ wdr: { ...s.wdr, ...o } });
+ const ws = W.sid != null ? savers[W.sid] : null;
+ // Only cards with money on them can be drawn against.
+ const wAccts = ws ? ws.accounts.filter((a) => a.available> 0) : [];
+ const wAcct = ws ? (wAccts.find((a) => a.id === W.aid) || wAccts[0] || null) : null;
+ const wAvail = wAcct ? wAcct.available : 0;
+ const wAmt = W.amount === '' ? 0 : +W.amount;
+ const wTransfer = W.method === 'Transfer';
+ const wBankOk = !wTransfer || (W.bank.trim().length> 1 && W.acct.replace(/\D/g, '').length>= 10);
+ const wOver = wAmt> wAvail;
+ const wOk = !!wAcct && wAmt>= 1 && !wOver && wBankOk;
+
+ // ---- add saver: four short steps, taken while standing in front of the person.
+ // The office used to re-type all of this from a phone call; now it just checks it.
  const A = s.add; const setAdd = (o) => set({ add: { ...s.add, ...o } });
- const addOk = A.name.trim().length> 2 && A.phone.replace(/\D/g, '').length>= 10;
+ const STEPS = ['who', 'id', 'where', 'check'];
+ const step = STEPS[A.step] || 'who';
+ const digits = (v) => String(v || '').replace(/\D/g, '');
+ const aPhone = digits(A.phone);
+ // Every KYC field is optional: a trader with no BVN to hand must still be sendable, and the
+ // office is shown exactly what is missing. A required field here is a saver nobody can onboard.
+ const elevenBad = (v) => v !== '' && digits(v).length !== 11;
+ const aBvnBad = elevenBad(A.bvn), aNinBad = elevenBad(A.nin);
+ const whoOk = A.name.trim().length> 2 && aPhone.length>= 10;
+ const idOk = !aBvnBad && !aNinBad;
+ const stepOk = step === 'who' ? whoOk : step === 'id' ? idOk : true;
+ // A disabled button whose label never changes reads as broken, not as unfinished. Name the
+ // problem, and quote the number the validator actually uses.
+ const whoLabel = A.name.trim().length <= 2 ? (A.name.trim() ? 'Add their full name' : 'Add their name and phone')
+   : aPhone.length === 0 ? 'Add their phone number'
+   : aPhone.length < 10 ? 'That phone number is too short'
+   : 'Continue';
+ const addOk = whoOk && idOk;
 
  // ---- savers list filter
  const sq = s.sq.trim().toLowerCase();
@@ -246,15 +287,23 @@ class Component extends DCLogic {
  meFirst: (((s.api.collector || {}).name || '').split(' ')[0]) || '',
  meCode: (s.api.collector || {}).code || '',
  meMarket: (s.api.collector || {}).market || '',
+ // Viewing as somebody: a banner that cannot be missed, and nothing that invites a click
+ // the server would refuse anyway.
+ viewing: !!s.viewing,
+ viewingLabel: s.viewing ? 'Viewing as ' + s.viewing.viewed + ' \u00b7 read only' : '',
+ canWrite: !s.viewing,
+ leaveView: () => { ZD.leaveView().catch((e) => set({ error: e.message })); },
  hasError: !!s.error, error: s.error, clearError: () => set({ error: '' }),
  greet: pcm ? 'How far' : (new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'), greetHand: pcm ? 'Today go better!' : 'Small small, e go gather', todayDate: new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'short' })
  + ((s.api.collector && s.api.collector.market) ? ' \u00b7 ' + s.api.collector.market : ''),
  L: { visit: pcm ? 'People wey never pay' : 'Still to visit', collect: pcm ? 'Collect money' : 'Collect', hand: pcm ? 'Submit cash' : 'Hand in cash', add: pcm ? 'Add new saver' : 'Add saver', round: pcm ? 'Today’s round' : 'Today’s round' },
  got: ng(got), gotK: kf(got), target: ng(target), targetK: kf(target), pct: pct + '%', left: ng(Math.max(0, target - got)), paidN: String(paidN), totalN: String(totalN), paidText: paidN + ' of ' + totalN + ' savers paid',
  ring: 'conic-gradient(#E3B93C 0 ' + pct + '%, #F2EADA ' + pct + '% 100%)', cash: ng(cash), transfer: ng(transfer), handed: handed ? ng(handed) : '₦0', handPending: !!remittance && remittance.status === 'pending', handNot: !remittance,
- handConfirmed: !!remittance && remittance.status === 'confirmed',
- handIssue: !!remittance && (remittance.status === 'short' || remittance.status === 'disputed'),
- handIssueLabel: remittance && remittance.status === 'short' ? 'Marked short' : 'Disputed — talk to the office',
+ // Three states now. "Short" was never a status, only a number, and the office's count is
+ // what settles a round — see context.md §Withdrawals and the remittance screen.
+ handConfirmed: !!remittance && remittance.status === 'approved',
+ handIssue: !!remittance && remittance.status === 'disputed',
+ handIssueLabel: 'Disputed — talk to the office',
  unpaidList: savers.filter((v) => v.unpaid), unpaidN: String(savers.filter((v) => v.unpaid).length), moreUnpaid: String(totalN - paidN - savers.filter((v) => v.unpaid).length),
  payLeft: String(payLeft), hasPay: payLeft> 0, payouts,
  // savers
@@ -313,16 +362,85 @@ class Component extends DCLogic {
  },
  // Once it is in, only the office can change a remittance.
  hUndo: null,
+ // ask for a payout
+ wdrOpen: s.ov === 'wdr',
+ wForm: !W.sent, wSent: W.sent,
+ ws: ws || emptyS,
+ wHasCards: wAccts.length> 0, wNoCards: wAccts.length === 0, wPickCard: wAccts.length> 1,
+ wCards: wAccts.map((a) => ({ label: a.card_no + ' \u00b7 ' + ng(a.available) + ' on it', ...seg(wAcct && a.id === wAcct.id), pick: () => setWdr({ aid: a.id }) })),
+ wCardName: wAcct ? wAcct.card_no : '', wAvail: ng(wAvail),
+ wAmount: W.amount, onWAmount: (e) => setWdr({ amount: e.target.value.replace(/\D/g, '') }),
+ wAll: () => setWdr({ amount: String(wAvail) }),
+ wOver, wOverNote: 'That card has ' + ng(wAvail) + ' on it to take.',
+ wWhole: wAmt>= 1 && wAmt === wAvail, wPart: wAmt>= 1 && wAmt < wAvail,
+ wMethods: ['Cash', 'Transfer'].map((m) => ({ label: m, ...seg(W.method === m), pick: () => setWdr({ method: m }) })),
+ wTransfer, wBank: W.bank, onWBank: (e) => setWdr({ bank: e.target.value }),
+ wAcctNo: W.acct, onWAcctNo: (e) => setWdr({ acct: e.target.value.replace(/\D/g, '').slice(0, 10) }),
+ wOk, wNotOk: !wOk,
+ wSubmitLabel: wAmt>= 1 ? 'Send request for ' + ng(wAmt) : 'Send request',
+ wRef: W.ref, wPayable: W.payable,
+ wSentNote: (ws ? ws.first : 'The saver') + ' cannot be paid until the office approves it. It will show under To deliver once it is approved and the notice is up.',
+ wSubmit: () => {
+ if (!wOk || s.busy) return;
+ // Money leaving the co-op is never queued on the phone: the office has to see it.
+ if (!navigator.onLine) { set({ error: 'You need network to send a payout request to the office.' }); return; }
+ this.setState({ busy: true, error: '' });
+ ZD.post('/api/withdrawals', { card_id: wAcct.id, amount: wAmt,
+ method: wTransfer ? 'transfer' : 'cash', bank_name: wTransfer ? W.bank : '', account_no: wTransfer ? W.acct : '' })
+ .then((r) => { set({ wdr: { ...this.state.wdr, sent: true, ref: (r && r.reference) || '', payable: r && r.payable_from ? ZD.date(r.payable_from) : '' } }); return this.reload(); })
+ .then(() => this.setState({ busy: false }))
+ .catch((e) => this.setState({ busy: false, error: e.message }));
+ },
  // add saver
- addOpen: s.ov === 'add', openAdd: () => set({ ov: 'add', add: { name: '', phone: '', stall: '', sent: false } }),
- A, onAName: (e) => setAdd({ name: e.target.value }), onAPhone: (e) => setAdd({ phone: e.target.value }), onAStall: (e) => setAdd({ stall: e.target.value }),
+ addOpen: s.ov === 'add',
+ openAdd: () => set({ ov: 'add', add: { step: 0, name: '', phone: '', stall: '', trade: '', bvn: '', nin: '',
+ origin: '', lga: '', residence: '', address: '', sent: false, offline: false, ref: '' } }),
+ A, onAName: (e) => setAdd({ name: e.target.value }), onAPhone: (e) => setAdd({ phone: e.target.value }),
+ onAStall: (e) => setAdd({ stall: e.target.value }), onATrade: (e) => setAdd({ trade: e.target.value }),
+ onABvn: (e) => setAdd({ bvn: digits(e.target.value).slice(0, 11) }),
+ onANin: (e) => setAdd({ nin: digits(e.target.value).slice(0, 11) }),
+ // Changing the state of origin clears the LGA under it, which no longer belongs to it.
+ onAOrigin: (e) => setAdd({ origin: e.target.value, lga: '' }),
+ onALga: (e) => setAdd({ lga: e.target.value }),
+ onAResidence: (e) => setAdd({ residence: e.target.value }),
+ onAAddress: (e) => setAdd({ address: e.target.value }),
+ aStep: step, aStepNo: 'Step ' + (A.step + 1) + ' of 4',
+ aWho: step === 'who', aId: step === 'id', aWhere: step === 'where', aCheck: step === 'check',
+ aBack: A.step> 0 ? () => setAdd({ step: A.step - 1 }) : null, aHasBack: A.step> 0,
+ aNext: () => { if (stepOk && A.step < 3) setAdd({ step: A.step + 1 }); },
+ aStepOk: stepOk, aStepNotOk: !stepOk,
+ aNextLabel: step === 'who' ? whoLabel
+ : step === 'id' ? (aBvnBad || aNinBad ? 'Check the 11 digits above' : 'Continue')
+ : 'Continue',
+ aBvnBad, aNinBad, aElevenNote: (v) => digits(v).length + ' digits. A BVN or NIN is 11.',
+ aBvnNote: digits(A.bvn).length + ' digits so far. A BVN is 11.',
+ aNinNote: digits(A.nin).length + ' digits so far. A NIN is 11.',
+ aStates: ZD.geo.states.map((x) => ({ v: x.name, label: x.name })),
+ aLgas: (ZD.geo.lgasByState[A.origin] || []).map((x) => ({ v: x, label: x })),
+ aHasOrigin: !!A.origin, aNoOrigin: !A.origin,
+ // Read back every field, with the blanks said out loud rather than simply absent.
+ aReview: [['Full name', A.name], ['Phone', A.phone], ['Stall or shop', A.stall], ['What they sell', A.trade],
+ ['BVN', A.bvn], ['NIN', A.nin], ['State of origin', A.origin], ['LGA of origin', A.lga],
+ ['State of residence', A.residence], ['Home address', A.address]]
+ .map(([label, value]) => ({ label, value: String(value || '').trim() || 'Not given',
+ muted: !String(value || '').trim() })),
  aOk: addOk, aNotOk: !addOk, aForm: !A.sent, aSent: A.sent,
+ aSendLabel: s.offline || !navigator.onLine ? 'Save on this phone' : 'Send to the office',
+ // The confirmation tells the truth about which of the two actually happened.
+ aSentTitle: A.offline ? 'Saved on this phone' : 'Sent to the office',
+ aSentNote: A.offline
+ ? A.name + " is saved here and goes to the office by itself once you have signal. Nothing is lost."
+ : A.name + ' is waiting for the office to check their phone and ID. You can start collecting once they are approved.',
  aSubmit: () => {
  if (!addOk) return;
- if (!navigator.onLine) { set({ error: 'You need network to send a new saver to the office.' }); return; }
- this.act(() => ZD.post('/api/customers', { full_name: A.name, phone: A.phone, stall: A.stall }),
- A.name + ' was sent to the office to be verified.');
- set({ add: { ...A, sent: true } });
+ const kyc = { bvn: A.bvn || null, nin: A.nin || null, state_of_origin: A.origin || null,
+ lga_of_origin: A.lga || null, state_of_residence: A.residence || null, home_address: A.address || null };
+ const body = { full_name: A.name, phone: A.phone, stall: A.stall, trade: A.trade, kyc };
+ // The market is exactly where there is no signal, so this queues rather than failing.
+ ZD.queue.addSaver(body)
+ .then((row) => { set({ add: { ...A, sent: true, offline: !navigator.onLine, ref: row.request_ref } });
+ return this.flush(); })
+ .catch((e) => set({ error: e.message }));
  },
  // offline + language + toast
  offline: s.offline, online: !s.offline, offSaved: String(offSaved), hasOffSaved: offSaved> 0,
@@ -346,11 +464,16 @@ class Component extends DCLogic {
 
 export default createView(Component, (v) => (
 <>
+{T(v.viewing) ? (<><div className="zd-view-bar" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+<circle cx="12" cy="12" r="3"></circle></svg>
+<span className="zd-view-bar-text">{`${S(v.viewingLabel)}`}</span>
+<button className="zd-view-bar-out" type="button" onClick={E(v.leaveView)}>{"Leave"}</button></div></>) : null}
+{" "}
 <div className="zd-shell zd-h3ac6f1f"><aside className="zd-only-wide zd-sidenav zd-heb44b0b"><div className="zd-h358cda1"><img className="zd-h2351638" src="/assets/img/site/logo.png" alt="Business Growers logo" />
 <span className="zd-col"><span className="zd-h2ddde6b">{"Business Growers"}</span>
 <span className="zd-ha7449c0">{"Collector"}</span></span></div>
-<button className="zd-h6541bea" type="button" onClick={E(v.openCollect)}>{"Collect money"}
-<span className="zd-hf2854b4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span></button>
+{T(v.canWrite) ? (<><button className="zd-h6541bea" type="button" onClick={E(v.openCollect)}>{"Collect money"}
+<span className="zd-hf2854b4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span></button></>) : null}
 <nav className="zd-he799f88" aria-label="Collector">{L(v.deskNav).map((_n, $index) => (<Fragment key={$index}><button type="button" onClick={E(_n?.go)} aria-current={A(_n?.cur)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(_n?.bg)}; box-shadow: ${S(_n?.sh)}; color: ${S(_n?.fg)}; font-weight: ${S(_n?.fw)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_n?.icon)}></path></svg>
 {`${S(_n?.label)}`}
 {T(_n?.hasBadge) ? (<><span className="zd-he6a5439">{`${S(_n?.badge)}`}</span></>) : null}</button></Fragment>))}</nav>
@@ -592,7 +715,7 @@ export default createView(Component, (v) => (
 {"Savers"}
 <span style={css(`width: 5px; height: 5px; border-radius: 50%; background: ${S(v.nv?.savers?.dot)}`)}></span></button>
 {" "}
-<span className="zd-h716ddb9"><button className="zd-h1ced5be" type="button" onClick={E(v.openCollect)} aria-label="Collect money"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></span>
+<span className="zd-h716ddb9">{T(v.canWrite) ? (<><button className="zd-h1ced5be" type="button" onClick={E(v.openCollect)} aria-label="Collect money"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></>) : null}</span>
 {" "}
 <button type="button" onClick={E(v.nv?.history?.go)} aria-current={A(v.nv?.history?.cur)} style={css(`border: 0; background: transparent; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; justify-content: center; color: ${S(v.nv?.history?.fg)}; font-weight: ${S(v.nv?.history?.fw)}; font-size: 11.5px`)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"></path></svg>
 {"History"}
@@ -618,6 +741,8 @@ export default createView(Component, (v) => (
 {L(v.shPays).map((_p, $index) => (<Fragment key={$index}><div className="zd-hd0589eb"><span className="zd-col"><span className="zd-ink-slate">{`${S(_p?.d)}`}</span>
 <span className="zd-hbe93f99">{`${S(_p?.st)}`}</span></span>
 <span className="zd-h64db568">{`${S(_p?.a)}`}</span></div></Fragment>))}</div>
+{T(v.sh?.canWdr) ? (<><button className="zd-h5bd6008" type="button" onClick={E(v.sh?.askWdr)}>{"Ask for a payout"}</button></>) : null}
+{" "}
 <div className="zd-hc1adcd7"><a className="zd-h86d9db0" href={A(v.sh?.tel)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(v.ICN?.phone)}></path></svg>
 {"Call"}</a>
 <button className="zd-ha7cd6a7" type="button" onClick={E(v.sh?.collect)}>{"Collect money"}</button></div></div></div></>) : null}
@@ -682,25 +807,103 @@ export default createView(Component, (v) => (
 <button className="zd-h1a74e07" type="button" onClick={E(v.collectNext)}>{"Collect next"}</button></div></div></>) : null}</div></>) : null}
 {" "}
 {" "}
-{T(v.addOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Add a new saver" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"×"}</button>
-<span className="zd-serif zd-h2531787">{"Add a new saver"}</span></div>
-{T(v.aForm) ? (<><div className="zd-hcb8eee2"><span className="zd-hdfcc5dd">{"The office checks their phone and ID before they can start saving."}</span>
+{T(v.wdrOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Ask for a payout" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"\u00d7"}</button>
+<span className="zd-serif zd-h2531787">{"Ask for a payout"}</span></div>
+{T(v.wForm) ? (<><div className="zd-hcb8eee2"><div className="zd-h53572b6"><span className="zd-h3aa8aad">{`${S(v.ws?.ini)}`}</span>
+<span className="zd-h9ac825d"><span className="zd-h3f0a047">{`${S(v.ws?.name)}`}</span>
+<span className="zd-label-sm2">{`${S(v.ws?.id)} \u00b7 ${S(v.ws?.stall)}`}</span></span></div>
+<span className="zd-hdfcc5dd">{"This goes to the office as a request. Nothing is paid until they approve it."}</span>
+{T(v.wNoCards) ? (<><span className="zd-label-sm2">{"None of their cards has money on it yet."}</span></>) : null}
+{" "}
+{T(v.wPickCard) ? (<><div className="zd-col-6"><span className="zd-label-bold">{"Off which card?"}</span>
+<div className="zd-hf5eff6b" role="group" aria-label="Which card">{L(v.wCards).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div></>) : null}
+{" "}
+{T(v.wHasCards) ? (<><div className="zd-col-6"><span className="zd-label-bold">{"How much?"}</span>
+<input className="zd-h01a4431" type="text" inputMode="numeric" aria-label="Amount" value={V(v.wAmount)} onChange={E(v.onWAmount)} placeholder="0" />
+<span className="zd-label-sm2">{`${S(v.wCardName)} has ${S(v.wAvail)} on it`}</span>
+<button className="zd-h5bd6008" type="button" onClick={E(v.wAll)}>{`Take all \u2014 ${S(v.wAvail)}`}</button>
+{T(v.wOver) ? (<><span className="zd-days-bad">{`${S(v.wOverNote)}`}</span></>) : null}
+{T(v.wWhole) ? (<><span className="zd-label-sm2">{"This closes the card."}</span></>) : null}
+{T(v.wPart) ? (<><span className="zd-label-sm2">{"The card keeps running with what is left."}</span></>) : null}</div>
+{" "}
+<div className="zd-col-6"><span className="zd-label-bold">{"How do they want it?"}</span>
+<div className="zd-hf5eff6b" role="group" aria-label="Payout method">{L(v.wMethods).map((_o, $index) => (<Fragment key={$index}><button type="button" onClick={E(_o?.pick)} aria-pressed={A(_o?.pressed)} style={css(`flex: 1; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; padding: 10px; min-height: 44px; border-radius: 9px; background: ${S(_o?.bg)}; color: ${S(_o?.fg)}; box-shadow: ${S(_o?.sh)}`)}>{`${S(_o?.label)}`}</button></Fragment>))}</div></div>
+{" "}
+{T(v.wTransfer) ? (<><label className="zd-h05ef46d">{"Bank"}
+<input className="zd-h01a4431" type="text" value={V(v.wBank)} onChange={E(v.onWBank)} placeholder="e.g. First Bank" /></label>
+{" "}
+<label className="zd-h05ef46d">{"Account number"}
+<input className="zd-h01a4431" type="text" inputMode="numeric" value={V(v.wAcctNo)} onChange={E(v.onWAcctNo)} placeholder="10 digits" /></label></>) : null}</>) : null}</div>
+<div className="zd-h4d5e817">{T(v.hasError) ? (<><span className="zd-days-bad" role="alert">{`${S(v.error)}`}</span></>) : null}
+{" "}
+{T(v.wOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.wSubmit)}>{`${S(v.wSubmitLabel)}`}</button></>) : null}
+{T(v.wNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{`${S(v.wSubmitLabel)}`}</button></>) : null}</div></>) : null}
+{" "}
+{T(v.wSent) ? (<><div className="zd-hc3bc6f3"><span className="zd-h1f2d9df"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<span className="zd-serif zd-h7180e3c">{"Sent to the office"}</span>
+<div className="zd-h901a0c6"><div className="zd-h141a9d3"><span className="zd-ink-muted">{"Reference"}</span>
+<span className="zd-fw-600">{`${S(v.wRef)}`}</span></div>
+<div className="zd-h141a9d3"><span className="zd-ink-muted">{"Can be paid from"}</span>
+<span className="zd-fw-600">{`${S(v.wPayable)}`}</span></div></div>
+<span className="zd-h912ebb2">{`${S(v.wSentNote)}`}</span>
+<button className="zd-hb43911e" type="button" onClick={E(v.closeOv)}>{"Done"}</button></div></>) : null}</div></>) : null}
+{" "}
+{T(v.addOpen) ? (<><div role="dialog" aria-modal="true" aria-label="Add a new saver" className="zd-full zd-h9d03002"><div className="zd-h69e7406"><button className="zd-h99b3a6f" type="button" onClick={E(v.closeOv)} aria-label="Close">{"\u00d7"}</button>
+<span className="zd-serif zd-h2531787">{"Add a new saver"}</span>
+{T(v.aForm) ? (<><span className="zd-wiz-step">{`${S(v.aStepNo)}`}</span></>) : null}</div>
+{T(v.aForm) ? (<><div className="zd-hcb8eee2">{T(v.aWho) ? (<><span className="zd-hdfcc5dd">{"Take their details down here while you are with them. The office checks it and approves."}</span>
 {" "}
 <label className="zd-h05ef46d">{"Full name"}
 <input className="zd-h01a4431" type="text" value={V(v.A?.name)} onChange={E(v.onAName)} placeholder="e.g. Ngozi Eze" /></label>
 {" "}
 <label className="zd-h05ef46d">{"Phone number"}
-<input className="zd-h01a4431" type="tel" value={V(v.A?.phone)} onChange={E(v.onAPhone)} placeholder="0803 000 0000" /></label>
+<input className="zd-h01a4431" type="tel" inputMode="numeric" value={V(v.A?.phone)} onChange={E(v.onAPhone)} placeholder="0803 000 0000" /></label>
 {" "}
 <label className="zd-h05ef46d">{"Stall or shop"}
 <input className="zd-h01a4431" type="text" value={V(v.A?.stall)} onChange={E(v.onAStall)} placeholder="e.g. Block C, Stall 14" /></label>
-<p className="zd-label-sm2">{"There is no daily amount to agree. The office opens an account for them once they are verified."}</p></div>
-<div className="zd-h4d5e817">{T(v.aOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.aSubmit)}>{"Send to the office"}</button></>) : null}
-{T(v.aNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{"Add their name and phone"}</button></>) : null}</div></>) : null}
+{" "}
+<label className="zd-h05ef46d">{"What do they sell?"}
+<input className="zd-h01a4431" type="text" value={V(v.A?.trade)} onChange={E(v.onATrade)} placeholder="e.g. Tomatoes" /></label></>) : null}
+{" "}
+{T(v.aId) ? (<><span className="zd-hdfcc5dd">{"Both are optional \u2014 send them without if they do not have them on them."}</span>
+{" "}
+<label className="zd-h05ef46d">{"BVN"}
+<input className="zd-h01a4431" type="text" inputMode="numeric" value={V(v.A?.bvn)} onChange={E(v.onABvn)} placeholder="11 digits" /></label>
+{T(v.aBvnBad) ? (<><span className="zd-days-bad">{`${S(v.aBvnNote)}`}</span></>) : null}
+{" "}
+<label className="zd-h05ef46d">{"NIN"}
+<input className="zd-h01a4431" type="text" inputMode="numeric" value={V(v.A?.nin)} onChange={E(v.onANin)} placeholder="11 digits" /></label>
+{T(v.aNinBad) ? (<><span className="zd-days-bad">{`${S(v.aNinNote)}`}</span></>) : null}
+{" "}
+<p className="zd-label-sm2">{"Their photograph is taken at the office, or here once you have signal \u2014 a picture is too big to keep on the phone."}</p></>) : null}
+{" "}
+{T(v.aWhere) ? (<><label className="zd-h05ef46d">{"State of origin"}
+<select className="zd-h01a4431" value={V(v.A?.origin)} onChange={E(v.onAOrigin)}><option value="">{"Not given"}</option>
+{L(v.aStates).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+{" "}
+<label className="zd-h05ef46d">{"Local government of origin"}
+<select className="zd-h01a4431" disabled={B(v.aNoOrigin)} value={V(v.A?.lga)} onChange={E(v.onALga)}><option value="">{"Not given"}</option>
+{L(v.aLgas).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+{" "}
+<label className="zd-h05ef46d">{"State of residence"}
+<select className="zd-h01a4431" value={V(v.A?.residence)} onChange={E(v.onAResidence)}><option value="">{"Not given"}</option>
+{L(v.aStates).map((_o, $index) => (<Fragment key={$index}><option value={A(_o?.v)}>{`${S(_o?.label)}`}</option></Fragment>))}</select></label>
+{" "}
+<label className="zd-h05ef46d">{"Home address"}
+<input className="zd-h01a4431" type="text" value={V(v.A?.address)} onChange={E(v.onAAddress)} placeholder="Where they sleep, not the stall" /></label></>) : null}
+{" "}
+{T(v.aCheck) ? (<><span className="zd-hdfcc5dd">{"Read it back to them before you send it."}</span>
+<div className="zd-wiz-review">{L(v.aReview).map((_r, $index) => (<Fragment key={$index}><div className="zd-wiz-row"><span className="zd-label-sm">{`${S(_r?.label)}`}</span>
+<span style={css(`font-weight: 600; text-align: right; color: ${S(_r?.muted ? '#94A3B8' : '#1A1205')}`)}>{`${S(_r?.value)}`}</span></div></Fragment>))}</div></>) : null}</div>
+<div className="zd-h4d5e817">{T(v.hasError) ? (<><span className="zd-days-bad" role="alert">{`${S(v.error)}`}</span></>) : null}
+<div className="zd-wiz-foot">{T(v.aHasBack) ? (<><button className="zd-h5bd6008" type="button" onClick={E(v.aBack)}>{"Back"}</button></>) : null}
+{T(v.aCheck) ? (<>{T(v.aOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.aSubmit)}>{`${S(v.aSendLabel)}`}</button></>) : null}
+{T(v.aNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{"Check their name and phone"}</button></>) : null}</>) : (<>{T(v.aStepOk) ? (<><button className="zd-h02aa8e5" type="button" onClick={E(v.aNext)}>{`${S(v.aNextLabel)}`}</button></>) : null}
+{T(v.aStepNotOk) ? (<><button className="zd-h3f3ded5" type="button" disabled>{`${S(v.aNextLabel)}`}</button></>) : null}</>)}</div></div></>) : null}
 {" "}
 {T(v.aSent) ? (<><div className="zd-hc3bc6f3"><span className="zd-h1f2d9df"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
-<span className="zd-serif zd-h7180e3c">{"Sent to the office"}</span>
-<span className="zd-h912ebb2">{`${S(v.A?.name)} is waiting for the office to check their phone and ID. You can start collecting once they’re approved.`}</span>
+<span className="zd-serif zd-h7180e3c">{`${S(v.aSentTitle)}`}</span>
+<span className="zd-h912ebb2">{`${S(v.aSentNote)}`}</span>
 <button className="zd-hb43911e" type="button" onClick={E(v.closeOv)}>{"Done"}</button></div></>) : null}</div></>) : null}
 {" "}
 {T(v.toastOn) ? (<><div className="zd-ha9f1256 zd-toast" role="status"><span className="zd-hd2dc0a7">{`${S(v.toast)}`}</span>

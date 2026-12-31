@@ -2105,7 +2105,6 @@ input:focus,select:focus{outline:2px solid #F0C94D;outline-offset:1px} a{color:#
 .zd-days-btn:active { background: #FAF7EE; }
 .zd-days-input { flex: 1; text-align: center; font-size: 20px; font-weight: 700; }
 .zd-days-total { font-size: 15px; font-weight: 600; color: #9A7410; }
-.zd-days-bad { font-size: 13px; font-weight: 600; color: #B42318; }
 
 /* Anything that went wrong, said where the collector will see it. Every failure already set
    this message; until now nothing rendered it, so a failed collection looked like nothing. */
@@ -2119,3 +2118,47 @@ input:focus,select:focus{outline:2px solid #F0C94D;outline-offset:1px} a{color:#
   flex: none; border: 0; background: transparent; color: inherit;
   font: inherit; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px;
 }
+
+/* "Viewing as …", while the office is looking at a collector's own app.
+
+   Fixed, not a flex child of .zd-shell: the shell becomes a row at 900px, so a child would
+   land BESIDE the sidebar instead of above everything. The shell gets the matching top inset
+   from :has(), so nothing in the markup has to be state-driven. */
+.zd-view-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #1A1205;
+  color: #FBF3D9;
+  font-size: 14px;
+  font-weight: 600;
+}
+.zd-view-bar svg { flex: none; color: #E3B93C; }
+.zd-view-bar-text { flex: 1; }
+.zd-view-bar-out {
+  flex: none;
+  border: 1.5px solid #E3B93C;
+  background: transparent;
+  color: #E3B93C;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 16px;
+  min-height: 36px;
+  border-radius: 999px;
+}
+body:has(.zd-view-bar) .zd-shell { height: calc(100dvh - 56px); margin-top: 56px; }
+
+/* The add-a-saver wizard: four short steps, with the read-back at the end. */
+.zd-wiz-step { margin-left: auto; font-size: 13px; font-weight: 600; color: #9A7410; }
+.zd-wiz-review { display: flex; flex-direction: column; gap: 2px; }
+.zd-wiz-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid #EEF1F4; font-size: 14px;
+}
+.zd-wiz-foot { display: flex; gap: 10px; }
+.zd-wiz-foot button { flex: 1; }

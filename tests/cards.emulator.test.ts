@@ -236,7 +236,11 @@ describe("taking a posting back", () => {
     expect((await card(opened.id)).daysPaid).toBe(0);
     // Declined, not reversed: the money never came, and the ledger must not call it a reversal.
     expect((await posting(made.reference))!.status).toBe("declined");
-    await expect(approve(made.id, OFFICE)).rejects.toThrow(/was declined/);
+    // And it is not a dead end. Nothing was unwound, so approving it later is the ordinary
+    // path back — the collector brought the money, or the decline was a mistake.
+    await approve(made.id, OFFICE);
+    expect((await posting(made.reference))!.status).toBe("approved");
+    expect((await card(opened.id)).daysPaid).toBe(2);
   });
 
   it("refuses to unwind a card that has already finished", async () => {

@@ -229,8 +229,15 @@ describe("the cash book", () => {
 describe("the effects table", () => {
   it("covers every kind, so a new one cannot be added without deciding what it does", () => {
     const kinds: EntryKind[] = ["collection", "collection_back", "commission", "commission_back",
-      "payout", "loan_out", "interest", "repayment", "remittance", "shortage", "expense"];
+      "payout", "loan_out", "interest", "repayment", "remittance", "shortage", "payback", "expense"];
     for (const kind of kinds) expect(make(kind, 100).amount).toBe(100);
+  });
+
+  it("makes a payback the exact mirror of the shortage it answers", () => {
+    const sums = totals([make("shortage", 1_400), make("payback", 1_400)]);
+    expect(sums.profit).toBe(0);
+    expect(sums.cashIn).toBe(1_400);
+    expect(sums.cashOut).toBe(1_400);
   });
 });
 
