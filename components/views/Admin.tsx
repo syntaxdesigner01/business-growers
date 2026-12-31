@@ -27,7 +27,7 @@ class Component extends DCLogic {
       payMonth: ZD.today().slice(0, 7), payroll: null, payBusy: false, payToast: '',
       addStaff: { staffId: '', amount: '' },
       cashBook: null, cashBookBusy: false, recon: null, reconBusy: false, reconSort: 'day',
-      am: null, cnt: null, pb: null, rmOpenCol: null, finKyc: null,
+      am: null, cnt: null, pb: null, wo: null, rmOpenCol: null, finKyc: null,
       stKyc: null, stKycBusy: false, stKycError: '',
       // The day a round is looked at, and the ledger's range. Read server-side, so each is a
       // real filter and not a label: see componentDidUpdate.
@@ -396,7 +396,8 @@ class Component extends DCLogic {
     // What each kind of money event is called on screen. Mirrors KIND_LABELS on the server.
     const FIN_LABELS = { collection: 'Collections', collection_back: 'Taken back', commission: 'Day kept',
       commission_back: 'Day given back', payout: 'Payouts', loan_out: 'Loans given', interest: 'Interest charged',
-      repayment: 'Repayments', remittance: 'Hand-ins', shortage: 'Short', expense: 'Expenses' };
+      repayment: 'Repayments', remittance: 'Hand-ins', shortage: 'Short', payback: 'Paid back',
+      write_off: 'Written off', expense: 'Expenses' };
     // Money in reads approved, money out reads pending-orange, a loss reads red, and the two
     // that move nothing read grey — so the direction is visible before you read the figure.
     const FIN_NOTE = 'The day the co-op keeps is earnings on money already in hand, and a hand-in is the same money moving from a pocket to the safe. Neither moves the balance \u2014 counting either as cash would count every naira twice.';
@@ -406,7 +407,9 @@ class Component extends DCLogic {
       ['bank_charges', 'Bank charges'], ['written_off', 'Written off'], ['other', 'Other']];
     const SPEND_LABELS = Object.fromEntries(SPEND_CATS);
     const STREAM_PILL = { collection: 'approved', repayment: 'approved', commission: 'approved',
+      payback: 'approved',
       collection_back: 'declined', shortage: 'declined', commission_back: 'declined',
+      write_off: 'declined',
       payout: 'pending', loan_out: 'pending', expense: 'pending',
       interest: 'dormant', remittance: 'dormant' };
 
@@ -1090,6 +1093,12 @@ class Component extends DCLogic {
       const openPayback = () => this.setState({ rowMenu: null, pb: {
         id: r.id, name: x.name, outstanding: outstanding || 0,
         amount: '', method: 'Cash', paidOn: ZD.today(), note: '' } });
+      const openWriteOff = () => this.setState({ rowMenu: null, wo: {
+        id: r.id, name: x.name, expected: x.got, counted: counted || 0,
+        paidBack: r.paid_back || 0, outstanding: outstanding || 0, note: '' } });
+      // Counted MORE than the round came to. Its own figure, not left to be worked out from a
+      // positive difference and a zero outstanding.
+      const over = r && r.over ? r.over : 0;
       // One id in state, never a flag per row: two rows can never both think they are open,
       // and nothing has to be reset when the list is rebuilt.
       const isOpen = s.rmOpenCol === x.id;
@@ -1107,9 +1116,14 @@ class Component extends DCLogic {
         // An uncounted round prints a dash, in a muted colour. Not a zero.
         counted: counted === null ? '\u2014' : ng(counted),
         countedFg: counted === null ? '#94A3B8' : '#1A1205',
-        outstanding: outstanding === null ? '\u2014' : (outstanding === 0 ? '\u20a60' : ng(outstanding)),
+        outstanding: outstanding === null ? '\u2014'
+          : over > 0 ? ng(over) + ' over'
+          : outstanding === 0 ? '\u20a60' : ng(outstanding),
         outRaw: outstanding,
-        outFg: outstanding === null ? '#94A3B8' : (outstanding > 0 ? '#B42318' : '#9A7410'),
+        // A surplus is not a shortfall and must not read like one.
+        outFg: outstanding === null ? '#94A3B8'
+          : over > 0 ? '#1F8A3B'
+          : outstanding > 0 ? '#B42318' : '#9A7410',
         sentAt: x.sentAt,
         method: x.method || 'Not yet',
         status: lab[0], sBg: lab[1], sFg: lab[2],
@@ -1126,7 +1140,13 @@ class Component extends DCLogic {
                     : ['Approved \u2014 a super admin can re-open it', {}, 'n', 'check', null])
                 : ['Edit cash in hand', {}, 'n', 'coin', openCount],
              outstanding !== null && outstanding > 0
-               ? ['Record payback', {}, 'g', 'coin', openPayback] : null]),
+               ? ['Record payback', {}, 'g', 'coin', openPayback] : null,
+             // Giving up on money owed. Graver than approving a round, so a super admin only.
+             outstanding !== null && outstanding > 0
+               ? (canReopen
+                   ? ['Write off the shortfall', {}, 'r', 'x', openWriteOff]
+                   : ['A super admin can write this off', {}, 'n', 'x', null])
+               : null]),
         undo: null };
     });
 
@@ -1492,6 +1512,10 @@ class Component extends DCLogic {
     const CN = s.cnt;
     const cnAmt = CN && CN.amount !== '' ? +CN.amount : null;
     const cnDiff = CN && cnAmt !== null ? cnAmt - CN.expected : null;
+    // ---- giving up on what a round still owes. The amount is read-only: the office is not
+    // choosing a figure here, it is giving up on a known one.
+    const WO = s.wo;
+
     const PB = s.pb;
     const pbAmt = PB && PB.amount !== '' ? +PB.amount : 0;
     const pbLeft = PB ? PB.outstanding - pbAmt : 0;
@@ -1582,6 +1606,28 @@ class Component extends DCLogic {
           status === 'approved'
             ? ng(cnAmt) + ' counted and ' + name + "'s round approved."
             : ng(cnAmt) + ' counted. ' + name + "'s round is disputed.");
+      },
+      // the write-off
+      woOpen: !!WO,
+      woName: WO ? WO.name : '',
+      woAmount: WO ? ng(WO.outstanding) : '',
+      woFacts: WO ? [
+        ['The round came to', ng(WO.expected)],
+        ['Counted in the office', ng(WO.counted)],
+        ['Brought back since', WO.paidBack > 0 ? ng(WO.paidBack) : '\u2014'],
+      ].map(([label, value]) => ({ label, value })) : [],
+      woNote: WO ? WO.note : '', onWoNote: (e) => this.setState({ wo: { ...s.wo, note: e.target.value } }),
+      woWarn: WO
+        ? 'Until now this has been money ' + WO.name.split(' ')[0] + ' owes. Writing it off makes it a loss, '
+          + 'and it comes off the profit for today. Only a re-count can undo it.'
+        : '',
+      woClose: () => this.setState({ wo: null }),
+      woSave: () => {
+        if (!WO) return;
+        const { id, name, outstanding } = WO;
+        this.setState({ wo: null });
+        this.act('rm' + id, () => ZD.post('/api/remittances/' + id + '/write-off', { note: WO.note }),
+          ng(outstanding) + " written off against " + name + '. It is a loss now, not a debt.');
       },
       // the payback
       pbOpen: !!PB, pbName: PB ? PB.name : '', pbOutstanding: PB ? ng(PB.outstanding) : '',
@@ -2108,6 +2154,14 @@ class Component extends DCLogic {
           { k: 'Loans still owed to us', v: ng(fin.d.loansOutstanding), s: 'principal and interest together', dir: 'flat' },
           { k: 'Collector float', v: ng(fin.d.collectorFloat), s: 'in pockets, not yet handed in', dir: 'flat' },
           { k: 'Office cash', v: ng(fin.d.officeCash), s: 'safe and bank', dir: 'flat', neg: fin.d.officeCash < 0 },
+          // Money that is nowhere: counted short and not yet brought back. It is owed, not lost,
+          // which is why it has a line of its own rather than disappearing into profit.
+          { k: 'Owed by collectors', v: ng(fin.d.owedByCollectors ? fin.d.owedByCollectors.amount : 0),
+            s: !fin.d.owedByCollectors || fin.d.owedByCollectors.count === 0
+              ? 'every round settled'
+              : fin.d.owedByCollectors.count + (fin.d.owedByCollectors.count === 1 ? ' round short' : ' rounds short')
+                + ', oldest ' + fin.d.owedByCollectors.oldestDays + ' days',
+            dir: 'flat', neg: !!fin.d.owedByCollectors && fin.d.owedByCollectors.amount > 0 },
         ] },
         { title: 'What actually moved', note: 'Only money that changed hands. The day kept and a hand-in move none.', figs: [
           { k: 'Cash in', v: ng(fin.d.cashIn), ...against(fin.d.cashIn, fin.d.before.cashIn) },
@@ -3208,6 +3262,26 @@ export default createView(Component, (v) => (
 <button className="zd-h250eedc" type="button" onClick={E(v.cntSave('approved'))}>{"Approve round"}</button></>) : null}
 {" "}
 {T(v.cntNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Type what you counted"}</button></>) : null}</span></div></div></div></>) : null}
+{" "}
+{T(v.woOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="woTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="woTitle" className="zd-serif zd-h7180e3c">{"Write off the shortfall"}</span>
+<span className="zd-he85b53a">{"Give up on what this round still owes."}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.woClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573"><div className="zd-on-file"><span className="zd-on-file-title">{`${S(v.woName)}`}</span>
+{L(v.woFacts).map((_f, $index) => (<Fragment key={$index}><div className="zd-kyc-row"><span className="zd-label-sm">{`${S(_f?.label)}`}</span>
+<span className="zd-fw-600">{`${S(_f?.value)}`}</span></div></Fragment>))}</div>
+<div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Being written off"}</span>
+<span className="zd-h33e938d">{`${S(v.woAmount)}`}</span></div></div>
+<span className="zd-days-bad">{`${S(v.woWarn)}`}</span>
+<label className="zd-hd25955b">{"Why (optional)"}
+<input className="zd-h064139a" type="text" value={V(v.woNote)} onChange={E(v.onWoNote)} placeholder="e.g. Three weeks, nothing back" /></label></div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{"Nothing is being decided about the figure \u2014 only about whether to keep chasing it."}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h9988270" type="button" onClick={E(v.woClose)}>{"Cancel"}</button>
+{" "}
+<button className="zd-hbb4fefb" type="button" onClick={E(v.woSave)}>{`Write off ${S(v.woAmount)}`}</button></span></div></div></div></>) : null}
 {" "}
 {T(v.pbOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="pbTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></span>
 {" "}

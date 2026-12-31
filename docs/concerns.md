@@ -20,6 +20,24 @@ its own small queue holding a handle rather than the bytes.
 
 ---
 
+## Writing a shortfall off is undone only by re-counting the round
+
+**Now:** `writeOff()` turns what a collector still owes into a loss. Money cannot then be recorded
+against that round — `recordPayback` refuses and names the way round, which is for a super admin
+to re-count it. Re-counting clears the write-off and the audit row says `write_off_undone`.
+
+**Why:** a payback accepted after a write-off would have to un-book a `write_off` entry on a day
+that has already closed, and the cash book works each day back from `officeCash()`. Re-counting
+already carries that cost deliberately — it is super-admin only, explicitly audited, and exists
+precisely to correct a mistake — so there is one way back rather than two, and it is the one a
+person has to choose on purpose.
+
+**What would close it:** if collectors routinely pay back after a write-off, the honest answer is
+a separate "recovered" entry kind booked as income on the day it arrives, leaving the original
+loss where it stands. Not built, because nothing yet suggests it happens.
+
+---
+
 ## A stale offline queue is refused, not guessed at
 
 **Now:** a collector's phone that still holds `{account_id, amount}` entries from the old build
