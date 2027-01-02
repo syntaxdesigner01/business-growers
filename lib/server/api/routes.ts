@@ -19,6 +19,8 @@ import * as dashboard from "../repositories/dashboard";
 import * as money from "../repositories/money";
 import * as postingReads from "../repositories/postings";
 import * as staffReads from "../repositories/staff";
+import { historyPeople, listHistory } from "../repositories/history";
+import { HISTORY_KINDS, readCursor } from "../history";
 import * as cards from "../services/cards";
 import * as customers from "../services/customers";
 import * as loans from "../services/loans";
@@ -129,7 +131,25 @@ const routes = [
   // only happens when the answer changes. Aggregates only; see dashboard.pulse().
   get("/pulse", admin(() => dashboard.pulse())),
   get("/badges", admin(() => dashboard.badges(new Store()))),
-  get("/audit", admin(({ input }) => dashboard.listAudit(new Store(), input.queryInt("limit") ?? 100))),
+  // What everyone did, in plain words. Super admin only, and so is the raw log under it: a
+  // section hidden from an admin must not be readable by asking for it directly.
+  get("/history", superAdmin(async ({ input }) => {
+    const store = new Store();
+    const day = input.query("day");
+    const kind = HISTORY_KINDS.find((name) => name === input.query("kind")) ?? null;
+    return {
+      ...(await listHistory(store, {
+        after: readCursor(input.query("after")),
+        day: day && isDate(day) ? day : null,
+        kind,
+        staffId: input.queryInt("staff"),
+        search: input.query("q"),
+      })),
+      people: await historyPeople(store),
+      kinds: HISTORY_KINDS,
+    };
+  })),
+  get("/audit", superAdmin(({ input }) => dashboard.listAudit(new Store(), input.queryInt("limit") ?? 100))),
 
   // ---------- savers ----------
   get("/customers", signedIn(async ({ input, actor }) => {
