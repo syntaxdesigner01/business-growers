@@ -35,6 +35,8 @@ class Component extends DCLogic {
       // The day a round is looked at, and the ledger's range. Read server-side, so each is a
       // real filter and not a label: see componentDidUpdate.
       rmDate: ZD.today(), day: null, dayBusy: false,
+      // The days before it, newest first, so a round stays on the page after midnight.
+      rmPast: null, rmPastBusy: false, rmPastError: '',
       lgFrom: '', lgTo: '', lgRange: null, lgBusy: false,
       freshAt: null,
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
@@ -336,9 +338,36 @@ class Component extends DCLogic {
   loadDay() {
     const date = this.state.rmDate;
     this.setState({ dayBusy: true });
+    this.loadPastDays();
     return ZD.get('/api/remittances/day', { date })
       .then((day) => this.setState({ day, dayBusy: false }))
       .catch((e) => this.setState({ dayBusy: false, apiError: e.message }));
+  }
+
+  /**
+   * The days before the one on screen. `older` adds the next page to the end; otherwise what is
+   * already shown is read again, so a count or an approval on an old day shows at once.
+   */
+  loadPastDays(older) {
+    const date = this.state.rmDate;
+    const had = this.state.rmPast && this.state.rmPast.from === date ? this.state.rmPast : null;
+    const shown = had ? had.days : [];
+    if (older && (!had || this.state.rmPastBusy)) return Promise.resolve();
+    const before = older && shown.length ? shown[shown.length - 1].date : date;
+    const days = older ? 7 : Math.max(7, Math.min(shown.length, 31));
+    // Only the latest request may land: a slow answer for another date must not replace this one.
+    const ask = (this.pastAsk = (this.pastAsk || 0) + 1);
+    this.setState({ rmPastBusy: true, rmPastError: '' });
+    return ZD.get('/api/remittances/history', { before, days })
+      .then((r) => {
+        if (ask !== this.pastAsk) return;
+        const last = r.days.length ? r.days[r.days.length - 1].date : null;
+        const kept = older || !r.more ? [] : shown.filter((d) => d.date < last);
+        this.setState({ rmPastBusy: false, rmPast: { from: date,
+          days: older ? shown.concat(r.days) : r.days.concat(kept),
+          more: kept.length ? had.more : r.more } });
+      })
+      .catch((e) => { if (ask === this.pastAsk) this.setState({ rmPastBusy: false, rmPastError: e.message }); });
   }
 
   /** The ledger for a range of days, when one is asked for. */
@@ -442,7 +471,8 @@ class Component extends DCLogic {
     if (this.state.busy) return;
     this.setState({ busy: key, apiError: '', rowMenu: null });
     call()
-      .then(() => this.reload())
+      // The remittance days are their own read, so an act on one has to refresh them too.
+      .then(() => (this.state.sub === 'remittance' ? Promise.all([this.loadDay(), this.reload()]) : this.reload()))
       .then(() => this.setState({ busy: '', toast: done || '' }))
       .catch((e) => this.setState({ busy: '', apiError: e.message }));
   }
@@ -1159,21 +1189,22 @@ class Component extends DCLogic {
     // today — which is why the Day control used to be unable to show anything else.
     const today = ZD.today();
     const onDay = s.day && s.day.date === s.rmDate ? s.day : null;
-    const dayRems = onDay ? onDay.remittances : (s.api.remittances || []).filter((r) => r.round_date === today);
-    const dayCols = onDay ? onDay.collectors : (s.api.collectors || []);
-    // The payments the day's totals are made of. Declined and reversed are kept — the office
-    // needs to see them — but they are not in the total, which `stands` already decides.
-    const dayPostings = onDay ? (onDay.postings || []) : [];
-    const remByCollector = {};
-    dayRems.forEach((r) => { if (!remByCollector[r.collector_id]) remByCollector[r.collector_id] = r; });
-    const submittedAt = (onDay && onDay.submissions) || {};
-    const rmBase = dayCols.map((c) => {
-      const r = remByCollector[c.id] || null;
-      return { id: c.id, name: c.name, market: c.market || '', got: c.collected,
-        handed: r ? r.handed_in : 0, method: r ? (r.method === 'transfer' ? 'Bank transfer' : 'Cash at office') : '',
-        sentAt: submittedAt[c.id] ? ZD.date(submittedAt[c.id]) : '',
-        rem: r };
-    });
+    const shownDay = onDay || { date: s.rmDate, postings: [], submissions: {},
+      remittances: s.rmDate === today ? (s.api.remittances || []).filter((r) => r.round_date === today) : [],
+      collectors: s.rmDate === today ? (s.api.collectors || []) : [] };
+    const rmBaseOf = (day) => {
+      const remByCollector = {};
+      day.remittances.forEach((r) => { if (!remByCollector[r.collector_id]) remByCollector[r.collector_id] = r; });
+      const submittedAt = day.submissions || {};
+      return day.collectors.map((c) => {
+        const r = remByCollector[c.id] || null;
+        return { id: c.id, name: c.name, market: c.market || '', got: c.collected,
+          handed: r ? r.handed_in : 0, method: r ? (r.method === 'transfer' ? 'Bank transfer' : 'Cash at office') : '',
+          sentAt: submittedAt[c.id] ? ZD.date(submittedAt[c.id]) : '',
+          rem: r };
+      });
+    };
+    const rmBase = rmBaseOf(shownDay);
     // The pill reads the stored status and nothing else. It used to fall back to
     // `diff < 0 ? 'Short' : 'Amounts match'` for a round still pending — printing a verdict
     // nobody in the office had reached, off two numbers the system already held.
@@ -1211,7 +1242,7 @@ class Component extends DCLogic {
           p.flag(noteText);
         } };
     };
-    const rmRows = rmBase.map((x) => {
+    const rmRowsOf = (day, base) => base.map((x) => {
       const r = x.rem;
       // Null until a person has counted. Everything derived from it is null too.
       const counted = r && r.counted !== null && r.counted !== undefined ? r.counted : null;
@@ -1234,14 +1265,18 @@ class Component extends DCLogic {
       const over = r && r.over ? r.over : 0;
       // One id in state, never a flag per row: two rows can never both think they are open,
       // and nothing has to be reset when the list is rebuilt.
-      const isOpen = s.rmOpenCol === x.id;
-      const mine = dayPostings.filter((q) => q.collector_id === x.id);
+      // The day is part of it, since the same collector is on many days at once.
+      const rowId = day.date + '-' + x.id;
+      const isOpen = s.rmOpenCol === rowId;
+      // The payments the day's totals are made of. Declined and reversed are kept — the office
+      // needs to see them — but they are not in the total, which `stands` already decides.
+      const mine = (day.postings || []).filter((q) => q.collector_id === x.id);
       return { ini: ZD.initials(x.name), name: x.name, market: x.market, got: ng(x.got),
         gotRaw: x.got, countedRaw: counted,
         expandOpen: isOpen, expandShut: !isOpen,
         expandLabel: (isOpen ? 'Hide' : 'Show') + " what " + x.name.split(' ')[0] + ' took',
         expandIcon: isOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6',
-        toggleRow: () => this.setState({ rmOpenCol: isOpen ? null : x.id, rowMenu: null }),
+        toggleRow: () => this.setState({ rmOpenCol: isOpen ? null : rowId, rowMenu: null }),
         payments: mine.map(row).map(rmPayMenuFor),
         // A collector who did nothing is shown saying so, rather than quietly left out.
         noneToday: mine.length === 0,
@@ -1263,7 +1298,7 @@ class Component extends DCLogic {
         open: !!r && counted === null, closed: !r || counted !== null,
         canCount: !!r && (!approved || canReopen), countLabel: counted === null ? 'Count cash in hand' : (approved ? 'Re-open and re-count' : 'Edit cash in hand'),
         count: openCount,
-        ...rowMenu('rm' + x.id, x.name + ' remittance', !r
+        ...rowMenu('rm' + rowId, x.name + ' remittance', !r
           ? [['Waiting for the collector to hand in', {}, 'n', 'check', null]]
           : [counted === null
               ? ['Count cash in hand', {}, 'g', 'coin', openCount]
@@ -1282,6 +1317,29 @@ class Component extends DCLogic {
                : null]),
         undo: null };
     });
+    const rmRows = rmRowsOf(shownDay, rmBase);
+    // The day on screen first, then every day before it, each under its own date.
+    const rmPast = s.rmPast && s.rmPast.from === s.rmDate ? s.rmPast : null;
+    const rmPastDays = rmPast ? rmPast.days : [];
+    const yesterday = (() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - 1);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+    const rmDays = [[shownDay, rmRows]].concat(rmPastDays.map((day) => [day, rmRowsOf(day, rmBaseOf(day))]))
+      .map(([day, all], i) => {
+        const rows = all.filter((r) => s.rmCol === 'all' || r.name === s.rmCol);
+        const n = rows.reduce((a, r) => a + r.payments.length, 0);
+        return { date: day.date, first: i === 0, rows,
+          label: new Date(day.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+          note: (day.date === today ? 'Today \u00b7 ' : day.date === yesterday ? 'Yesterday \u00b7 ' : '') + n + (n === 1 ? ' payment' : ' payments'),
+          // What was collected, what the office has actually counted, what is still owed, and
+          // how many collectors nobody has got to yet.
+          collected: ng(rows.reduce((a, r) => a + r.gotRaw, 0)),
+          counted: ng(rows.reduce((a, r) => a + (r.countedRaw ?? 0), 0)),
+          gap: ng(rows.reduce((a, r) => a + (r.outRaw ?? 0), 0)),
+          waiting: String(rows.filter((r) => r.open).length) };
+      })
+      // The chosen day always shows, even empty; an older one only if it has the collector asked for.
+      .filter((day) => day.first || day.rows.length > 0);
+    const rmNames = [...new Set([shownDay].concat(rmPastDays).flatMap((day) => day.collectors.map((c) => c.name)))];
 
     const mkWave = (vals) => { const g = ZD.charts.series(vals); const mn = g.min * 0.85, mx = g.max * 1.05 || 1; const span = (mx - mn) || 1; const pts = g.d.map((v, i) => [(i / g.span) * 600, 140 - ((v - mn) / span) * 125]);
       const line = pts.map((q, i) => { if (!i) return 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); const pv = pts[i - 1]; const m = ((pv[0] + q[0]) / 2).toFixed(1); return 'C' + m + ' ' + pv[1].toFixed(1) + ' ' + m + ' ' + q[1].toFixed(1) + ' ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join(' ');
@@ -1310,7 +1368,10 @@ class Component extends DCLogic {
     const rmTrend = Math.round(((avgOf(rmVals.slice(-5)) - avgOf(rmVals.slice(0, 5))) / avgOf(rmVals.slice(0, 5))) * 100);
     const kfmt = (v) => (v >= 1000000 ? '₦' + (v / 1000000).toFixed(2) + 'm' : '₦' + Math.round(v / 1000) + 'k');
     const rmWave = mkWave(rmVals);
-    const rmChart = { ...rmWave, mk: markify('remit-' + s.rmCol, rmWave.pctPts, dayLabels, rmVals, (v) => ng(v) + ' collected'), title: rmSel ? rmSel[0] + '’s collections' : 'All collectors’ collections',
+    const rmTickAt = [...new Set([0, 1, 2, 3, 4, 5].map((i) => Math.round((i * (dayLabels.length - 1)) / 5)))].filter((i) => i >= 0);
+    const rmChart = { ...rmWave, ticks: rmTickAt.map((i) => ({ t: dayLabels[i] })),
+      span: postingDays.length ? 'Total collected per day, ' + ZD.date(postingDays[0]) + ' to ' + ZD.date(postingDays[postingDays.length - 1]) : 'Nothing collected yet',
+      mk: markify('remit-' + s.rmCol, rmWave.pctPts, dayLabels, rmVals, (v) => ng(v) + ' collected'), title: rmSel ? rmSel[0] + '’s collections' : 'All collectors’ collections',
       trend: (rmTrend >= 0 ? '↗ Up ' : '↘ Down ') + Math.abs(rmTrend) + '% over this period', trendBg: rmTrend >= 0 ? '#FBF3D9' : '#FDECEA', trendFg: rmTrend >= 0 ? '#9A7410' : '#B42318',
       aria: (rmSel ? rmSel[0] : 'All collectors') + ' collections per day, ' + (rmTrend >= 0 ? 'up ' : 'down ') + Math.abs(rmTrend) + ' percent',
       stats: [[kfmt(rmVals.reduce((a, v) => a + v, 0)), 'collected in this period', '#9A7410'], [kfmt(avgOf(rmVals)), 'average per day'], [kfmt(Math.max(...rmVals)), 'best day']].map(([v, l, fg]) => ({ v, l, fg: fg || '#1A1205' })) };
@@ -2016,19 +2077,19 @@ class Component extends DCLogic {
       lnIsReq: s.lnTab === 'req', lnIsActive: s.lnTab === 'active', lnIsRepaid: s.lnTab === 'repaid', lnReqs, lnActive, lnRepaid,
       lnOwed: ng(lnActive.reduce((a, l) => a + l.owedRaw, 0)), lnMissed: String(lnActive.reduce((a, l) => a + l.missedN, 0)),
       // transactions: remittance
-      rmShown: rmRows.filter((r) => s.rmCol === 'all' || r.name === s.rmCol), rmChart, rmCol: s.rmCol, rmCols: [{ v: 'all', label: 'All collectors (' + rmBase.length + ')' }].concat(rmBase.map((r) => ({ v: r.name, label: r.name }))), rmPickCol: (e) => this.setState({ rmCol: e.target.value, rowMenu: null }),
+      rmDays, rmChart, rmCol: s.rmCol, rmCols: [{ v: 'all', label: 'All collectors (' + rmNames.length + ')' }].concat(rmNames.map((name) => ({ v: name, label: name }))), rmPickCol: (e) => this.setState({ rmCol: e.target.value, rowMenu: null }),
       wFoot: 'Showing ' + wList.length + ' of ' + wList.length + ' requests', lnFoot: 'Showing ' + lnReqs.length + ' of ' + lnReqs.length + ' requests',
       // the Day control, bound to a real refetch
       rmDate: s.rmDate,
       onRmDate: (e) => this.setState({ rmDate: e.target.value || ZD.today(), rowMenu: null, rmOpenCol: null }),
-      rmIsToday: s.rmDate === today, rmDayLabel: s.rmDate === today ? 'Today' : ZD.date(s.rmDate),
-      rmBusy: !!s.dayBusy,
-      // Tiles: what was collected, what the office has actually counted, what is still owed,
-      // and how many collectors nobody has got to yet.
-      rmRows, rmCollected: ng(rmBase.reduce((a, r) => a + r.got, 0)),
-      rmCounted: ng(rmRows.reduce((a, r) => a + (r.countedRaw ?? 0), 0)),
-      rmGap: ng(rmRows.reduce((a, r) => a + (r.outstanding === '\u2014' ? 0 : (r.outRaw ?? 0)), 0)),
-      rmOpen: String(rmRows.filter((r) => r.open).length),
+      rmIsToday: s.rmDate === today, rmNotToday: s.rmDate !== today,
+      rmBackToToday: () => this.setState({ rmDate: ZD.today(), rowMenu: null, rmOpenCol: null }),
+      rmCanOlder: !!(rmPast && rmPast.more), rmPastBusy: !!s.rmPastBusy,
+      rmOlderLabel: s.rmPastBusy ? 'Loading\u2026' : 'Show older days',
+      rmOlder: () => this.loadPastDays(true),
+      rmNoOlder: !!(rmPast && !rmPast.more && !s.rmPastBusy && !s.rmPastError),
+      rmPastFailed: !!s.rmPastError, rmPastError: 'Could not load earlier days. ' + s.rmPastError,
+      rmPastRetry: () => this.loadPastDays(),
       // users: staff
       staffTabs: [['all', 'All'], ['col', 'Collectors'], ['admin', 'Admins'], ['leave', 'On leave'], ['susp', 'Suspended']].map(([k, label]) => ({ label, count: String(staffAll.filter(staffF[k]).length), on: s.staffTab === k, off: s.staffTab !== k, pick: () => this.setState({ staffTab: k, staffSel: null }) })),
       staffList: staffAll.filter(staffF[s.staffTab]), staffOnDuty: String(staffAll.filter((x) => !x.leave).length), staffLeave: String(staffAll.filter((x) => x.leave).length),
@@ -4381,11 +4442,12 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.v?.remittance) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Transactions"}</span>
 <h1 className="zd-hc2d679a">{"Marketer remittance"}</h1>
-<span className="zd-ha5e900e">{"What each collector collected today versus what they handed in"}</span></div>
-<label className="zd-h0c1bd22">{"Day"}
-<input className="zd-h23e40ee" type="date" value={V(v.rmDate)} onChange={E(v.onRmDate)} /></label></div>
+<span className="zd-ha5e900e">{"What each collector collected and what they handed in, day by day"}</span></div>
+<div className="zd-rm-goto"><label className="zd-h0c1bd22">{"Go to a date"}
+<input className="zd-h23e40ee" type="date" value={V(v.rmDate)} onChange={E(v.onRmDate)} /></label>
+{T(v.rmNotToday) ? (<><button className="zd-h9988270" type="button" onClick={E(v.rmBackToToday)}>{"Back to today"}</button></>) : null}</div></div>
 <div className="zd-hc0417a7"><div className="zd-h8cfa1bd"><span className="zd-h80ebd54"><span className="zd-he4c3d41">{`${S(v.rmChart?.title)}`}</span>
-<span className="zd-hbe2acbf">{"Total collected per working day, October"}</span></span>
+<span className="zd-hbe2acbf">{`${S(v.rmChart?.span)}`}</span></span>
 {" "}
 <span className="zd-h9e8b945"><span style={css(`font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: ${S(v.rmChart?.trendBg)}; color: ${S(v.rmChart?.trendFg)}`)}>{`${S(v.rmChart?.trend)}`}</span>
 {" "}
@@ -4403,20 +4465,17 @@ export default createView(Component, (v) => (
 <span aria-hidden="true" style={css(`position: absolute; left: ${S(v.rmChart?.mk?.mx)}; top: ${S(v.rmChart?.mk?.my)}; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #FFFFFF; border: 3.5px solid #9A7410; box-sizing: border-box; box-shadow: 0 2px 6px rgba(26,18,5,0.35); pointer-events: none`)}></span>
 <span role="status" style={css(`position: absolute; left: ${S(v.rmChart?.mk?.tipL)}; top: ${S(v.rmChart?.mk?.tipT)}; transform: translate(-50%, -100%); margin-top: -14px; background: #1A1205; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 9px; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 18px -8px rgba(13,13,13,0.5); z-index: 5`)}><span className="zd-he592cb0">{`${S(v.rmChart?.mk?.tipLabel)}`}</span>
 {`${S(v.rmChart?.mk?.tipVal)}`}</span></>) : null}</div>
-<div className="zd-hbb6d887" aria-hidden="true"><span>{"1 Oct"}</span>
-<span>{"6 Oct"}</span>
-<span>{"11 Oct"}</span>
-<span>{"16 Oct"}</span>
-<span>{"21 Oct"}</span>
-<span>{"29 Oct"}</span></div></div></div></div>
+<div className="zd-hbb6d887" aria-hidden="true">{L(v.rmChart?.ticks).map((_tk, $index) => (<Fragment key={$index}><span>{`${S(_tk?.t)}`}</span></Fragment>))}</div></div></div></div>
+{L(v.rmDays).map((_day) => (<section className="zd-rm-day" key={_day.date} aria-label={A(_day?.label)}><div className="zd-rm-day-head"><h2 className="zd-rm-day-date">{`${S(_day?.label)}`}</h2>
+<span className="zd-label-sm">{`${S(_day?.note)}`}</span></div>
 <div className="zd-h6c8f9e4"><div className="zd-h3717111"><span className="zd-hab9f819">{"Collected"}</span>
-<span className="zd-h8ce5991">{`${S(v.rmCollected)}`}</span></div>
+<span className="zd-h8ce5991">{`${S(_day?.collected)}`}</span></div>
 <div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Cash counted"}</span>
-<span className="zd-h8ce5991">{`${S(v.rmCounted)}`}</span></div>
+<span className="zd-h8ce5991">{`${S(_day?.counted)}`}</span></div>
 <div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Still outstanding"}</span>
-<span className="zd-h33e938d">{`${S(v.rmGap)}`}</span></div>
+<span className="zd-h33e938d">{`${S(_day?.gap)}`}</span></div>
 <div className="zd-hd9cbe0b"><span className="zd-hab9f819">{"Waiting on you"}</span>
-<span className="zd-h8ce5991">{`${S(v.rmOpen)} collectors`}</span></div></div>
+<span className="zd-h8ce5991">{`${S(_day?.waiting)} collectors`}</span></div></div>
 <div className="zd-h1cb0073"><table className="zd-table"><thead><tr className="zd-h9afc002"><th className="zd-th">{"COLLECTOR"}</th>
 <th className="zd-th-right">{"COLLECTED"}</th>
 <th className="zd-th-right">{"CASH IN HAND"}</th>
@@ -4424,7 +4483,7 @@ export default createView(Component, (v) => (
 <th className="zd-th">{"HOW"}</th>
 <th className="zd-th">{"CHECK"}</th>
 <th className="zd-h42cc44c"><span className="zd-sr-only">{"Actions"}</span></th></tr></thead>
-<tbody>{L(v.rmShown).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="COLLECTOR"><button type="button" onClick={E(_r?.toggleRow)} aria-expanded={A(_r?.expandOpen ? 'true' : 'false')} aria-label={A(_r?.expandLabel)} className="zd-rm-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_r?.expandIcon)}></path></svg><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
+<tbody>{L(_day?.rows).map((_r, $index) => (<Fragment key={$index}><tr><td className="zd-td" data-l="COLLECTOR"><button type="button" onClick={E(_r?.toggleRow)} aria-expanded={A(_r?.expandOpen ? 'true' : 'false')} aria-label={A(_r?.expandLabel)} className="zd-rm-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={A(_r?.expandIcon)}></path></svg><span className="zd-h655aac2">{`${S(_r?.ini)}`}</span>
 <span className="zd-col"><span className="zd-fw-600">{`${S(_r?.name)}`}</span>
 <span className="zd-label-sm">{`${S(_r?.market)}`}</span></span></button></td>
 <td className="zd-hb5400c2" data-l="COLLECTED">{`${S(_r?.got)}`}</td>
@@ -4458,7 +4517,11 @@ export default createView(Component, (v) => (
 <div className="zd-rm-note-acts"><button className="zd-rm-btn-ghost" type="button" onClick={E(_p?.rmCancelFlag)}>{"Cancel"}</button>
 <button className="zd-rm-btn-flag" type="button" disabled={B(!_p?.rmFlagReady)} onClick={E(_p?.rmSaveFlag)}>{"Flag transaction"}</button></div></div></>) : null}
 </div></>) : null}</span></div></div></Fragment>))}</div>
-<span className="zd-rm-none">{`${S(_r?.paymentCount)} \u00b7 declined and reversed are shown but do not count towards the total. Flagging one leaves its status untouched \u2014 it only adds the note.`}</span></>) : null}</td></tr></>) : null}</Fragment>))}</tbody></table></div></div></>) : null}
+<span className="zd-rm-none">{`${S(_r?.paymentCount)} \u00b7 declined and reversed are shown but do not count towards the total. Flagging one leaves its status untouched \u2014 it only adds the note.`}</span></>) : null}</td></tr></>) : null}</Fragment>))}</tbody></table></div></section>))}
+{T(v.rmPastFailed) ? (<><div className="zd-rm-more" role="alert"><span>{`${S(v.rmPastError)}`}</span>
+<button className="zd-h9988270" type="button" onClick={E(v.rmPastRetry)}>{"Try again"}</button></div></>) : null}
+{T(v.rmCanOlder) ? (<><div className="zd-rm-more"><button className="zd-h9988270" type="button" disabled={B(v.rmPastBusy)} onClick={E(v.rmOlder)}>{`${S(v.rmOlderLabel)}`}</button></div></>) : null}
+{T(v.rmNoOlder) ? (<><div className="zd-rm-more"><span className="zd-label-sm">{"That is every day on record."}</span></div></>) : null}</div></>) : null}
 {T(v.cntOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="cntTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"></path></svg></span>
 {" "}
 <span className="zd-h460c9bc"><span id="cntTitle" className="zd-serif zd-h7180e3c">{`${S(v.cntTitle)}`}</span>

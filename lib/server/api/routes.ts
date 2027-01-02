@@ -13,6 +13,7 @@ import * as salaries from "../services/salaries";
 import { MAX_RANGE_DAYS, presets, readRange } from "../finance/range";
 import { csvFilename, entriesCsv } from "../finance/csv";
 import * as cardReads from "../repositories/cards";
+import { activeDays } from "../repositories/days";
 import * as customerReads from "../repositories/customers";
 import * as dashboard from "../repositories/dashboard";
 import * as money from "../repositories/money";
@@ -72,6 +73,20 @@ const photoLink = (kind: PhotoKind, id: number) => `/api/photos/${kind}/${id}`;
 function shapeKyc(kind: PhotoKind, id: number, record: Record<string, unknown> | undefined) {
   if (!record) return null;
   return { ...record, photo_path: record.photo_path ? photoLink(kind, id) : null };
+}
+
+/** One day of rounds: who collected what, what they handed in, and the payments behind it. */
+async function remittanceDay(store: Store, date: string) {
+  return {
+    date,
+    collectors: await staffReads.collectorPerformance(store, date),
+    submissions: await money.submissionsOn(store, date),
+    remittances: await money.listRemittances(store, null, null, date),
+    // What the day's total is actually made of, so a figure that looks wrong can be opened
+    // rather than chased on another screen. Declined and reversed come too: the office needs
+    // to see them even though they do not count.
+    postings: await postingReads.listPostings(store, { date, limit: 500 }),
+  };
 }
 
 /** The optional first card on the add-saver form, sent nested or flat. */
@@ -489,16 +504,27 @@ const routes = [
   get("/remittances/day", admin(async ({ input }) => {
     const asked = input.query("date");
     const date = asked && isDate(asked) ? asked : today();
+    return remittanceDay(new Store(), date);
+  })),
+  // The days before one, newest first, in the same shape as the day itself. Without this the
+  // page held a single day, so yesterday's rounds looked wiped every midnight.
+  get("/remittances/history", admin(async ({ input }) => {
+    const asked = input.query("before");
+    const before = asked && isDate(asked) ? asked : today();
+    const count = Math.max(1, Math.min(input.queryInt("days") ?? 7, 31));
     const store = new Store();
+    const rounds = (await store.remittances()).map((r) => r.roundDate);
+    const { days, more } = await activeDays(before, count, rounds, postingReads.postingDayBefore);
+    const shaped = await Promise.all(days.map((date) => remittanceDay(store, date)));
     return {
-      date,
-      collectors: await staffReads.collectorPerformance(store, date),
-      submissions: await money.submissionsOn(store, date),
-      remittances: await money.listRemittances(store, null, null, date),
-      // What the day's total is actually made of, so a figure that looks wrong can be opened
-      // rather than chased on another screen. Declined and reversed come too: the office needs
-      // to see them even though they do not count.
-      postings: await postingReads.listPostings(store, { date, limit: 500 }),
+      before,
+      more,
+      // Only who was on the day. Today lists everyone, to show who is still out; an old day
+      // padded with people who did nothing is only harder to read.
+      days: shaped.map((day) => {
+        const on = new Set([...day.postings.map((p) => p.collector_id), ...day.remittances.map((r) => r.collector_id)]);
+        return { ...day, collectors: day.collectors.filter((c) => on.has(c.id)) };
+      }),
     };
   })),
   get("/remittances", signedIn(async ({ input, actor }) => {
