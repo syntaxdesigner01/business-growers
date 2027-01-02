@@ -5,6 +5,8 @@
 import { Fragment } from "react";
 import { A, B, C, DCLogic, E, L, NOOP, R, S, T, V, createView, css } from "@/lib/client/dc";
 import { ZD } from "@/lib/client/zd-api";
+import { NameFields } from "../NameFields";
+import { joinName, nameBody, nameComplete, partsOf } from "@/lib/names";
 import "@/lib/client/zd-charts";
 
 class Component extends DCLogic {
@@ -769,7 +771,7 @@ class Component extends DCLogic {
           this.setState({ rowMenu: null, finKyc: null, finish: {
             id: c.id, name: c.name, sentBy: c.collector || null, market: c.market || '',
             capturedBy: c.captured_by || null,
-          full_name: c.name, phone: c.phone || '', email: c.email || '',
+          parts: partsOf(c), was: partsOf(c), phone: c.phone || '', email: c.email || '',
           code: c.code,
             stall: c.stall || '', trade: c.trade || '', daily: '' } });
           // The identity fields are not on the bulk list — a BVN has no business travelling to
@@ -900,7 +902,7 @@ class Component extends DCLogic {
       const posts = lAll.filter((r) => r.col === x.name).slice(0, 4);
       const stat = susp ? ['Suspended', '#FFF4E5', '#C2410C'] : leave ? ['On leave', '#EEF1F4', '#475569'] : ['Active', '#FBF3D9', '#9A7410'];
       const setStatus = (status, note) => () => this.act('staff' + x.id, () => ZD.post('/api/staff/' + x.id + '/status', { status: status }), note);
-      return { i, id: x.id, key: x.name, ini: ZD.initials(x.name), name: x.name, role, markets: x.market || 'All markets',
+      return { i, id: x.id, key: x.name, ini: ZD.initials(x.name), name: x.name, first_name: x.first_name, middle_name: x.middle_name, surname: x.surname, role, markets: x.market || 'All markets',
         phone: x.phone, email: x.email, code: x.code, since: ZD.date(x.since), lastLogin: x.last_login, isCol, leave, susp, deleted: false,
         status: stat[0], sBg: stat[1], sFg: stat[2],
         rBg: (roleCol[role] || roleCol.Admin)[0], rFg: (roleCol[role] || roleCol.Admin)[1],
@@ -925,16 +927,19 @@ class Component extends DCLogic {
     });
     const staffF = { all: () => true, col: (x) => x.isCol, admin: (x) => !x.isCol, leave: (x) => x.leave, susp: (x) => x.susp };
     const stSel = s.staffSel == null ? null : (staffAll.find((x) => x.i === s.staffSel) || null);
-    const stDraft = s.stDraft || (stSel ? { name: stSel.name, phone: stSel.phone, role: stSel.role, markets: stSel.markets } : { name: '', phone: '', role: 'Collector', markets: '' });
+    const stDraft = s.stDraft || (stSel ? { nm: partsOf(stSel), phone: stSel.phone, role: stSel.role, markets: stSel.markets } : { nm: {}, phone: '', role: 'Collector', markets: '' });
     // Built from live state, not the render snapshot: an autofill sets several
     // fields in one task, and the snapshot form kept only the last of them.
     // stDraft is seeded from the selected staff member, so it stays the fallback
     // until state has a draft of its own.
+    const stNameNew = !!stSel && JSON.stringify(nameBody(stDraft.nm)) !== JSON.stringify(nameBody(partsOf(stSel)));
+    const stNameOk = !stNameNew || nameComplete(stDraft.nm);
     const setDraft = (k) => (e) => this.setState((st) => ({ stDraft: { ...(st.stDraft || stDraft), [k]: e.target.value } }));
 
     // ---- onboarding
     const ob = s.ob; const setOb = (o) => this.setState((st) => ({ ob: { ...st.ob, ...o } }));
     const obIsCust = ob.type === 'customer';
+    const obNm = ob.nm || {}; const obFull = joinName(obNm);
     // A saver's first card: one daily amount, fixed for that card's life. The office may
     // leave it blank and open the card later from Users -> Cards.
     const obDaily = String(ob.daily || '').replace(/\D/g, '');
@@ -980,7 +985,7 @@ class Component extends DCLogic {
     const obRsPicker = geoPicker('obRs', 'stRes', 'stResQ', 'stResOpenS', ZD.geo.states.map((s2) => s2.name));
     const obSubmitStaff = () => {
       if (ob.busy) return;
-      if (!ob.name || !ob.phone || !ob.email) { setOb({ error: 'Fill in their name, phone and email.' }); return; }
+      if (!nameComplete(obNm) || !ob.phone || !ob.email) { setOb({ error: 'Fill in their first name, surname, phone and email.' }); return; }
       if (obIsAdmin) {
         const strength = ZD.passwordStrength(ob.password);
         if (strength.missing.length) { setOb({ error: 'Password needs ' + strength.missing.join(', ') + '.' }); return; }
@@ -990,7 +995,7 @@ class Component extends DCLogic {
       if (obIsCollector && !market) { setOb({ error: 'Pick the market they work.' }); return; }
       setOb({ busy: true, error: '' });
       const fd = new FormData();
-      fd.append('full_name', ob.name); fd.append('phone', ob.phone); fd.append('email', ob.email);
+      Object.entries(nameBody(obNm)).forEach(([k, val]) => fd.append(k, val)); fd.append('phone', ob.phone); fd.append('email', ob.email);
       fd.append('role', obRoleMap[ob.role || 'agent'] || 'collector');
       if (obIsCollector && market) fd.append('market_id', String(market.id));
       if (obIsAdmin) fd.append('password', ob.password);
@@ -1009,10 +1014,10 @@ class Component extends DCLogic {
     // The product picker rides along as the optional account the endpoint accepts.
     const obSubmitCustomer = () => {
       if (ob.busy) return;
-      if (!ob.name || !ob.phone) { setOb({ error: 'Fill in their name and phone number.' }); return; }
+      if (!nameComplete(obNm) || !ob.phone) { setOb({ error: 'Fill in their first name, surname and phone number.' }); return; }
       if (!ob.marketId) { setOb({ error: 'Pick the market they trade in.' }); return; }
       setOb({ busy: true, error: '' });
-      const body = { full_name: ob.name, phone: ob.phone };
+      const body = { ...nameBody(obNm), phone: ob.phone };
       if (ob.nickname) body.nickname = ob.nickname;
       if (ob.custEmail) body.email = ob.custEmail;
       if (ob.marketId) body.market_id = Number(ob.marketId);
@@ -1202,7 +1207,7 @@ class Component extends DCLogic {
         monthly: ng(monthly), owed: ng(owed), owedRaw: owed, missedN: 0,
         dots: pat.split('').map((c) => ({ bg: dotC[c][0], bd: dotC[c][1] })),
         aria: paid + ' of ' + n + ' repayments made',
-        next: l.status === 'approved' ? 'Waiting for pay-out' : (paid < n ? ZD.date(new Date(Date.now() + 2592000000)) : 'Finished'),
+        next: l.status === 'approved' ? 'Waiting for pay-out' : (paid < n ? ZD.date(new Date(Date.now() + 2592000000).toISOString()) : 'Finished'),
         status: l.status === 'approved' ? 'Approved' : 'On track', sBg: '#FBF3D9', sFg: '#9A7410',
         ...rowMenu('la' + l.id, l.customer + ' loan', l.status === 'approved'
           ? [['Pay the loan out', {}, 'g', 'coin', () => this.act('ln' + l.id, () => ZD.post('/api/loans/' + l.id + '/disburse'), 'Loan paid out.')]]
@@ -1591,8 +1596,12 @@ class Component extends DCLogic {
     const filled = (k) => K[k] != null && String(K[k]).trim() !== '';
     const digits = (k, n) => filled(k) && new RegExp('^\\d{' + n + '}$').test(String(K[k]));
     const months = +(K.months || 6); const amt = +(K.amount || 0);
-    const secDone = { who: !!kCust, personal: ['dob', 'gender', 'address', 'state', 'nokName', 'nokPhone'].every(filled), identity: digits('bvn', 11) && digits('nin', 11) && filled('idType') && filled('idFile') && filled('photo'),
-      business: ['bizType', 'stall', 'years', 'income'].every(filled), guarantor: ['gName', 'gPhone', 'gRel', 'gAddress', 'gId'].every(filled), loan: amt > 0 && filled('purpose') && filled('payout') && filled('frequency') && (K.payout !== 'Bank transfer' || (filled('bank') && digits('acct', 10))) };
+    // Next of kin and guarantor: entered in three parts, saved as the one name the record holds.
+    const nmOf = (who) => ({ first: K[who + 'First'] || '', middle: K[who + 'Middle'] || '', surname: K[who + 'Surname'] || '' });
+    const nokNm = nmOf('nok'), gNm = nmOf('g');
+    const kycNm = (who) => (part, text) => this.setState((st) => ({ kyc: { ...st.kyc, [who + part[0].toUpperCase() + part.slice(1)]: text } }));
+    const secDone = { who: !!kCust, personal: ['dob', 'gender', 'address', 'state', 'nokFirst', 'nokSurname', 'nokPhone'].every(filled), identity: digits('bvn', 11) && digits('nin', 11) && filled('idType') && filled('idFile') && filled('photo'),
+      business: ['bizType', 'stall', 'years', 'income'].every(filled), guarantor: ['gFirst', 'gSurname', 'gPhone', 'gRel', 'gAddress', 'gId'].every(filled), loan: amt > 0 && filled('purpose') && filled('payout') && filled('frequency') && (K.payout !== 'Bank transfer' || (filled('bank') && digits('acct', 10))) };
     const secNames = [['who', 'Applicant'], ['personal', 'Personal details'], ['identity', 'Identity check'], ['business', 'Business'], ['guarantor', 'Guarantor'], ['loan', 'Loan request']];
     const kycS = {}; secNames.forEach(([k], i) => { const d = secDone[k]; kycS[k] = { mark: d ? '✓' : String(i + 1), bg: d ? '#E3B93C' : '#FFFFFF', fg: d ? '#1A1205' : '#64748B', bd: d ? '#E3B93C' : '#DDE3EA' }; });
     const doneN = secNames.filter(([k]) => secDone[k]).length + (K.consent ? 1 : 0);
@@ -1749,12 +1758,15 @@ class Component extends DCLogic {
     // ---- finishing the onboarding of a saver a collector sent in.
     // Whatever the collector captured arrives pre-filled; the office adds what is missing.
     const F = s.finish;
-    const setFin = (o) => this.setState({ finish: { ...s.finish, ...o } });
+    const setFin = (o) => this.setState((st) => ({ finish: { ...st.finish, ...o } }));
+    const finNameNew = !!F && JSON.stringify(nameBody(F.parts)) !== JSON.stringify(nameBody(F.was));
     const finBlank = F ? ['email', 'stall', 'trade'].filter((k) => !String(F[k] || '').trim()) : [];
     const finDaily = F && F.daily !== '' ? +F.daily : 0;
     const finMin = +(s.api.settings.min_daily_amount || 200);
     const finDailyBad = finDaily > 0 && finDaily < finMin;
-    const finOk = !!F && String(F.full_name).trim().length > 2
+    // A name left as it was sent in is fine, even one from before names were split.
+    const finNameOk = !!F && (!finNameNew || nameComplete(F.parts));
+    const finOk = finNameOk
       && String(F.phone).replace(/\D/g, '').length >= 10 && !finDailyBad;
 
     const bn = BANNERS[sec] || BANNERS.people;
@@ -1776,7 +1788,8 @@ class Component extends DCLogic {
             fg: String(value || '').trim() ? '#1A1205' : '#94A3B8' }));
       })(),
       finMarket: F ? F.market : '',
-      finFull: F ? F.full_name : '', onFinFull: (e) => setFin({ full_name: e.target.value }),
+      finParts: F ? F.parts : {}, onFinPart: (part, text) => this.setState((st) => ({ finish: { ...st.finish, parts: { ...st.finish.parts, [part]: text } } })),
+      finNameBad: !!F && !finNameOk,
       finPhone: F ? F.phone : '', onFinPhone: (e) => setFin({ phone: e.target.value }),
       finEmail: F ? F.email : '', onFinEmail: (e) => setFin({ email: e.target.value }),
       finStall: F ? F.stall : '', onFinStall: (e) => setFin({ stall: e.target.value }),
@@ -1793,8 +1806,8 @@ class Component extends DCLogic {
       finClose: () => this.setState({ finish: null }),
       finVerify: () => {
         if (!finOk) return;
-        const { id, name } = F;
-        const body = { full_name: F.full_name, phone: F.phone, email: F.email,
+        const { id } = F; const name = finNameNew ? joinName(F.parts) : F.name;
+        const body = { ...(finNameNew ? nameBody(F.parts) : {}), phone: F.phone, email: F.email,
           stall: F.stall, trade: F.trade };
         if (finDaily >= finMin) body.daily_amount = finDaily;
         this.setState({ finish: null });
@@ -1926,7 +1939,7 @@ class Component extends DCLogic {
       hasFreshAt: !!s.freshAt,
       banner: { ...bn, chips: bn.chips.map(([v, l]) => ({ v, l })) }, showRibbon: sec !== 'dashboard' && view !== 'overview', completingCount: String((s.api.completing || []).length),
       loanReqCount: String(lnReqs.filter((q) => q.pending).length),
-      kyc: { ...['cust', 'howHeard', 'dob', 'gender', 'address', 'state', 'nokName', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gName', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', frequency: 'weekly', ...K }, kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
+      kyc: { ...['cust', 'howHeard', 'dob', 'gender', 'address', 'state', 'nokPhone', 'bvn', 'nin', 'idType', 'bizType', 'stall', 'years', 'income', 'gPhone', 'gRel', 'gAddress', 'amount', 'purpose', 'payout', 'bank', 'acct'].reduce((o, k) => { o[k] = ''; return o; }, {}), months: '6', frequency: 'weekly', ...K }, nokNm, gNm, nokOn: kycNm('nok'), gOn: kycNm('g'), kycOn: (e) => this.setState({ kyc: { ...s.kyc, [e.target.name]: e.target.value } }), kycFile: (e) => { const f = e.target.files && e.target.files[0]; this.setState({ kyc: { ...s.kyc, [e.target.name]: f ? f.name : '' } }); },
       kycConsent: !!K.consent, kycToggleConsent: () => this.setState({ kyc: { ...s.kyc, consent: !K.consent } }), kycReset: () => this.setState({ kyc: {}, kycQ: '', kycOpen: false, stQ: '', stOpenS: false }),
       kycS, kycF: fileF, kycBank: K.payout === 'Bank transfer', kycMonthly: amt > 0 ? ng(amt / months) : '₦0',
       kycQ: s.kycQ, kycListOpen: s.kycOpen, kycListExp: s.kycOpen ? 'true' : 'false', kycChevron: s.kycOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6', kycQBd: kCust ? '#E3B93C' : '#DDE3EA',
@@ -1948,10 +1961,10 @@ class Component extends DCLogic {
       kycSubmit: () => {
         if (!kycReady || !kCust) return;
         const kycBody = { how_heard: K.howHeard, date_of_birth: K.dob, gender: String(K.gender || '').toLowerCase(), home_address: K.address,
-          state_of_residence: K.state, next_of_kin_name: K.nokName, next_of_kin_phone: K.nokPhone,
+          state_of_residence: K.state, next_of_kin_name: joinName(nokNm), next_of_kin_phone: K.nokPhone,
           id_type: { NIN: 'nin', 'Voter\u2019s card': 'voters_card', 'Driver\u2019s licence': 'drivers_licence', Passport: 'passport' }[K.idType] || 'nin',
           id_number: K.nin, bvn: K.bvn, business_name: K.bizType, business_address: K.stall,
-          monthly_income: +(K.income || 0), guarantor_name: K.gName, guarantor_phone: K.gPhone,
+          monthly_income: +(K.income || 0), guarantor_name: joinName(gNm), guarantor_phone: K.gPhone,
           guarantor_address: K.gAddress, guarantor_relation: K.gRel, consent_given: !!K.consent };
         this.act('loan', () => ZD.post('/api/loans', { customer_id: kCust.cid, amount: amt, term_months: months,
           repayment_frequency: K.frequency || 'weekly', purpose: K.purpose, status: 'pending', kyc: kycBody }),
@@ -2125,16 +2138,20 @@ class Component extends DCLogic {
       staffTabs: [['all', 'All'], ['col', 'Collectors'], ['admin', 'Admins'], ['leave', 'On leave'], ['susp', 'Suspended']].map(([k, label]) => ({ label, count: String(staffAll.filter(staffF[k]).length), on: s.staffTab === k, off: s.staffTab !== k, pick: () => this.setState({ staffTab: k, staffSel: null }) })),
       staffList: staffAll.filter(staffF[s.staffTab]), staffOnDuty: String(staffAll.filter((x) => !x.leave).length), staffLeave: String(staffAll.filter((x) => x.leave).length),
       staffViewing: !!stSel && !s.stEditing, staffEditing: !!stSel && s.stEditing, staffConfirming: !!stSel && s.stConfirm, staffDraft: stDraft,
-      staffEdit: () => stSel && this.setState({ stEditing: true, stConfirm: false, stDraft: { name: stSel.name, phone: stSel.phone, role: stSel.role, markets: stSel.markets } }),
-      staffOnName: setDraft('name'), staffOnPhone: setDraft('phone'), staffOnRole: setDraft('role'), staffOnMarkets: setDraft('markets'),
+      staffEdit: () => stSel && this.setState({ stEditing: true, stConfirm: false, stDraft: { nm: partsOf(stSel), phone: stSel.phone, role: stSel.role, markets: stSel.markets } }),
+      staffOnNm: (part, text) => this.setState((st) => { const d = st.stDraft || stDraft; return { stDraft: { ...d, nm: { ...d.nm, [part]: text } } }; }),
+      staffNmBad: !stNameOk, staffNmOk: stNameOk,
+      staffOnPhone: setDraft('phone'), staffOnRole: setDraft('role'), staffOnMarkets: setDraft('markets'),
       staffCancelEdit: () => this.setState({ stEditing: false, stDraft: null }),
       staffSaveEdit: () => {
-        if (!stSel) return;
+        if (!stSel || !stNameOk) return;
         const market = (s.api.markets || []).find((m) => stDraft.markets.indexOf(m.name) !== -1);
-        const body = { full_name: stDraft.name, phone: stDraft.phone };
+        const body = { phone: stDraft.phone };
+        // Sent only when somebody changed it, so a guessed split is never saved unread.
+        if (stNameNew) Object.assign(body, nameBody(stDraft.nm));
         if (market) body.market_id = market.id;
         this.setState({ stEditing: false, stDraft: null });
-        this.act('staff' + stSel.id, () => ZD.patch('/api/staff/' + stSel.id, body), 'Saved changes to ' + stDraft.name + '.');
+        this.act('staff' + stSel.id, () => ZD.patch('/api/staff/' + stSel.id, body), 'Saved changes to ' + (stNameNew ? joinName(stDraft.nm) : stSel.name) + '.');
       },
       staffAskDel: () => this.setState({ stConfirm: true, stDelTo: null }), staffCancelDel: () => this.setState({ stConfirm: false }),
       // Every role resets the same way now: the office types a new password for them, or the
@@ -2220,7 +2237,7 @@ class Component extends DCLogic {
       obTypes: [['customer', 'Customer', 'A saver who contributes daily through a collector, with an optional food package.'], ['staff', 'Staff member', 'An admin who uses this dashboard, or a collector who uses the collector app.']].map(([k, label, sub]) => ({ label, sub, ...pickBox(ob.type === k), pick: () => setOb({ type: k }) })),
       obTypeLabel: obIsCust ? 'Customer' : 'Staff member',
       obRole: ob.role || 'agent', obOnRole: (e) => setOb({ role: e.target.value, mk: {} }),
-      obName: ob.name || '', obOnName: (e) => setOb({ name: e.target.value, error: '' }),
+      obName: obFull, obNm, obOnNm: (part, text) => this.setState((st) => ({ ob: { ...st.ob, nm: { ...st.ob.nm, [part]: text }, error: '' } })),
       obNickname: ob.nickname || '', obOnNickname: (e) => setOb({ nickname: e.target.value }),
       obPhone: ob.phone || '', obOnPhone: (e) => setOb({ phone: e.target.value, error: '' }),
       obCustEmail: ob.custEmail || '', obOnCustEmail: (e) => setOb({ custEmail: e.target.value, error: '' }),
@@ -2253,7 +2270,8 @@ class Component extends DCLogic {
       // so it stays a plain button.
       ...(() => {
         const miss = [];
-        if (!ob.name) miss.push('their name');
+        if (!String(obNm.first || '').trim()) miss.push('their first name');
+        if (!String(obNm.surname || '').trim()) miss.push('their surname');
         if (!ob.phone) miss.push('a phone number');
         // customers.market_id is NOT NULL, and the API falls back to the actor's
         // own market — which a super admin does not have — so ask for it here.
@@ -3483,41 +3501,7 @@ export default createView(Component, (v) => (
 <button className="zd-hb594dc7" type="button" role="menuitem" onClick={E(_r?.toggle)}>{"Close"}</button></div></>) : null}</td></tr></Fragment>))}</tbody></table>
 <div className="zd-h17deab1"><span className="zd-ink-muted">{`${S(v.lgCount)}`}</span>
 <span className="zd-fw-700">{`Total ${S(v.lgTotal)}`}</span></div></div>
-{T(v.finOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="finTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle>
-<path d="M4 21a8 8 0 0 1 16 0"></path></svg></span>
-{" "}
-<span className="zd-h460c9bc"><span id="finTitle" className="zd-serif zd-h7180e3c">{"Finish onboarding"}</span>
-<span className="zd-he85b53a">{`${S(v.finSentBy)} \u00b7 ${S(v.finMarket)}`}</span></span>
-{" "}
-<button className="zd-h6eb3be1" type="button" onClick={E(v.finClose)} aria-label="Close">{"\u00d7"}</button></div>
-<div className="zd-h0183573">{T(v.finHasKyc) ? (<><div className="zd-kyc-block"><span className="zd-kyc-byline">{`${S(v.finByline)}`}</span>
-{T(v.finKycLoading) ? (<><span className="zd-label-sm">{"Loading what they took down\u2026"}</span></>) : null}
-{L(v.finKycRows).map((_k, $index) => (<Fragment key={$index}><div className="zd-kyc-row"><span className="zd-label-sm">{`${S(_k?.label)}`}</span>
-<span style={css(`font-weight: 600; text-align: right; color: ${S(_k?.fg)}`)}>{`${S(_k?.value)}`}</span></div></Fragment>))}</div></>) : null}
-<label className="zd-hd25955b">{"Full name"}
-<input className="zd-h064139a" type="text" value={V(v.finFull)} onChange={E(v.onFinFull)} /></label>
-<label className="zd-hd25955b">{"Phone number"}
-<input className="zd-h064139a" type="tel" value={V(v.finPhone)} onChange={E(v.onFinPhone)} /></label>
-<label className="zd-hd25955b">{"Email (optional)"}
-<input className="zd-h064139a" type="email" value={V(v.finEmail)} onChange={E(v.onFinEmail)} placeholder="So they get a receipt by email" /></label>
-<label className="zd-hd25955b">{"Stall or shop"}
-<input className="zd-h064139a" type="text" value={V(v.finStall)} onChange={E(v.onFinStall)} placeholder="e.g. Block C, Stall 14" /></label>
-<label className="zd-hd25955b">{"What they sell"}
-<input className="zd-h064139a" type="text" value={V(v.finTrade)} onChange={E(v.onFinTrade)} placeholder="e.g. Tomatoes" /></label>
-{T(v.finHasBlank) ? (<><span className="zd-label-sm">{`${S(v.finBlank)}`}</span></>) : null}
-<label className="zd-hd25955b">{"Open their first card at (optional)"}
-<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.finDaily)} onChange={E(v.onFinDaily)} placeholder="Daily amount" /></label>
-<span className="zd-label-sm">{`${S(v.finCardNote)}`}</span>
-{T(v.finDailyBad) ? (<><span className="zd-days-bad">{`${S(v.finDailyNote)}`}</span></>) : null}</div>
-<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.finCode)}`}</span>
-{" "}
-<span className="zd-h2be0d8f"><button className="zd-h5881cf3" type="button" onClick={E(v.finDecline)}>{"Decline request"}</button>
-{" "}
-<button className="zd-h9988270" type="button" onClick={E(v.finClose)}>{"Cancel"}</button>
-{" "}
-{T(v.finOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.finVerify)}>{"Verify"}</button></>) : null}
-{" "}
-{T(v.finNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Add their name and phone"}</button></>) : null}</span></div></div></div></>) : null}
+
 {" "}
 {T(v.woOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="woTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span>
 {" "}
@@ -3736,8 +3720,8 @@ export default createView(Component, (v) => (
 {" "}
 {T(v.staffEditing) ? (<><div className="zd-hbb54950"><span className="zd-h2031001">{"Edit staff details"}</span>
 {" "}
-<label className="zd-h02562a7">{"Full name"}
-<input className="zd-hb4ff84c" type="text" value={V(v.staffDraft?.name)} onChange={E(v.staffOnName)} /></label>
+<NameFields value={v.staffDraft?.nm || {}} onChange={v.staffOnNm} labelClass="zd-h02562a7" inputClass="zd-hb4ff84c" />
+{T(v.staffNmBad) ? (<><span className="zd-label-sm" role="status">{"Give their first name and surname."}</span></>) : null}
 {" "}
 <label className="zd-h02562a7">{"Phone"}
 <input className="zd-hb4ff84c" type="tel" value={V(v.staffDraft?.phone)} onChange={E(v.staffOnPhone)} /></label>
@@ -3750,7 +3734,7 @@ export default createView(Component, (v) => (
 <label className="zd-h02562a7">{"Markets"}
 <input className="zd-hb4ff84c" type="text" value={V(v.staffDraft?.markets)} onChange={E(v.staffOnMarkets)} /></label>
 <div className="zd-hdc083ad"><button className="zd-hcdd0aa6" type="button" onClick={E(v.staffCancelEdit)}>{"Cancel"}</button>
-<button className="zd-h7142ded" type="button" onClick={E(v.staffSaveEdit)}>{"Save changes"}</button></div></div></>) : null}</div></aside></>) : null}</div></div></>) : null}
+<button className="zd-h7142ded" type="button" disabled={B(v.staffNmBad)} onClick={E(v.staffSaveEdit)}>{"Save changes"}</button></div></div></>) : null}</div></aside></>) : null}</div></div></>) : null}
 {" "}
 {" "}
 {T(v.v?.onboarding) ? (<><div className="zd-h7722cf2"><div className="zd-he799f88"><span className="zd-hf27de16">{"Users"}</span>
@@ -3766,8 +3750,7 @@ export default createView(Component, (v) => (
 <div className="zd-h98a9393"><button className="zd-h4789948" type="button" onClick={E(v.obNext)}>{"Continue →"}</button></div></div></>) : null}
 {" "}
 {T(v.ob2) ? (<><div className="zd-h9926c03"><span className="zd-hc7be1bb">{`${S(v.obTypeLabel)} details`}</span>
-<div className="zd-hd923648"><label className="zd-hd25955b">{"Full name"}
-<input className="zd-h064139a" type="text" placeholder="e.g. Ngozi Eze" value={V(v.obName)} onChange={E(v.obOnName)} /></label>
+<div className="zd-hd923648"><NameFields value={v.obNm} onChange={v.obOnNm} labelClass="zd-hd25955b" inputClass="zd-h064139a" />
 {" "}
 {T(v.obCust) ? (<><label className="zd-hd25955b">{"What do people call them?"}
 <span className="zd-hc29afbe">{" · optional"}</span>
@@ -4298,8 +4281,7 @@ export default createView(Component, (v) => (
 {T(v.stOpen) ? (<><div className="zd-hce5ab98" id="kycStateList" role="listbox" aria-label="States"><div className="zd-h382aec3">{L(v.stMatches).map((_o, $index) => (<Fragment key={$index}><button type="button" role="option" aria-selected={A(_o?.sel)} onClick={E(_o?.pick)} style={css(`border: 0; background: ${S(_o?.bg)}; cursor: pointer; font: inherit; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; min-height: 40px; border-radius: 10px; font-size: 14px; font-weight: ${S(_o?.fw)}; color: #1A1205`)}>{`${S(_o?.name)}`}</button></Fragment>))}
 {" "}
 {T(v.stNone) ? (<><span className="zd-hd254da6">{`No state matches “${S(v.stQ)}”.`}</span></>) : null}</div></div></>) : null}</div>
-<label className="zd-hd25955b">{"Next of kin name"}
-<input className="zd-h7d79876" type="text" name="nokName" value={V(v.kyc?.nokName)} onChange={E(v.kycOn)} placeholder="Full name" /></label>
+<NameFields value={v.nokNm} onChange={v.nokOn} labelClass="zd-hd25955b" inputClass="zd-h7d79876" of="Next of kin’s" example={["Chinedu", "Emeka", "Eze"]} />
 <label className="zd-hd25955b">{"Next of kin phone"}
 <input className="zd-h7d79876" type="tel" name="nokPhone" value={V(v.kyc?.nokPhone)} onChange={E(v.kycOn)} placeholder="0803 000 0000" /></label></div></fieldset>
 {" "}
@@ -4350,8 +4332,7 @@ export default createView(Component, (v) => (
 <fieldset className="zd-ha6c8763"><legend className="zd-hab03a96"><span style={css(`width: 30px; height: 30px; border-radius: 50%; background: ${S(v.kycS?.guarantor?.bg)}; color: ${S(v.kycS?.guarantor?.fg)}; border: 1.5px solid ${S(v.kycS?.guarantor?.bd)}; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto`)}>{`${S(v.kycS?.guarantor?.mark)}`}</span>
 <span className="zd-col"><span className="zd-h7eddbe6">{"Guarantor"}</span>
 <span className="zd-h958dc8c">{"Someone who agrees to repay if the saver can’t"}</span></span></legend>
-<div className="zd-hf462304"><label className="zd-hd25955b">{"Guarantor’s full name"}
-<input className="zd-h7d79876" type="text" name="gName" value={V(v.kyc?.gName)} onChange={E(v.kycOn)} placeholder="" /></label>
+<div className="zd-hf462304"><NameFields value={v.gNm} onChange={v.gOn} labelClass="zd-hd25955b" inputClass="zd-h7d79876" of="Guarantor’s" example={["Blessing", "Chioma", "Ani"]} />
 <label className="zd-hd25955b">{"Guarantor’s phone"}
 <input className="zd-h7d79876" type="tel" name="gPhone" value={V(v.kyc?.gPhone)} onChange={E(v.kycOn)} placeholder="0803 000 0000" /></label>
 <label className="zd-hd25955b">{"Relationship"}
@@ -4649,6 +4630,42 @@ export default createView(Component, (v) => (
 {T(v.pbNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Record payback"}</button></>) : null}</span></div></div></div></>) : null}
 {" "}
 {" "}
+{" "}
+{T(v.finOpen) ? (<><div className="zd-h6687bb5"><div className="zd-hce70f96" role="dialog" aria-modal="true" aria-labelledby="finTitle"><div className="zd-hbb85857"><span className="zd-h88a6c35"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle>
+<path d="M4 21a8 8 0 0 1 16 0"></path></svg></span>
+{" "}
+<span className="zd-h460c9bc"><span id="finTitle" className="zd-serif zd-h7180e3c">{"Finish onboarding"}</span>
+<span className="zd-he85b53a">{`${S(v.finSentBy)} \u00b7 ${S(v.finMarket)}`}</span></span>
+{" "}
+<button className="zd-h6eb3be1" type="button" onClick={E(v.finClose)} aria-label="Close">{"\u00d7"}</button></div>
+<div className="zd-h0183573">{T(v.finHasKyc) ? (<><div className="zd-kyc-block"><span className="zd-kyc-byline">{`${S(v.finByline)}`}</span>
+{T(v.finKycLoading) ? (<><span className="zd-label-sm">{"Loading what they took down\u2026"}</span></>) : null}
+{L(v.finKycRows).map((_k, $index) => (<Fragment key={$index}><div className="zd-kyc-row"><span className="zd-label-sm">{`${S(_k?.label)}`}</span>
+<span style={css(`font-weight: 600; text-align: right; color: ${S(_k?.fg)}`)}>{`${S(_k?.value)}`}</span></div></Fragment>))}</div></>) : null}
+<NameFields value={v.finParts} onChange={v.onFinPart} labelClass="zd-hd25955b" inputClass="zd-h064139a" />
+{T(v.finNameBad) ? (<><span className="zd-days-bad">{"Give their first name and surname."}</span></>) : null}
+<label className="zd-hd25955b">{"Phone number"}
+<input className="zd-h064139a" type="tel" value={V(v.finPhone)} onChange={E(v.onFinPhone)} /></label>
+<label className="zd-hd25955b">{"Email (optional)"}
+<input className="zd-h064139a" type="email" value={V(v.finEmail)} onChange={E(v.onFinEmail)} placeholder="So they get a receipt by email" /></label>
+<label className="zd-hd25955b">{"Stall or shop"}
+<input className="zd-h064139a" type="text" value={V(v.finStall)} onChange={E(v.onFinStall)} placeholder="e.g. Block C, Stall 14" /></label>
+<label className="zd-hd25955b">{"What they sell"}
+<input className="zd-h064139a" type="text" value={V(v.finTrade)} onChange={E(v.onFinTrade)} placeholder="e.g. Tomatoes" /></label>
+{T(v.finHasBlank) ? (<><span className="zd-label-sm">{`${S(v.finBlank)}`}</span></>) : null}
+<label className="zd-hd25955b">{"Open their first card at (optional)"}
+<input className="zd-h064139a" type="text" inputMode="numeric" value={V(v.finDaily)} onChange={E(v.onFinDaily)} placeholder="Daily amount" /></label>
+<span className="zd-label-sm">{`${S(v.finCardNote)}`}</span>
+{T(v.finDailyBad) ? (<><span className="zd-days-bad">{`${S(v.finDailyNote)}`}</span></>) : null}</div>
+<div className="zd-ha96032c"><span className="zd-hd8a39e6">{`${S(v.finCode)}`}</span>
+{" "}
+<span className="zd-h2be0d8f"><button className="zd-h5881cf3" type="button" onClick={E(v.finDecline)}>{"Decline request"}</button>
+{" "}
+<button className="zd-h9988270" type="button" onClick={E(v.finClose)}>{"Cancel"}</button>
+{" "}
+{T(v.finOk) ? (<><button className="zd-h250eedc" type="button" onClick={E(v.finVerify)}>{"Verify"}</button></>) : null}
+{" "}
+{T(v.finNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Add their name and phone"}</button></>) : null}</span></div></div></div></>) : null}
 {" "}
 {T(v.v?.history) ? (<><div className="zd-h7722cf2"><div className="zd-he799f88"><h1 className="zd-hc2d679a">{"History"}</h1>
 <span className="zd-ha5e900e">{"Everything that has happened, newest first"}</span></div>

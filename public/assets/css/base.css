@@ -1524,3 +1524,44 @@
 
 /* A short red note under a field: too many days on a card, too much off a card. */
 .zd-days-bad { font-size: 13px; font-weight: 600; color: #B42318; }
+
+/* ---- First name, middle name, surname (components/NameFields.tsx) ----------------------- */
+.zd-name3 {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-items: end;
+  gap: 14px 16px;
+}
+.zd-name3 > label { min-width: 0; }
+.zd-name3-opt { font-weight: 400; color: #56637A; }
+
+/* ---- Tables: a title and what is under it share one centre line ------------------------- */
+/* Every table in both apps. The first column is the row's name, so it stays at the left edge;
+   the rest are centred in columns of equal width. Percentages, not table-layout: fixed, so a
+   long reference can still take the room it needs. Phones show each row as a card instead. */
+@media (min-width: 900px) {
+  .zd-table:has(> thead th:nth-child(3):last-child) { --zd-col: 33.33%; }
+  .zd-table:has(> thead th:nth-child(4):last-child) { --zd-col: 25.0%; }
+  .zd-table:has(> thead th:nth-child(5):last-child) { --zd-col: 20.0%; }
+  .zd-table:has(> thead th:nth-child(6):last-child) { --zd-col: 16.67%; }
+  .zd-table:has(> thead th:nth-child(7):last-child) { --zd-col: 14.29%; }
+  .zd-table:has(> thead th:nth-child(8):last-child) { --zd-col: 12.5%; }
+  .zd-table:has(> thead th:nth-child(9):last-child) { --zd-col: 11.11%; }
+  .zd-table:has(> thead th:nth-child(10):last-child) { --zd-col: 10.0%; }
+  .zd-table > thead th { width: var(--zd-col); text-align: center; vertical-align: middle; }
+  .zd-table > tbody > tr > td { text-align: center; vertical-align: middle; }
+  .zd-table > thead th:first-child,
+  .zd-table > tbody > tr > td:first-child { text-align: left; }
+  .zd-table > tbody > tr > td:first-child:not([colspan]) { min-width: 130px; }
+  /* A few money cells carry their alignment inline, which only !important outranks. */
+  .zd-table > tbody > tr > td[style*="text-align"] { text-align: center !important; }
+  .zd-table > tbody > tr > td[data-l="REFERENCE"] { white-space: nowrap; }
+  /* Two things in one cell (a name and its market, a count and its bar) stack on the centre. */
+  .zd-table > tbody > tr > td > .zd-h591f4eb { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .zd-table > tbody > tr > td > .zd-h591f4eb > .zd-h1c5e508 { width: 72px; margin-top: 3px; }
+  /* The menu or button at the end of a row: only as wide as it is, at the right edge. */
+  .zd-table > thead th:last-child:empty,
+  .zd-table > thead th:last-child:has(> .zd-sr-only) { width: 4%; min-width: 0; }
+  .zd-table > tbody > tr > td:last-child:not([data-l]):not([colspan]) { text-align: right; }
+}

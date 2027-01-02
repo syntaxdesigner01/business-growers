@@ -1,4 +1,5 @@
 import "server-only";
+import { readName, type SavedName } from "../person-name";
 import type { CollectionReference, DocumentReference } from "firebase-admin/firestore";
 import { HttpError } from "../api/errors";
 import { assertStrongPassword, hashSecret } from "../auth/password";
@@ -63,7 +64,7 @@ function salaryOf(value: unknown): number | null {
 }
 
 export interface NewStaff {
-  fullName: string;
+  name: SavedName;
   phone: string;
   role: Role | null;
   email: string;
@@ -105,7 +106,7 @@ export async function createStaff(data: NewStaff, actorId: number) {
     tx.create(byId(refs.staff, id), {
       id,
       staffCode,
-      fullName: requiredText(data.fullName),
+      ...data.name,
       phone,
       email,
       role,
@@ -153,7 +154,8 @@ export async function updateStaff(id: number, input: Readonly<Record<string, unk
   const changed: string[] = [];
   const given = (key: string) => Object.hasOwn(input, key) && input[key] !== undefined && changed.push(key) > 0;
 
-  if (given("full_name")) patch.fullName = requiredText(input.full_name);
+  const name = readName(input);
+  if (name) { Object.assign(patch, name); changed.push("name"); }
   if (given("email")) patch.email = requiredText(input.email, 160).toLowerCase();
   if (given("phone")) patch.phone = requiredText(normalisePhone(String(input.phone ?? "")), 20);
   if (given("market_id")) patch.marketId = whole(input.market_id);

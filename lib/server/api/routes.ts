@@ -32,6 +32,7 @@ import * as staff from "../services/staff";
 import { snapshot, syncPostings, syncSavers, takenAt } from "../services/sync";
 import * as withdrawals from "../services/withdrawals";
 import { findStaff, publicStaff } from "../staff/staff";
+import { requiredName } from "../person-name";
 import { isDate, parseWhen, today } from "../time";
 import { HttpError } from "./errors";
 import type { Input } from "./input";
@@ -188,7 +189,7 @@ const routes = [
     if (actor.role === "collector") await requirePermission(actor, "request_new_saver", "Your role cannot add savers.");
     const kyc = object(input.value("kyc"));
     return created(await customers.createCustomer({
-      fullName: input.required("full_name"),
+      name: requiredName(input.all()),
       nickname: input.string("nickname"),
       phone: input.required("phone"),
       email: input.string("email"),
@@ -359,7 +360,7 @@ const routes = [
     const photo = await photoFrom(input, "staff");
     try {
       return created(await staff.createStaff({
-        fullName: input.required("full_name"),
+        name: requiredName(input.all()),
         phone: input.required("phone"),
         role: input.oneOf("role", ROLES),
         email: input.required("email"),
