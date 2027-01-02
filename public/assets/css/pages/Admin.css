@@ -6507,3 +6507,44 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 /* "Updated 14:32" beside the breadcrumb. The console refreshes itself every minute; without
    something saying so, the office reaches for the browser's reload anyway. */
 .zd-fresh-at { color: #9A7410; font-weight: 600; }
+
+/* ---- History: what everyone did, one section a day ------------------------------------- */
+.zd-hist-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.zd-hist-field { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; color: #1A1205; }
+.zd-hist-search { flex: 2 1 240px; }
+.zd-hist-field input, .zd-hist-field select {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid #DDE3EA;
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: #1A1205;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  padding: 0 12px;
+}
+.zd-hist-days { display: flex; flex-direction: column; gap: 20px; }
+.zd-hist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; background: #FBF3D9; border-radius: 14px; padding: 12px 16px; }
+.zd-hist-head h2 { margin: 0; font-size: 17px; font-weight: 700; color: #1A1205; }
+.zd-hist-head span { font-size: 13px; color: #5C5230; }
+.zd-hist-list { list-style: none; margin: 0; padding: 0; }
+.zd-hist-list li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 4px; border-bottom: 1px solid #EEF1F4; line-height: 21px; }
+.zd-hist-time { flex: 0 0 58px; font-size: 13px; color: #56637A; }
+.zd-hist-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.zd-hist-what { font-size: 15px; font-weight: 600; color: #1A1205; overflow-wrap: anywhere; }
+.zd-hist-note { font-size: 13px; color: #56637A; overflow-wrap: anywhere; }
+.zd-hist-by { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: #56637A; }
+.zd-hist-kind { font-size: 12px; font-weight: 600; line-height: 18px; padding: 2px 9px; border-radius: 999px; background: #EEF1F4; color: #3B4657; }
+.zd-hist-collections { background: #FBF3D9; color: #7D5E0C; }
+.zd-hist-cards { background: #E6EEF9; color: #1F4E8C; }
+.zd-hist-payouts, .zd-hist-expenses { background: #FDECEA; color: #A3200F; }
+.zd-hist-remittance { background: #E5F3EA; color: #1B6B35; }
+.zd-hist-loans { background: #F1EAF8; color: #5F3A8C; }
+.zd-hist-amount { flex: none; font-size: 15px; font-weight: 700; color: #1A1205; }
+.zd-hist-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+@media (min-width: 900px) {
+  .zd-hist-list li { gap: 16px; padding: 13px 16px; }
+  .zd-hist-time { flex-basis: 64px; }
+}

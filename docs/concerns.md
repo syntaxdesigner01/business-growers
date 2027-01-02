@@ -223,7 +223,11 @@ need a status instead. Until then it is a write nobody reads, and the index can 
 
 ---
 
-## The audit log cannot be read by date
+## ~~The audit log cannot be read by date~~ — closed by the History tab
+
+`GET /api/history` reads it by `createdAt`, newest first, and pages back to the first entry. Ordering
+by a single field uses the index Firestore keeps by itself, so there is nothing to publish. What
+follows is how it stood before.
 
 **Now:** `audit_log` has no index on `createdAt`, and its ids come from `bigId()`, which is
 time-ordered only by construction and not guaranteed. `listAudit()` therefore orders by `id` and

@@ -39,6 +39,8 @@ class Component extends DCLogic {
       rmPast: null, rmPastBusy: false, rmPastError: '',
       lgFrom: '', lgTo: '', lgRange: null, lgBusy: false,
       freshAt: null,
+      // History: what is asked for, and the pages read so far. Filtered by the server.
+      hs: { q: '', day: '', who: '', kind: '' }, hsData: null, hsBusy: false, hsError: '',
       api: Component.emptyApi(), loaded: false, apiError: '', busy: '', toast: '' };
   }
 
@@ -177,6 +179,8 @@ class Component extends DCLogic {
     const onCashBook = now.sec === 'finance' && now.sub === 'cashbook';
     const arrivedCashBook = onCashBook && (was.sub !== 'cashbook' || was.sec !== 'finance');
     if (onCashBook && (arrivedCashBook || moved || now.cashBook === null)) this.loadCashBook();
+    // Read afresh each time it is opened, so what was just done is on it.
+    if (now.sec === 'history' && was.sec !== 'history' && now.role === 'super') this.loadHistory();
     const onRecon = now.sec === 'finance' && now.sub === 'recon';
     const arrivedRecon = onRecon && (was.sub !== 'recon' || was.sec !== 'finance');
     if (onRecon && (arrivedRecon || moved || now.recon === null)) this.loadReconciliation();
@@ -476,6 +480,30 @@ class Component extends DCLogic {
       .then(() => this.setState({ busy: '', toast: done || '' }))
       .catch((e) => this.setState({ busy: '', apiError: e.message }));
   }
+  /** What everyone did, newest first. `older` carries on from the last page read. */
+  loadHistory(older) {
+    const { hs, hsData } = this.state;
+    if (older && (!hsData || !hsData.next || this.state.hsBusy)) return Promise.resolve();
+    clearTimeout(this.hsTimer);
+    // Only the latest request may land, or a slow answer to an old search would replace this one.
+    const ask = (this.hsAsk = (this.hsAsk || 0) + 1);
+    this.setState({ hsBusy: true, hsError: '' });
+    return ZD.get('/api/history', { q: hs.q.trim(), day: hs.day, staff: hs.who, kind: hs.kind, after: older ? hsData.next : '' })
+      .then((r) => {
+        if (ask !== this.hsAsk) return;
+        this.setState({ hsBusy: false, hsData: { ...r, entries: older ? hsData.entries.concat(r.entries) : r.entries } });
+      })
+      .catch((e) => { if (ask === this.hsAsk) this.setState({ hsBusy: false, hsError: e.message }); });
+  }
+
+  /** Change what is asked for. Typing waits for a pause; a pick is asked at once. */
+  askHistory(change, wait) {
+    this.setState({ hs: { ...this.state.hs, ...change } });
+    clearTimeout(this.hsTimer);
+    if (wait) this.hsTimer = setTimeout(() => this.loadHistory(), wait);
+    else this.loadHistory();
+  }
+
   // "See full details" — loads BVN/NIN/KYC + photo on demand (not part of the bulk list).
   openCustDetails(id) {
     this.setState({ custDetailsOpen: true, custDetails: null, custEditing: false, custError: '' });
@@ -570,6 +598,8 @@ class Component extends DCLogic {
       // Cards stands on its own: it is what the co-op does, not a corner of Users.
       cards: { title: 'Cards', subs: [] },
       tx: { title: 'Transactions', subs: [['overview', 'Overview'], ['ledger', 'Posting ledger'], ['withdrawals', 'Withdrawals'], ['remittance', 'Marketer remittance']] },
+      // Everything anyone did, from the audit log. Super admin only, like Settings.
+      history: { title: 'History', subs: [] },
       // The books. Alongside Transactions, not inside it: that section is the day's work,
       // this one is what the day's work added up to. Super admin only, like Settings.
       finance: { title: 'Finance', land: 'books', subs: [['books', 'Overview'], ['stream', 'Transactions'], ['cashbook', 'Cash book'], ['recon', 'Reconciliation'], ['spend', 'Expenses'], ['payroll', 'Salaries']] },
@@ -583,7 +613,7 @@ class Component extends DCLogic {
       roles: ['Settings', 'Choose what Admins and Agents can see and do, with simple on/off permissions.'],
       staff: ['Settings', 'Add or deactivate staff accounts, assign markets, and reset passwords.']
     };
-    const sec = (!isSuper && (s.sec === 'settings' || s.sec === 'finance')) ? 'dashboard' : s.sec;
+    const sec = (!isSuper && (s.sec === 'settings' || s.sec === 'finance' || s.sec === 'history')) ? 'dashboard' : s.sec;
     const view = secs[sec] && secs[sec].subs.length === 0 ? sec : s.sub;
     const go = {}, bg = {}, fg = {}, fw = {}, cur = {}, v = {}, sh = {};
     Object.keys(secs).forEach((k) => {
@@ -605,7 +635,7 @@ class Component extends DCLogic {
     // Tapping a nav target also dismisses the phone off-canvas sidebar (a no-op on desktop,
     // where navOpen is always false).
     Object.keys(go).forEach((k) => { const jump = go[k]; const leaf = !secs[k] || !secs[k].subs.length; go[k] = () => { jump(); if (leaf) this.closeNav(); }; });
-    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'cards', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets',
+    ['dashboard', 'customers', 'withdrawals', 'ledger', 'overview', 'kyc', 'team', 'onboarding', 'cards', 'loans', 'remittance', 'sms', 'email', 'roles', 'staff', 'markets', 'history',
       'books', 'stream', 'cashbook', 'recon', 'spend', 'payroll'].forEach((k) => { v[k] = view === k; });
     // The drawer's sub-lists: a section is expanded when it is the one you are in,
     // so no extra state is held and the 900px block can hide them outright.
@@ -1634,6 +1664,7 @@ class Component extends DCLogic {
         ? [[ZD.shortMoney(fin.d.officeCash), 'office cash'], [ZD.shortMoney(fin.d.profit), fin.d.profit < 0 ? 'lost this period' : 'profit this period'], [String(fin.d.entries), 'entries']]
         : [['—', 'office cash'], ['—', 'profit'], ['—', 'entries']] },
       tx: { img: '/assets/img/fruit-seller-naira.jpg', alt: 'Fruit seller counting naira notes at his stall', pos: 'center 40%', note: 'Money in, money out', title: 'Transactions', chips: [[ZD.shortMoney(dashTotals.collected_today), 'collected today'], [String(pendN), 'withdrawals waiting'], [String((s.api.completing || []).length), 'cards finishing']] },
+      history: { img: '/assets/img/market-woman-stall.jpg', alt: '', pos: 'center 35%', note: 'Who did what, and when', title: 'History', chips: [[String(s.api.custCounts.active || 0), 'active savers'], [String(cardCounts.active || 0), 'cards running'], [String(staffAll.length), 'staff']] },
       credit: { img: '/assets/img/food-seller-grill.jpg', alt: 'Food seller turning grilled meat at a roadside stall', pos: 'center 40%', note: 'Lend with care', title: 'Loans', chips: [[String(lnActive.length), 'active loans'], [ng(lnActive.reduce((a, l) => a + l.owedRaw, 0)), 'still owed'], [String(lnReqs.filter((q) => q.pending).length), 'waiting for approval']] },
       comm: { img: '/assets/img/mother-daughter-shop.jpg', alt: 'Mother at her shop front with her daughter', pos: 'center 30%', note: 'Talk to them like family', title: 'Communication', chips: [[String(s.api.msgStats.units_this_month || 0), 'SMS units this month'], [String((s.api.messages || []).length), 'messages'], [String(s.api.custCounts.active || 0), 'savers reachable']] },
       settings: { img: '/assets/img/tailor.jpg', alt: 'Tailor cutting thread at his worktable', pos: 'center 35%', note: 'Only Super Admins see this', title: 'Settings', chips: [['3', 'roles'], [String(staffAll.filter((x) => !x.susp).length), 'active staff'], [String((s.api.markets || []).length), 'markets']] }
@@ -2327,6 +2358,43 @@ class Component extends DCLogic {
         this.act('newcard', () => ZD.post('/api/cards', { customer_id: ncSaver.id, daily_amount: ncNum }),
           'Card opened for ' + ncSaver.name + ' at ' + ng(ncNum) + ' a day.');
       },
+      // ---- History: one section a day, newest first
+      hsQ: s.hs.q, hsOnQ: (e) => this.askHistory({ q: e.target.value }, 350),
+      hsDay: s.hs.day, hsOnDay: (e) => this.askHistory({ day: e.target.value }),
+      hsWho: s.hs.who, hsOnWho: (e) => this.askHistory({ who: e.target.value }),
+      hsPeople: [{ v: '', label: 'Everyone' }].concat(((s.hsData && s.hsData.people) || []).map((p) => ({ v: String(p.id), label: p.name }))),
+      hsKinds: ['', ...((s.hsData && s.hsData.kinds) || [])].map((k) => ({ label: k || 'All', on: s.hs.kind === k,
+        pressed: s.hs.kind === k ? 'true' : 'false', pick: () => this.askHistory({ kind: k }) })),
+      hsFiltered: !!(s.hs.q || s.hs.day || s.hs.who || s.hs.kind),
+      hsClear: () => this.askHistory({ q: '', day: '', who: '', kind: '' }),
+      hsDays: (() => {
+        const days = [];
+        ((s.hsData && s.hsData.entries) || []).forEach((e) => {
+          const date = e.at.slice(0, 10);
+          if (!days.length || days[days.length - 1].date !== date) days.push({ date, rows: [] });
+          const h = +e.at.slice(11, 13);
+          days[days.length - 1].rows.push({ id: e.id, kind: e.kind, what: e.what, who: e.who, note: e.note || '',
+            time: ((h % 12) || 12) + ':' + e.at.slice(14, 16) + (h < 12 ? 'am' : 'pm'),
+            amount: e.amount ? ng(e.amount) : '', cls: 'zd-hist-kind zd-hist-' + e.kind.toLowerCase() });
+        });
+        const back = new Date(ZD.today() + 'T12:00:00'); back.setDate(back.getDate() - 1);
+        const before = back.getFullYear() + '-' + String(back.getMonth() + 1).padStart(2, '0') + '-' + String(back.getDate()).padStart(2, '0');
+        return days.map((d, i) => {
+          const near = d.date === ZD.today() ? 'Today' : d.date === before ? 'Yesterday' : '';
+          // A day still being read has no honest count yet.
+          const partial = s.hsData.split && i === days.length - 1;
+          const n = d.rows.length + (d.rows.length === 1 ? ' activity' : ' activities');
+          return { ...d, note: [near, partial ? '' : n].filter(Boolean).join(' \u00b7 '),
+            label: new Date(d.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) };
+        });
+      })(),
+      hsFirst: !s.hsData && !s.hsError, hsBusy: !!s.hsBusy,
+      hsEmpty: !!s.hsData && !s.hsBusy && !s.hsError && s.hsData.entries.length === 0,
+      hsEmptyNote: s.hsData && s.hsData.next ? 'Nothing found yet. There is older history still to look through.' : 'Nothing matches that.',
+      hsCanOlder: !!(s.hsData && s.hsData.next) && !s.hsError, hsOlder: () => this.loadHistory(true),
+      hsOlderLabel: s.hsBusy ? 'Loading\u2026' : 'Show older days',
+      hsEnd: !!s.hsData && !s.hsData.next && !s.hsBusy && !s.hsError && s.hsData.entries.length > 0,
+      hsFailed: !!s.hsError, hsError: 'Could not load the history. ' + s.hsError, hsRetry: () => this.loadHistory(),
       // ---- Finance: the period filter, the strip, and the overview ----------------------
       finPeriods: [
         ['this_week', 'This week'], ['last_week', 'Last week'], ['this_month', 'This month'],
@@ -2843,6 +2911,7 @@ export default createView(Component, (v) => (
 <span className="zd-he82428e">{`${S(v.pendingCount)}`}</span>
 <svg className="zd-adm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
 {T(v.openTx) ? (<><div className="zd-adm-subnav">{L(v.subsTx).map((_t, $index) => (<Fragment key={$index}><button className={A(_t?.cls)} type="button" onClick={E(_t?.pick)} aria-current={A(_t?.cur)}>{`${S(_t?.label)}`}</button></Fragment>))}</div></>) : null}
+{T(v.isSuper) ? (<><button type="button" onClick={E(v.go?.history)} aria-current={A(v.cur?.history)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.history)}; color: ${S(v.fg?.history)}; font-weight: ${S(v.fw?.history)}; box-shadow: ${S(v.sh?.history)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.3"></path><path d="M3.5 3.5v4.8h4.8M12 7.5V12l3 2"></path></svg>{"History"}</button></>) : null}
 {T(v.isSuper) ? (<><button type="button" onClick={E(v.go?.finance)} aria-current={A(v.cur?.finance)} style={css(`border: 0; cursor: pointer; font: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14.5px; padding: 10px 12px; min-height: 42px; border-radius: 12px; background: ${S(v.bg?.finance)}; box-shadow: ${S(v.sh?.finance)}; color: ${S(v.fg?.finance)}; font-weight: ${S(v.fw?.finance)}`)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v14.5"></path>
 <path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19"></path>
 <path d="M8 7h7M8 11h7M8 15h4"></path></svg>
@@ -4580,6 +4649,30 @@ export default createView(Component, (v) => (
 {T(v.pbNotOk) ? (<><button className="zd-ha72fcb7" type="button" disabled>{"Record payback"}</button></>) : null}</span></div></div></div></>) : null}
 {" "}
 {" "}
+{" "}
+{T(v.v?.history) ? (<><div className="zd-h7722cf2"><div className="zd-he799f88"><h1 className="zd-hc2d679a">{"History"}</h1>
+<span className="zd-ha5e900e">{"Everything that has happened, newest first"}</span></div>
+<div className="zd-hist-filters"><label className="zd-hist-field zd-hist-search"><span>{"Search"}</span>
+<input type="search" placeholder="Name, reference or what happened" value={V(v.hsQ)} onChange={E(v.hsOnQ)} /></label>
+<label className="zd-hist-field"><span>{"Go to a date"}</span>
+<input type="date" value={V(v.hsDay)} onChange={E(v.hsOnDay)} /></label>
+<label className="zd-hist-field"><span>{"Done by"}</span>
+<select value={V(v.hsWho)} onChange={E(v.hsOnWho)}>{L(v.hsPeople).map((_o) => (<option key={_o.v} value={A(_o?.v)}>{`${S(_o?.label)}`}</option>))}</select></label>
+{T(v.hsFiltered) ? (<><button className="zd-h9988270" type="button" onClick={E(v.hsClear)}>{"Clear"}</button></>) : null}</div>
+<div className="zd-adm-chiprow" role="group" aria-label="Show">{L(v.hsKinds).map((_k) => (<button key={_k.label} className={_k?.on ? 'zd-hb9933db' : 'zd-he83770c'} type="button" aria-pressed={A(_k?.pressed)} onClick={E(_k?.pick)}>{`${S(_k?.label)}`}</button>))}</div>
+{T(v.hsFirst) ? (<><div className="zd-hist-more" role="status"><span className="zd-label-sm">{"Loading\u2026"}</span></div></>) : null}
+<div className="zd-hist-days" aria-busy={v.hsBusy}>{L(v.hsDays).map((_d) => (<section key={_d.date} aria-label={A(_d?.label)}><div className="zd-hist-head"><h2>{`${S(_d?.label)}`}</h2>
+<span>{`${S(_d?.note)}`}</span></div>
+<ul className="zd-hist-list">{L(_d?.rows).map((_r) => (<li key={_r.id}><span className="zd-hist-time">{`${S(_r?.time)}`}</span>
+<div className="zd-hist-body"><span className="zd-hist-what">{`${S(_r?.what)}`}</span>
+{T(_r?.note) ? (<><span className="zd-hist-note">{`${S(_r?.note)}`}</span></>) : null}
+<span className="zd-hist-by"><span className={A(_r?.cls)}>{`${S(_r?.kind)}`}</span>{`by ${S(_r?.who)}`}</span></div>
+<span className="zd-hist-amount">{`${S(_r?.amount)}`}</span></li>))}</ul></section>))}</div>
+{T(v.hsEmpty) ? (<><div className="zd-hist-more" role="status"><span>{`${S(v.hsEmptyNote)}`}</span></div></>) : null}
+{T(v.hsFailed) ? (<><div className="zd-hist-more" role="alert"><span>{`${S(v.hsError)}`}</span>
+<button className="zd-h9988270" type="button" onClick={E(v.hsRetry)}>{"Try again"}</button></div></>) : null}
+{T(v.hsCanOlder) ? (<><div className="zd-hist-more"><button className="zd-h9988270" type="button" disabled={B(v.hsBusy)} onClick={E(v.hsOlder)}>{`${S(v.hsOlderLabel)}`}</button></div></>) : null}
+{T(v.hsEnd) ? (<><div className="zd-hist-more"><span className="zd-label-sm">{"That is everything on record."}</span></div></>) : null}</div></>) : null}
 {" "}
 {T(v.cmOn) ? (<><div className="zd-h7722cf2"><div className="zd-hd3f0e5b"><div className="zd-he799f88"><span className="zd-hf27de16">{"Communication"}</span>
 <h1 className="zd-hc2d679a">{`${S(v.cmTitle)}`}</h1>
