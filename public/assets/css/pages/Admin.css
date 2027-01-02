@@ -5843,6 +5843,10 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
   box-shadow: 0 24px 50px -12px rgba(13,13,13,0.3);
 }
 .zd-dialog .zd-card-boxes { margin: 0; max-width: 560px; }
+/* The saver list in "Open a card" sits in the form, under its box. Left absolute it hung off the
+   full-screen surround, which put it below the bottom of the screen where nobody could pick. */
+#ncList { position: static; margin-top: 0; max-height: 240px; overflow-y: auto; }
+#ncList > * { flex: none; }
 /* The card's head: who it belongs to, and a way out that is always in view. */
 .zd-dialog-top { display: flex; align-items: flex-start; gap: 16px; }
 .zd-dialog-top > div { flex: 1; min-width: 0; }

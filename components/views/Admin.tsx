@@ -2249,8 +2249,10 @@ class Component extends DCLogic {
       openNewCard: () => this.setState({ newCard: { open: true, customerId: null, q: '', listOpen: false, amount: '' } }),
       closeNewCard: () => this.setState({ newCard: { ...nc, open: false } }),
       ncQ: nc.q || '', ncListOpen: !!nc.listOpen,
-      ncOnQ: (e) => this.setState({ newCard: { ...nc, q: e.target.value, listOpen: true } }),
-      ncToggleList: () => this.setState({ newCard: { ...nc, listOpen: !nc.listOpen } }),
+      // Typing again drops the saver picked before, so a card never opens for a name no longer shown.
+      ncOnQ: (e) => this.setState({ newCard: { ...nc, customerId: null, q: e.target.value, listOpen: true } }),
+      ncOpenList: () => this.setState({ newCard: { ...nc, listOpen: true } }),
+      ncNeedsPick: !ncSaver && (!!ncQ || ncNum > 0),
       ncMatches: ncMatches.map((c) => ({ ini: c.ini, name: c.name, sub: c.code + ' \u00b7 ' + c.market, held: c.plan,
         pick: () => this.setState({ newCard: { ...nc, customerId: c.id, q: c.name, listOpen: false } }) })),
       ncNoMatch: ncMatches.length === 0,
@@ -4101,10 +4103,11 @@ export default createView(Component, (v) => (
 {T(v.ncOpen) ? (<><div className="zd-h6687bb5"><div className="zd-dialog" role="dialog" aria-label="Open a card"><h2 className="zd-hc2d679a">{"Open a card"}</h2>
 <span className="zd-ha5e900e">{"One daily amount, fixed for this card. 31 boxes; the saver collects 30 days back."}</span>
 <label className="zd-ob-term"><span className="zd-label-bold">{"Which saver?"}</span>
-<input className="zd-hbcf9dfa" type="text" id="nc-saver" placeholder="Search by name or code" value={V(v.ncQ)} onChange={E(v.ncOnQ)} onFocus={E(v.ncToggleList)} />
+<input className="zd-hbcf9dfa" type="text" id="nc-saver" placeholder="Search by name or code" value={V(v.ncQ)} onChange={E(v.ncOnQ)} onFocus={E(v.ncOpenList)} />
 {T(v.ncListOpen) ? (<><div className="zd-haac40d4" id="ncList" role="listbox">{L(v.ncMatches).map((_m, $index) => (<Fragment key={$index}><button className="zd-hb594dc7" type="button" role="option" onClick={E(_m?.pick)}><span className="zd-h591f4eb"><span className="zd-fw-600">{`${S(_m?.name)}`}</span>
 <span className="zd-label-sm">{`${S(_m?.sub)} · ${S(_m?.held)}`}</span></span></button></Fragment>))}
-{T(v.ncNoMatch) ? (<><span className="zd-hd254da6">{"No saver matches that."}</span></>) : null}</div></>) : null}</label>
+{T(v.ncNoMatch) ? (<><span className="zd-hd254da6">{"No saver matches that."}</span></>) : null}</div></>) : null}
+{T(v.ncNeedsPick) ? (<><span className="zd-label-sm" id="ncPickHint" role="status">{"Pick the saver from the list to go on."}</span></>) : null}</label>
 {" "}
 <label className="zd-ob-term"><span className="zd-label-bold">{"How much a day?"}</span>
 <input className="zd-hbcf9dfa" type="text" inputMode="numeric" id="nc-amount" placeholder="1000" value={V(v.ncAmount)} onChange={E(v.ncOnAmount)} />
