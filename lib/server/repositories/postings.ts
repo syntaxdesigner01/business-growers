@@ -70,6 +70,12 @@ export async function listPostings(store: Store, filters: PostingFilters = {}) {
   return Promise.all(found.docs.map((doc) => shape(store, doc.data())));
 }
 
+/** The latest day before this one that has a posting on it, whatever became of the posting. */
+export async function postingDayBefore(date: string): Promise<string | null> {
+  const found = await postings().where("postedDay", "<", date).orderBy("postedDay", "desc").limit(1).get();
+  return found.empty ? null : found.docs[0].data().postedDay;
+}
+
 export async function findPosting(store: Store, id: number) {
   if (!isId(id)) return null;
   const found = await postings().where("id", "==", id).limit(1).get();

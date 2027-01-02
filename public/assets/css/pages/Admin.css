@@ -6239,6 +6239,15 @@ main td span[style*="border-radius: 999px"]{white-space:nowrap}
 /* The day's rows open to show the payments behind the total (Transactions → Marketer
    remittance). The detail is a sibling <tr> with one colspan cell, so the table's own
    card collapse below 900px keeps working on it unchanged. */
+/* Marketer remittance: one section a day, newest first, each under its own date. */
+.zd-rm-goto { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.zd-rm-day { display: flex; flex-direction: column; gap: 14px; }
+.zd-rm-day + .zd-rm-day { border-top: 1px solid #E5E9EF; padding-top: 22px; }
+.zd-rm-day-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.zd-rm-day-date { margin: 0; font-size: 20px; font-weight: 700; color: #1A1205; }
+/* Two by two on a phone: four stacked tiles a day made the list far too long to scroll. */
+@media (max-width: 899px) { .zd-rm-day .zd-h6c8f9e4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.zd-rm-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .zd-rm-open {
   border: 0;
   background: transparent;
