@@ -1,3 +1,4 @@
+import { requiredName } from "@/lib/server/person-name";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/server/db";
 import { Store } from "@/lib/server/data/store";
@@ -56,7 +57,7 @@ describe("what the collector captured", () => {
 
   it("records the office's own entry as not having come from the field", async () => {
     const made = await createCustomer({
-      fullName: "Walked In", nickname: null, phone: phone(), email: null, marketId: 1,
+      name: requiredName({ first_name: "Walked", surname: "In" }), nickname: null, phone: phone(), email: null, marketId: 1,
       stall: null, trade: null, collectorId: 3, card: null,
     }, OFFICE);
     const listed = (await listCustomers(new Store(), {})).find((c) => c.id === made.id)!;

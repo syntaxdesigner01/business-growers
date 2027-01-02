@@ -5,12 +5,14 @@
 import { Fragment } from "react";
 import { A, B, C, DCLogic, E, L, NOOP, R, S, T, V, createView, css } from "@/lib/client/dc";
 import { ZD } from "@/lib/client/zd-api";
+import { NameFields } from "../NameFields";
+import { joinName, nameBody, nameComplete } from "@/lib/names";
 import "@/lib/client/zd-charts";
 
 class Component extends DCLogic {
  constructor(props) {
  super(props);
- this.state = { viewing: null, tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { step: 0, name: '', phone: '', stall: '', trade: '', bvn: '', nin: '',
+ this.state = { viewing: null, tab: 'today', ov: null, sheet: null, col: { step: 'pick', sid: null, q: '', aid: null, method: 'Cash', days: '1' }, hand: { method: 'Office cash', amount: '' }, add: { step: 0, nm: {}, phone: '', stall: '', trade: '', bvn: '', nin: '',
  origin: '', lga: '', residence: '', address: '', sent: false, offline: false, ref: '' }, wdr: { sid: null, aid: null, amount: '', method: 'Cash', bank: '', acct: '', sent: false, ref: '', payable: '' }, codes: {}, lang: 'en', lastRef: null, lastShot: null, offline: !navigator.onLine, toast: '', sms: false, sq: '', sf: 'all', hov: {},
  api: { collector: null, round: { target: 0, collected: 0, savers: 0, savers_paid: 0 }, savers: [], postings: [], remittance: null, pending: [], history: [], payouts: { withdrawals: [] } },
  queued: [], error: '', busy: false };
@@ -237,6 +239,7 @@ class Component extends DCLogic {
  // ---- add saver: four short steps, taken while standing in front of the person.
  // The office used to re-type all of this from a phone call; now it just checks it.
  const A = s.add; const setAdd = (o) => set({ add: { ...s.add, ...o } });
+ const aNm = A.nm || {}; const aName = joinName(aNm);
  const STEPS = ['who', 'id', 'where', 'check'];
  const step = STEPS[A.step] || 'who';
  const digits = (v) => String(v || '').replace(/\D/g, '');
@@ -245,12 +248,13 @@ class Component extends DCLogic {
  // office is shown exactly what is missing. A required field here is a saver nobody can onboard.
  const elevenBad = (v) => v !== '' && digits(v).length !== 11;
  const aBvnBad = elevenBad(A.bvn), aNinBad = elevenBad(A.nin);
- const whoOk = A.name.trim().length> 2 && aPhone.length>= 10;
+ const whoOk = nameComplete(aNm) && aPhone.length>= 10;
  const idOk = !aBvnBad && !aNinBad;
  const stepOk = step === 'who' ? whoOk : step === 'id' ? idOk : true;
  // A disabled button whose label never changes reads as broken, not as unfinished. Name the
  // problem, and quote the number the validator actually uses.
- const whoLabel = A.name.trim().length <= 2 ? (A.name.trim() ? 'Add their full name' : 'Add their name and phone')
+ const whoLabel = !aName ? 'Add their name and phone'
+   : !nameComplete(aNm) ? (String(aNm.first || '').trim() ? 'Add their surname' : 'Add their first name')
    : aPhone.length === 0 ? 'Add their phone number'
    : aPhone.length < 10 ? 'That phone number is too short'
    : 'Continue';
@@ -393,9 +397,9 @@ class Component extends DCLogic {
  },
  // add saver
  addOpen: s.ov === 'add',
- openAdd: () => set({ ov: 'add', add: { step: 0, name: '', phone: '', stall: '', trade: '', bvn: '', nin: '',
+ openAdd: () => set({ ov: 'add', add: { step: 0, nm: {}, phone: '', stall: '', trade: '', bvn: '', nin: '',
  origin: '', lga: '', residence: '', address: '', sent: false, offline: false, ref: '' } }),
- A, onAName: (e) => setAdd({ name: e.target.value }), onAPhone: (e) => setAdd({ phone: e.target.value }),
+ A, aNm, onANm: (part, text) => this.setState((st) => ({ add: { ...st.add, nm: { ...st.add.nm, [part]: text } } })), onAPhone: (e) => setAdd({ phone: e.target.value }),
  onAStall: (e) => setAdd({ stall: e.target.value }), onATrade: (e) => setAdd({ trade: e.target.value }),
  onABvn: (e) => setAdd({ bvn: digits(e.target.value).slice(0, 11) }),
  onANin: (e) => setAdd({ nin: digits(e.target.value).slice(0, 11) }),
@@ -419,7 +423,7 @@ class Component extends DCLogic {
  aLgas: (ZD.geo.lgasByState[A.origin] || []).map((x) => ({ v: x, label: x })),
  aHasOrigin: !!A.origin, aNoOrigin: !A.origin,
  // Read back every field, with the blanks said out loud rather than simply absent.
- aReview: [['Full name', A.name], ['Phone', A.phone], ['Stall or shop', A.stall], ['What they sell', A.trade],
+ aReview: [['First name', aNm.first], ['Middle name', aNm.middle], ['Surname', aNm.surname], ['Phone', A.phone], ['Stall or shop', A.stall], ['What they sell', A.trade],
  ['BVN', A.bvn], ['NIN', A.nin], ['State of origin', A.origin], ['LGA of origin', A.lga],
  ['State of residence', A.residence], ['Home address', A.address]]
  .map(([label, value]) => ({ label, value: String(value || '').trim() || 'Not given',
@@ -429,13 +433,13 @@ class Component extends DCLogic {
  // The confirmation tells the truth about which of the two actually happened.
  aSentTitle: A.offline ? 'Saved on this phone' : 'Sent to the office',
  aSentNote: A.offline
- ? A.name + " is saved here and goes to the office by itself once you have signal. Nothing is lost."
- : A.name + ' is waiting for the office to check their phone and ID. You can start collecting once they are approved.',
+ ? aName + " is saved here and goes to the office by itself once you have signal. Nothing is lost."
+ : aName + ' is waiting for the office to check their phone and ID. You can start collecting once they are approved.',
  aSubmit: () => {
  if (!addOk) return;
  const kyc = { bvn: A.bvn || null, nin: A.nin || null, state_of_origin: A.origin || null,
  lga_of_origin: A.lga || null, state_of_residence: A.residence || null, home_address: A.address || null };
- const body = { full_name: A.name, phone: A.phone, stall: A.stall, trade: A.trade, kyc };
+ const body = { ...nameBody(aNm), full_name: aName, phone: A.phone, stall: A.stall, trade: A.trade, kyc };
  // The market is exactly where there is no signal, so this queues rather than failing.
  ZD.queue.addSaver(body)
  .then((row) => { set({ add: { ...A, sent: true, offline: !navigator.onLine, ref: row.request_ref } });
@@ -853,8 +857,7 @@ export default createView(Component, (v) => (
 {T(v.aForm) ? (<><span className="zd-wiz-step">{`${S(v.aStepNo)}`}</span></>) : null}</div>
 {T(v.aForm) ? (<><div className="zd-hcb8eee2">{T(v.aWho) ? (<><span className="zd-hdfcc5dd">{"Take their details down here while you are with them. The office checks it and approves."}</span>
 {" "}
-<label className="zd-h05ef46d">{"Full name"}
-<input className="zd-h01a4431" type="text" value={V(v.A?.name)} onChange={E(v.onAName)} placeholder="e.g. Ngozi Eze" /></label>
+<NameFields value={v.aNm} onChange={v.onANm} labelClass="zd-h05ef46d" inputClass="zd-h01a4431" />
 {" "}
 <label className="zd-h05ef46d">{"Phone number"}
 <input className="zd-h01a4431" type="tel" inputMode="numeric" value={V(v.A?.phone)} onChange={E(v.onAPhone)} placeholder="0803 000 0000" /></label>

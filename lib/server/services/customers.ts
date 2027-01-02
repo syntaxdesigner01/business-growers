@@ -1,4 +1,5 @@
 import "server-only";
+import { readName, type SavedName } from "../person-name";
 import { HttpError } from "../api/errors";
 import type { Actor } from "../auth/types";
 import { normalisePhone, STATES } from "../config";
@@ -35,7 +36,7 @@ function welcome(tx: Tx, customer: Customer, opened: Card[], actorId: number) {
 }
 
 export interface NewCustomer {
-  fullName: string;
+  name: SavedName;
   nickname: string | null;
   phone: string;
   email: string | null;
@@ -111,7 +112,7 @@ export async function createCustomer(data: NewCustomer, actor: Actor) {
     const customer: Customer = {
       id,
       code: code("C", await tx.next("customer_codes")),
-      fullName: requiredText(data.fullName),
+      ...data.name,
       nickname: text(data.nickname, 80),
       phone: requiredText(phone, 20),
       email: text(data.email, 160)?.toLowerCase() ?? null,
@@ -160,7 +161,7 @@ export async function createCustomer(data: NewCustomer, actor: Actor) {
 }
 
 /** What the office may fill in while verifying. Anything else on the form is ignored. */
-const ON_VERIFY = ["full_name", "nickname", "phone", "email", "stall", "trade", "market_id", "collector_id"] as const;
+const ON_VERIFY = ["nickname", "phone", "email", "stall", "trade", "market_id", "collector_id"] as const;
 
 /**
  * Verifying a saver a collector sent in: fill in what is missing, make them active, and open
@@ -178,13 +179,14 @@ export async function verifyCustomer(
 ): Promise<void> {
   const patch: Partial<Customer> = {};
   const changed: string[] = [];
+  const name = readName(details);
+  if (name) { Object.assign(patch, name); changed.push("name"); }
   for (const key of ON_VERIFY) {
     const value = details[key];
     // Dropped, not written: null and "" mean "the form did not say", not "make it empty".
     if (value === undefined || value === null || String(value).trim() === "") continue;
     changed.push(key);
-    if (key === "full_name") patch.fullName = requiredText(value);
-    else if (key === "nickname") patch.nickname = text(value, 80);
+    if (key === "nickname") patch.nickname = text(value, 80);
     else if (key === "phone") patch.phone = requiredText(normalisePhone(String(value)), 20);
     else if (key === "email") patch.email = text(value, 160);
     else if (key === "stall") patch.stall = text(value, 40);
@@ -252,7 +254,8 @@ export async function updateCustomer(id: number, input: Readonly<Record<string, 
   const changed: string[] = [];
   const given = (key: string) => Object.hasOwn(input, key) && input[key] !== undefined && changed.push(key) > 0;
 
-  if (given("full_name")) patch.fullName = requiredText(input.full_name);
+  const name = readName(input);
+  if (name) { Object.assign(patch, name); changed.push("name"); }
   if (given("nickname")) patch.nickname = text(input.nickname, 80);
   if (given("phone")) patch.phone = requiredText(normalisePhone(String(input.phone ?? "")), 20);
   if (given("email")) patch.email = text(input.email, 160);

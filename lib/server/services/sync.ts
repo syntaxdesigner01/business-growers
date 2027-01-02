@@ -1,4 +1,5 @@
 import "server-only";
+import { requiredName } from "../person-name";
 import { HttpError } from "../api/errors";
 import { Store } from "../data/store";
 import { roundFor } from "../repositories/customers";
@@ -39,7 +40,7 @@ export async function syncSavers(queued: Record<string, unknown>[], actor: Actor
     try {
       if (!ref) throw HttpError.badRequest("This one was saved without a reference, so it cannot be sent safely.");
       const result = await createCustomer({
-        fullName: String(item.full_name ?? ""),
+        name: requiredName(item),
         nickname: typeof item.nickname === "string" ? item.nickname : null,
         phone: String(item.phone ?? ""),
         email: typeof item.email === "string" ? item.email : null,

@@ -48,6 +48,10 @@ export interface Staff {
   id: number;
   staffCode: string;
   fullName: string;
+  /** The name in its three parts. Absent on a record made before names were split. */
+  firstName?: string | null;
+  middleName?: string | null;
+  surname?: string | null;
   phone: string;
   email: string; // always lower case
   role: Role;
@@ -75,6 +79,10 @@ export interface Customer {
   id: number;
   code: string;
   fullName: string;
+  /** The name in its three parts. Absent on a record made before names were split. */
+  firstName?: string | null;
+  middleName?: string | null;
+  surname?: string | null;
   /** What collectors actually call them — "Mama Nkechi", "Wanyoba" — dealing with local people. */
   nickname: string | null;
   phone: string;

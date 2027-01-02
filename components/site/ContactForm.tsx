@@ -22,7 +22,9 @@ export function ContactForm() {
       <h2 className="bg-fh">Open your savings card</h2>
       <p className="bg-lead bg-fl">Fill this form and we go call you.</p>
       <div className="bg-fields">
-        <label>Full name<input placeholder="Your name" autoComplete="name" /></label>
+        <label>First name<input placeholder="e.g. Ngozi" autoComplete="given-name" /></label>
+        <label>Middle name (optional)<input placeholder="e.g. Adaeze" autoComplete="additional-name" /></label>
+        <label>Surname<input placeholder="e.g. Eze" autoComplete="family-name" /></label>
         <label>Phone number<input placeholder="080…" inputMode="tel" autoComplete="tel" /></label>
         <label>Market or shop<input placeholder="e.g. Mile 12 Market" /></label>
         <label>Daily amount (from ₦200)<input placeholder="₦300" inputMode="numeric" /></label>
